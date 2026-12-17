@@ -48,6 +48,14 @@ sam local start-api --host 127.0.0.1 --port 3000 --region us-east-1 --docker-net
 
 Run one line at a time. If Docker says the network already exists, reuse it. If the named container is already running and on this network, reuse it instead of running a duplicate. In Windows, standalone SAM uses Docker Desktop’s configured engine. The separate DynamoDB container uses hostname **`last-bundle-ddb`**, not `localhost`, from inside the SAM Lambda container. No host database port is needed. DynamoDB creates a scratch table on the first successful API call. The first call can be slower while Docker downloads the Lambda image or Java warms up.
 
+If `sam build` fails because Maven cannot find the right JDK or `JAVA_HOME`, keep Docker running and build with `sam build --use-container` instead. After SAM starts, check it from a separate PowerShell window:
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:3000/api/state'
+```
+
+If this request fails, check the SAM terminal and Docker first. If it succeeds but the dashboard does not load, check the Vite terminal and make sure ports `3000` and `5173` are not occupied by another demo.
+
 **Terminal 2: start the React dashboard**
 ```powershell
 cd ui
