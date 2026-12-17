@@ -255,6 +255,33 @@ main {
   gap: 8px;
 }
 
+.desk-mode-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.desk-mode-tab {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.desk-mode-tab:hover {
+  border-color: var(--forest);
+}
+
+.desk-mode-tab.is-active {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #FFFDF8;
+}
+
 .desk-count-pill {
   display: inline-flex;
   align-items: center;
@@ -1718,6 +1745,86 @@ main {
   margin-bottom: 1px;
 }
 
+/* Volunteer Shifts */
+.shift-policy-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.shift-summary-text {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.shift-volunteer-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.shift-picker-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.shift-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.shift-vol-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shift-vol-btn:hover {
+  border-color: var(--forest);
+  background: var(--forest-bg);
+}
+
+.shift-vol-btn.is-selected {
+  border-color: var(--forest);
+  background: var(--forest-bg);
+  color: var(--forest-text);
+  box-shadow: 0 0 0 2px rgba(29, 92, 62, 0.2);
+}
+
+.shift-policy-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--forest-border);
+  background: var(--forest-bg);
+  color: var(--forest-text);
+  font-size: 0.79rem;
+}
+
+.shift-policy-banner code {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
 /* Mobile Dock */
 .mobile-thumb-dock {
   display: none;
@@ -1826,7 +1933,9 @@ main {
   .metrics-row,
   .codes-bar,
   .backup-options,
-  .proof-fallback {
+  .proof-fallback,
+  .shift-roster-grid,
+  .cpf-row {
     grid-template-columns: 1fr;
   }
 

@@ -5,6 +5,7 @@ import { createHandoffReceipt } from './receipt.js';
 import { nextDeskAction } from './desk-action.js';
 import LandingPage from './LandingPage.jsx';
 import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
+import ShiftsPanel, { nextShiftAction, SHIFT_STATUS_LABELS } from './ShiftsPanel.jsx';
 
 const STATUS_LABELS = {
   OPEN: 'Ready to claim',
@@ -130,6 +131,22 @@ async function callBundleApi(bundleId, action, body) {
           body: JSON.stringify(body),
         }
   );
+  const payload = await response.json();
+  return { http: response.status, ...payload };
+}
+
+async function fetchShifts() {
+  const response = await fetch('/api/shifts', { cache: 'no-store' });
+  const payload = await response.json();
+  return { http: response.status, ...payload };
+}
+
+async function callShiftApi(shiftId, action, body) {
+  const response = await fetch(`/api/shifts/${encodeURIComponent(shiftId)}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
   const payload = await response.json();
   return { http: response.status, ...payload };
 }
@@ -377,9 +394,15 @@ function ProofAndReceiptStrip({ race, state, count }) {
 }
 
 function DispatchDesk({ onBackToLanding }) {
+  const [activeTab, setActiveTab] = useState('pickups');
   const [bundles, setBundles] = useState([]);
   const [categories, setCategories] = useState(AID_CATEGORIES);
   const [backups, setBackups] = useState(DEFAULT_BACKUPS);
+  const [shifts, setShifts] = useState([]);
+  const [shiftVolunteers, setShiftVolunteers] = useState([]);
+  const [selectedShiftId, setSelectedShiftId] = useState('SHIFT-001');
+  const [shiftVolunteerChoice, setShiftVolunteerChoice] = useState('A');
+  const [shiftResultById, setShiftResultById] = useState({});
   const [selectedId, setSelectedId] = useState('BLANKET-001');
   const [queueFilter, setQueueFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -423,11 +446,24 @@ function DispatchDesk({ onBackToLanding }) {
     });
   }, []);
 
+  const mergeShiftState = useCallback((shiftState) => {
+    if (!shiftState?.shiftId) return;
+    setShifts((prev) => {
+      if (!prev.length) return [shiftState];
+      const idx = prev.findIndex((s) => s.shiftId === shiftState.shiftId);
+      if (idx < 0) return [...prev, shiftState];
+      if (shiftState.revision < prev[idx].revision) return prev;
+      const copy = [...prev];
+      copy[idx] = shiftState;
+      return copy;
+    });
+  }, []);
+
   const refreshAll = useCallback(async () => {
     if (pollInFlightRef.current || mutationInFlightRef.current) return;
     pollInFlightRef.current = true;
     try {
-      const resp = await fetchBundles();
+      const [resp, shiftResp] = await Promise.all([fetchBundles(), fetchShifts()]);
       setIsOffline(false);
       if (Array.isArray(resp.bundles)) {
         setSkew((resp.serverTime || Date.now()) - Date.now());
@@ -443,6 +479,17 @@ function DispatchDesk({ onBackToLanding }) {
       }
       if (Array.isArray(resp.categories) && resp.categories.length) {
         setCategories(resp.categories);
+      }
+      if (Array.isArray(shiftResp?.shifts)) {
+        setShifts((prev) =>
+          shiftResp.shifts.map((incoming) => {
+            const existing = prev.find((s) => s.shiftId === incoming.shiftId);
+            return existing && existing.revision > incoming.revision ? existing : incoming;
+          })
+        );
+      }
+      if (Array.isArray(shiftResp?.volunteers) && shiftResp.volunteers.length) {
+        setShiftVolunteers(shiftResp.volunteers);
       }
       setApiError(resp.http !== 200 ? OUTCOME_MESSAGES[resp.outcome] || resp.outcome : null);
     } catch {
@@ -472,6 +519,43 @@ function DispatchDesk({ onBackToLanding }) {
   useEffect(() => {
     sessionStorage.setItem('lastbundle-multi-codes', JSON.stringify(codesByBundle));
   }, [codesByBundle]);
+
+  async function performShift(shiftId, actionName, body = {}) {
+    mutationInFlightRef.current = true;
+    setBusy(true);
+    setApiError(null);
+    try {
+      const resp = await callShiftApi(shiftId, actionName, body);
+      setIsOffline(false);
+      if (resp.state) mergeShiftState(resp.state);
+      setShiftResultById((prev) => ({ ...prev, [shiftId]: resp }));
+    } catch {
+      setIsOffline(true);
+      setApiError('Shift request failed because the local API did not respond.');
+    } finally {
+      mutationInFlightRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  const activeShift = shifts.find((s) => s.shiftId === selectedShiftId) || shifts[0] || null;
+  const activeShiftId = activeShift?.shiftId || selectedShiftId;
+  const shiftOpenCount = shifts.filter((s) => s.status === 'OPEN').length;
+  const shiftActiveCount = shifts.filter((s) => s.status === 'CLAIMED' || s.status === 'CHECKED_IN').length;
+  const shiftDoneCount = shifts.filter((s) => s.status === 'COMPLETED').length;
+  const shiftAction = nextShiftAction(activeShift?.status);
+  const shiftCanAct = Boolean(shiftAction.id && activeShift && !busy && !isOffline);
+
+  function triggerActiveShiftDockAction() {
+    if (!shiftCanAct) return;
+    if (shiftAction.id === 'claim') {
+      return performShift(activeShiftId, 'claim', { volunteer: shiftVolunteerChoice });
+    }
+    if (shiftAction.id === 'check-in') {
+      return performShift(activeShiftId, 'check-in', { volunteer: activeShift.volunteer });
+    }
+    return performShift(activeShiftId, shiftAction.id, {});
+  }
 
   const state = bundles.find((b) => b.bundle === selectedId) || bundles[0] || null;
   const activeBundleId = state?.bundle || selectedId;
@@ -725,7 +809,7 @@ function DispatchDesk({ onBackToLanding }) {
           </span>
           <span className="brand-title">Last Bundle</span>
           <span className="brand-divider" aria-hidden="true">/</span>
-          <span className="brand-context">Multi-Pickup Dispatch</span>
+          <span className="brand-context">Community Aid Desk</span>
         </div>
 
         <div className="topbar-right">
@@ -739,44 +823,86 @@ function DispatchDesk({ onBackToLanding }) {
           <button
             type="button"
             className="btn-reset-top"
-            onClick={() => perform(activeBundleId, 'reset')}
-            disabled={busy || !state || isOffline}
+            onClick={() =>
+              activeTab === 'shifts'
+                ? performShift(activeShiftId, 'reset')
+                : perform(activeBundleId, 'reset')
+            }
+            disabled={busy || isOffline || (activeTab === 'shifts' ? !activeShift : !state)}
           >
             <Icon kind="refresh" size={13} />
-            <span>Reset bundle</span>
+            <span>{activeTab === 'shifts' ? 'Reset shift' : 'Reset bundle'}</span>
           </button>
         </div>
       </header>
 
       <main id="dispatch-main">
-        <section className="desk-hero-banner" aria-label="Dispatch desk overview">
+        <section className="desk-hero-banner" aria-label="Community Aid Desk overview">
           <div className="desk-hero-left">
             <div className="desk-hero-title-row">
-              <h1>Dispatch desk</h1>
-              <span className="desk-hero-sub">Keep winter &amp; community aid pickups moving across active routes.</span>
+              <h1>Community Aid Desk</h1>
+              <div className="desk-mode-tabs" role="tablist" aria-label="Desk section">
+                <button
+                  type="button"
+                  id="tab-pickups"
+                  role="tab"
+                  aria-selected={activeTab === 'pickups'}
+                  className={`desk-mode-tab ${activeTab === 'pickups' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('pickups')}
+                >
+                  Aid Pickups ({bundles.length})
+                </button>
+                <button
+                  type="button"
+                  id="tab-shifts"
+                  role="tab"
+                  aria-selected={activeTab === 'shifts'}
+                  className={`desk-mode-tab ${activeTab === 'shifts' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('shifts')}
+                >
+                  Volunteer Shifts ({shifts.length})
+                </button>
+              </div>
             </div>
-            <div className="desk-count-row" aria-label="Queue counts">
-              <span className="desk-count-pill">
-                All <strong>{bundles.length}</strong>
-              </span>
-              <span
-                className={`desk-count-pill ${
-                  allAttentionCount > 0 ? 'is-amber' : ''
-                }`}
-              >
-                Needs attention <strong>{allAttentionCount}</strong>
-              </span>
-              <span className="desk-count-pill is-progress">
-                In progress <strong>{allProgressCount}</strong>
-              </span>
-              <span
-                className={`desk-count-pill ${
-                  allCompletedCount > 0 ? 'is-green' : ''
-                }`}
-              >
-                Completed <strong>{allCompletedCount}</strong>
-              </span>
-            </div>
+            {activeTab === 'pickups' ? (
+              <div className="desk-count-row" aria-label="Queue counts">
+                <span className="desk-count-pill">
+                  All <strong>{bundles.length}</strong>
+                </span>
+                <span
+                  className={`desk-count-pill ${
+                    allAttentionCount > 0 ? 'is-amber' : ''
+                  }`}
+                >
+                  Needs attention <strong>{allAttentionCount}</strong>
+                </span>
+                <span className="desk-count-pill is-progress">
+                  In progress <strong>{allProgressCount}</strong>
+                </span>
+                <span
+                  className={`desk-count-pill ${
+                    allCompletedCount > 0 ? 'is-green' : ''
+                  }`}
+                >
+                  Completed <strong>{allCompletedCount}</strong>
+                </span>
+              </div>
+            ) : (
+              <div className="desk-count-row" aria-label="Shift counts">
+                <span className="desk-count-pill">
+                  All <strong>{shifts.length}</strong>
+                </span>
+                <span className="desk-count-pill is-progress">
+                  Open <strong>{shiftOpenCount}</strong>
+                </span>
+                <span className="desk-count-pill is-progress">
+                  Active <strong>{shiftActiveCount}</strong>
+                </span>
+                <span className={`desk-count-pill ${shiftDoneCount > 0 ? 'is-green' : ''}`}>
+                  Finished <strong>{shiftDoneCount}</strong>
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="desk-hero-art">
@@ -784,13 +910,32 @@ function DispatchDesk({ onBackToLanding }) {
           </div>
         </section>
 
+        {activeTab === 'shifts' ? (
+          <ShiftsPanel
+            shifts={shifts}
+            volunteers={shiftVolunteers}
+            selectedShiftId={activeShiftId}
+            onSelectShift={setSelectedShiftId}
+            selectedVolunteer={shiftVolunteerChoice}
+            onSelectVolunteer={setShiftVolunteerChoice}
+            onShiftAction={performShift}
+            busy={busy}
+            isOffline={isOffline}
+            isLoading={!activeShift && !isOffline}
+            shiftResult={shiftResultById[activeShiftId] || null}
+            Icon={Icon}
+            formatTime={formatTime}
+          />
+        ) : (
         <div className="desk-two-col">
           <div className="queue-column">
             <section className="queue-panel" aria-label="Pickup dispatch queue">
               <div className="queue-panel-head">
                 <h2 className="panel-heading">Pickup queue</h2>
                 <div className="queue-head-actions">
-                  <span className="queue-summary">{visibleByCategory.length} routes</span>
+                  <span className="queue-summary">
+                    {visibleByCategory.length} {visibleByCategory.length === 1 ? 'route' : 'routes'}
+                  </span>
                   <button
                     type="button"
                     id="toggle-create-pickup-btn"
@@ -1467,42 +1612,77 @@ function DispatchDesk({ onBackToLanding }) {
             </aside>
           </div>
         </div>
+        )}
       </main>
 
       <div className="mobile-thumb-dock" aria-label="Quick dispatch action">
-        <div className="dock-info">
-          <span className={`dock-dot tone-${tone}`} aria-hidden="true" />
-          <div className="dock-text">
-            <strong>{showCountdown ? `${secondsLeft}s left` : statusText}</strong>
-            <span>
-              {activeBundleId} ·{' '}
-              {isBackupClaimed
-                ? 'Confirm check-in'
-                : isAMissed
-                  ? hasEligibleBackup
-                    ? `Backup ${chosenBackupId}`
-                    : 'No backup can make it'
-                  : state?.volunteerLabel || 'Unassigned'}
-            </span>
-          </div>
-        </div>
-
-        {action.id && (action.id !== 'receipt' || receiptReady) ? (
-          <button
-            type="button"
-            className={`btn dock-btn ${
-              isAMissed ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
-            }`}
-            onClick={takeNextAction}
-            disabled={!actionReady}
-          >
-            <span>{action.label}</span>
-            <Icon kind="arrow" size={16} />
-          </button>
+        {activeTab === 'shifts' ? (
+          <>
+            <div className="dock-info">
+              <span
+                className={`dock-dot tone-${
+                  isOffline ? 'offline' : activeShift?.status === 'COMPLETED' ? 'completed' : 'active'
+                }`}
+                aria-hidden="true"
+              />
+              <div className="dock-text">
+                <strong>
+                  {isOffline
+                    ? 'API offline'
+                    : SHIFT_STATUS_LABELS[activeShift?.status] || 'Volunteer Shifts'}
+                </strong>
+                <span>
+                  {activeShiftId} · {activeShift?.volunteerLabel || 'Unassigned'}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn dock-btn is-cyan"
+              onClick={triggerActiveShiftDockAction}
+              disabled={!shiftCanAct}
+            >
+              <span>{shiftAction.label}</span>
+              <Icon kind="arrow" size={16} />
+            </button>
+          </>
         ) : (
-          <span className="dock-wait">
-            {isAClaimed ? `Wait (${secondsLeft}s)` : statusText}
-          </span>
+          <>
+            <div className="dock-info">
+              <span className={`dock-dot tone-${tone}`} aria-hidden="true" />
+              <div className="dock-text">
+                <strong>{showCountdown ? `${secondsLeft}s left` : statusText}</strong>
+                <span>
+                  {activeBundleId} ·{' '}
+                  {isBackupClaimed
+                    ? 'Confirm check-in'
+                    : isAMissed
+                      ? hasEligibleBackup
+                        ? `Backup ${chosenBackupId}`
+                        : 'No backup can make it'
+                      : state?.volunteerLabel || 'Unassigned'}
+                </span>
+              </div>
+            </div>
+
+            {action.id && (action.id !== 'receipt' || receiptReady) ? (
+              <button
+                type="button"
+                className={`btn dock-btn ${
+                  isAMissed ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
+                }`}
+                onClick={takeNextAction}
+                disabled={!actionReady}
+              >
+                <span>{action.label}</span>
+                <Icon kind="arrow" size={16} />
+              </button>
+            ) : (
+              <span className="dock-wait">
+                {isAClaimed ? `Wait (${secondsLeft}s)` : statusText}
+              </span>
+            )}
+          </>
         )}
       </div>
     </div>

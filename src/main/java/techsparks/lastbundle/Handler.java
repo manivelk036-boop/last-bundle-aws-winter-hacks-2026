@@ -14,10 +14,14 @@ public final class Handler implements RequestStreamHandler {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = DynamoStore.JSON;
     private static final Pattern BUNDLE_ACTION_PATH =
         Pattern.compile("^/api/bundles/([A-Za-z0-9-]+)/(state|reset|claim|check-in|reassign|pickup|extend-window|set-cutoff)$");
+    private static final Pattern SHIFT_ACTION_PATH =
+        Pattern.compile("^/api/shifts/([A-Za-z0-9-]+)/(state|reset|claim|check-in|finish)$");
 
     private static final class Lazy {
-        static final Workflow APP = new Workflow(new DynamoStore(), Clock.systemUTC(),
+        static final DynamoStore STORE = new DynamoStore();
+        static final Workflow APP = new Workflow(STORE, Clock.systemUTC(),
             Math.max(2, Math.min(120, Long.parseLong(System.getenv().getOrDefault("CHECK_IN_SECONDS", "12")))));
+        static final Shifts SHIFTS = new Shifts(STORE, Clock.systemUTC());
     }
 
     @Override public void handleRequest(InputStream input, OutputStream output, Context context) throws IOException {
@@ -59,6 +63,38 @@ public final class Handler implements RequestStreamHandler {
 
     static Reply dispatch(String method, String path, String body, Map<String, String> query) throws IOException {
         // Zero upstream credentials; this surface is deliberately a trusted mock for localhost only.
+        if ("/api/shifts".equals(path)) {
+            if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+            try {
+                return new Reply(200, JSON.writeValueAsString(Lazy.SHIFTS.listShifts()));
+            } catch (RuntimeException | LinkageError e) {
+                System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
+                return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+            }
+        }
+
+        var shiftMatcher = SHIFT_ACTION_PATH.matcher(path);
+        if (shiftMatcher.matches()) {
+            String shiftId = shiftMatcher.group(1);
+            String shiftAction = shiftMatcher.group(2);
+            if (!method.equals(shiftAction.equals("state") ? "GET" : "POST")) return error(405, "METHOD_NOT_ALLOWED");
+            if (body.length() > 2048) return error(413, "BODY_TOO_LARGE");
+            JsonNode args;
+            try {
+                args = JSON.readTree(body.isBlank() ? "{}" : body);
+                if (args == null || !args.isObject()) return error(400, "INVALID_JSON");
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                return error(400, "INVALID_JSON");
+            }
+            try {
+                var result = Lazy.SHIFTS.run(shiftAction, shiftId, args.path("volunteer").asText(null));
+                return new Reply(result.code(), JSON.writeValueAsString(result.body()));
+            } catch (RuntimeException | LinkageError e) {
+                System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
+                return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+            }
+        }
+
         if ("/api/bundles".equals(path)) {
             if ("GET".equals(method)) {
                 try {
