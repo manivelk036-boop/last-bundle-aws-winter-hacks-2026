@@ -95,6 +95,13 @@ State flow: `OPEN → CLAIMED(A) → NO_SHOW (derived) → CLAIMED(B) → [CHECK
 
 Scope: one fictional bundle, one reassignment, in-memory database for the demo, no login, no personal data, no notification, no deployment. A database restart clears the demo. This is not ready to accept real credentials, personal data or public traffic.
 
+### Where to find the AWS code
+
+- [SAM template](template.yaml): declares the Java 17 Lambda and the local `/api/{proxy+}` route.
+- [Lambda handler](src/main/java/techsparks/lastbundle/Handler.java): reads the API event and dispatches it to the pickup workflow with a server-side clock.
+- [DynamoDB store](src/main/java/techsparks/lastbundle/DynamoStore.java): reads and conditionally writes the pickup revision, so a competing request cannot overwrite an accepted handoff.
+- [Vite proxy](ui/vite.config.js): forwards the dashboard’s `/api` calls to SAM Local on port `3000`. The browser does not connect to DynamoDB directly.
+
 ## Before the team submits
 - Review the code together. Split the review: explain the DynamoDB write condition, test in two independent sessions, and verify the dashboard edge cases. Revise the example or UI with your own team’s decisions. The Windows SAM API check passed; rehearse the browser walkthrough before filming.
 - Verify each teammate’s individual check-in and AWS Builder Center student status on their own accounts. Record only what actually works. If a run used the Java adapter instead of SAM, do not label it as SAM; for the contest demo, run and show the SAM terminal and DynamoDB container.
