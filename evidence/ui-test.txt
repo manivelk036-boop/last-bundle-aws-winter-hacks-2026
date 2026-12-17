@@ -1,0 +1,1 @@
+PASS: Chromium desktop launched the full demo, verified stale/current race messages, and mobile layout fits at 390 px.

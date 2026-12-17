@@ -1,0 +1,61 @@
+package techsparks.lastbundle;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.time.Duration;
+import java.util.Map;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.*;
+
+final class DynamoStore implements Workflow.Store {
+    static final ObjectMapper JSON = new ObjectMapper();
+    final DynamoDbClient db;
+    final String table;
+    private static final Map<String, AttributeValue> KEY = Map.of("id", AttributeValue.fromS(Workflow.ID));
+    DynamoStore() {
+        var endpoint = URI.create(System.getenv().getOrDefault("DDB_ENDPOINT", "http://127.0.0.1:8000"));
+        if (!"http".equals(endpoint.getScheme()) || endpoint.getHost() == null ||
+            !java.util.Set.of("localhost", "127.0.0.1", "last-bundle-ddb").contains(endpoint.getHost()) ||
+            endpoint.getPort() < 1 || endpoint.getUserInfo() != null)
+            throw new IllegalArgumentException("Local DynamoDB endpoint required; no cloud endpoint allowed.");
+        table = System.getenv().getOrDefault("DDB_TABLE", "LastBundleDemo");
+        db = DynamoDbClient.builder().region(Region.US_EAST_1).endpointOverride(endpoint)
+            .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("local", "local")))
+            .httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(2)).socketTimeout(Duration.ofSeconds(4)))
+            .build();
+        init();
+    }
+    private void init() {
+        try { db.describeTable(r -> r.tableName(table)); }
+        catch (ResourceNotFoundException e) {
+            try {
+                db.createTable(r -> r.tableName(table).billingMode(BillingMode.PAY_PER_REQUEST)
+                    .attributeDefinitions(AttributeDefinition.builder().attributeName("id").attributeType(ScalarAttributeType.S).build())
+                    .keySchema(KeySchemaElement.builder().attributeName("id").keyType(KeyType.HASH).build()));
+            } catch (ResourceInUseException alreadyExists) { /* a second worker initialized it */ }
+        }
+    }
+    @Override public Workflow.State read() {
+        var attrs = db.getItem(r -> r.tableName(table).key(KEY).consistentRead(true)).item();
+        if (attrs.isEmpty()) return Workflow.State.empty();
+        try { return JSON.readValue(attrs.get("payload").s(), Workflow.State.class); }
+        catch (Exception e) { throw new IllegalStateException("Unreadable DynamoDB demo row",e); }
+    }
+    @Override public boolean replace(long revision, Workflow.State value) {
+        try {
+            var item = Map.of("id", KEY.get("id"), "rev", AttributeValue.fromN(Long.toString(value.revision())),
+                              "payload", AttributeValue.fromS(JSON.writeValueAsString(value)));
+            var req = PutItemRequest.builder().tableName(table).item(item);
+            if (revision == 0) req.conditionExpression("attribute_not_exists(id)");
+            else req.conditionExpression("rev = :prior")
+                   .expressionAttributeValues(Map.of(":prior", AttributeValue.fromN(Long.toString(revision))));
+            db.putItem(req.build());
+            return true;
+        } catch (ConditionalCheckFailedException e) { return false; }
+        catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
+    }
+}

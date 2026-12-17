@@ -1,0 +1,4 @@
+Run 1: A stale=409; B concurrent results=200 COMPLETED / 409 ALREADY_COMPLETED; launches 0.298 ms apart; completionCount=1
+Run 2: A stale=409; B concurrent results=200 COMPLETED / 409 ALREADY_COMPLETED; launches 0.712 ms apart; completionCount=1
+Run 3: A stale=409; B concurrent results=200 COMPLETED / 409 ALREADY_COMPLETED; launches 0.113 ms apart; completionCount=1
+PASS: no-show, early reassignment, code format, wrong code, stale code, and exactly-one completion.

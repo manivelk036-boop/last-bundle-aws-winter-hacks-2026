@@ -1,0 +1,24 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Last Bundle - local-only synthetic demo. Do not deploy this template.
+Resources:
+  LastBundleFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: techsparks.lastbundle.Handler::handleRequest
+      Runtime: java17
+      Architectures: [x86_64]
+      Timeout: 25
+      MemorySize: 768
+      Environment:
+        Variables:
+          DDB_ENDPOINT: http://last-bundle-ddb:8000
+          DDB_TABLE: LastBundleDemo
+          CHECK_IN_SECONDS: '12'
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /api/{proxy+}
+            Method: ANY

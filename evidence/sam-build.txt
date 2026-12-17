@@ -1,0 +1,6 @@
+Building codeuri: last-bundle-20261217 runtime: java17 architecture: x86_64 functions: LastBundleFunction
+ Running JavaMavenWorkflow:CopySource
+ Running JavaMavenWorkflow:MavenBuild
+ Running JavaMavenWorkflow:MavenCopyDependency
+ Running JavaMavenWorkflow:MavenCopyArtifacts
+Build Succeeded

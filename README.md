@@ -1,0 +1,86 @@
+# Last Bundle
+**Tech Sparks • AWS Winter Hacks • Local synthetic prototype**
+
+A winter blanket pickup can be stranded when its assigned volunteer does not show. Last Bundle lets a coordinator recover one pickup: A claims, the check-in window expires, B gets a new code, and the desk can prove that the handoff was recorded only once.
+
+**What’s different in this demo:** missed-pickup workflows already exist. The focus here is the verifiable handoff for a small blanket drive: the reassignment revokes A’s code, and simultaneous redemption attempts can write only one completion. [Food Rescue Hero documents existing reminders, substitute notifications, and missed-rescue tracking](https://foodrescuehero.org/streamlining-for-good-food-rescue-hero-maximizes-impact-through-2023-tech-improvements/). No field validation or nonprofit partnership is claimed.
+
+## Run on Windows
+Install WSL, Docker Desktop, and SAM CLI if needed. Use **Docker Desktop’s Linux containers** and keep it running. Open the extracted `Last_Bundle_Tech_Sparks` folder in Antigravity or VS Code. Use Windows **PowerShell** in the IDE.
+
+Check the prerequisites once:
+```powershell
+docker version
+sam --version
+java -version
+mvn --version
+node --version
+```
+
+JDK **17** (set `JAVA_HOME` to it), Maven 3.9+, and Node **22.12+** are recommended. Initial setup downloads public images and packages. There is no AWS sign-in, live cloud deployment, payment, or real AWS key needed.
+
+**Terminal 1: start DynamoDB Local and the Lambda API**
+```powershell
+docker network create last-bundle-net
+docker run --rm -d --name last-bundle-ddb --network last-bundle-net amazon/dynamodb-local:1.25.1 -jar DynamoDBLocal.jar -inMemory -sharedDb
+sam validate --region us-east-1
+sam build
+sam local start-api --host 127.0.0.1 --port 3000 --region us-east-1 --docker-network last-bundle-net --env-vars env.local.json --warm-containers LAZY
+```
+
+Run one line at a time. If Docker says the network already exists, reuse it. If the named container is already running and on this network, reuse it instead of running a duplicate. In Windows, standalone SAM uses Docker Desktop’s configured engine. The separate DynamoDB container uses hostname **`last-bundle-ddb`**, not `localhost`, from inside the SAM Lambda container. No host database port is needed. DynamoDB creates a scratch table on the first successful API call. The first call can be slower while Docker downloads the Lambda image or Java warms up.
+
+**Terminal 2: start the React dashboard**
+```powershell
+cd ui
+npm.cmd ci
+npm.cmd run dev
+```
+Open **http://127.0.0.1:5173**. Keep both terminals running. Vite forwards `/api` to localhost:3000. Do not use `sam deploy`; this is an unauthenticated demonstration.
+
+## Run the demo
+1. Click **Reset demo** if a previous run is still visible. Click **Claim as A**.
+2. Let the **12-second** check-in timer reach zero. The server reports **Missed check-in**. Click **Reassign to B**.
+3. Click **Check B in to stop the timer** if you need a moment to explain the proof.
+4. Click **Try A’s old code**. Expect `409 STALE_CODE`.
+5. Click **Race B’s code twice**. The browser starts two HTTP requests without waiting for either to finish. Expect one `200 COMPLETED`, one `409 ALREADY_COMPLETED`, and **1 / 1** on the dashboard with one completion in the audit trail.
+
+For a stricter concurrency test, open a third terminal in the project root:
+```powershell
+py -3 scripts/verify.py --runs 3
+```
+This resets the synthetic demo between runs. It opens two independent TCP connections, releases both from a barrier, checks that both requests overlap, and verifies the outcomes and persisted count. Do not run it while staging a screen recording.
+
+**If SAM is blocked on your laptop:** stop the SAM terminal first. The same Lambda handler can run through its standalone Java adapter. If DynamoDB was started as above, stop it and restart it with the loopback port published:
+```powershell
+docker stop last-bundle-ddb
+docker run --rm -d --name last-bundle-ddb --network last-bundle-net -p 127.0.0.1:8000:8000 amazon/dynamodb-local:1.25.1 -jar DynamoDBLocal.jar -inMemory -sharedDb
+mvn clean package
+$env:DDB_ENDPOINT = 'http://127.0.0.1:8000'
+$env:CHECK_IN_SECONDS = '12'
+java -jar target/last-bundle-0.1.0.jar 3000
+```
+The React and test commands do not change. Label this runtime the Java adapter, not SAM, if you use it. To stop the demo, use Ctrl+C in the app terminals, then `docker stop last-bundle-ddb`. Optionally remove the now-unused network with `docker network rm last-bundle-net`.
+
+## How it works
+React sends HTTP to API Gateway/Lambda locally via SAM. A Java 17 Lambda handler reads a single versioned DynamoDB Local row using a strongly consistent read. A transition changes the bundle and its audit together with a **conditional put**; the expected revision must still match. A losing request re-reads the row rather than overwriting the winner. There is no application-wide lock: separate JVM workers can share the same table. Code digests are stored; raw demo codes are returned once only to the demo UI. The server, not the browser clock, decides expiration.
+
+State flow: `OPEN → CLAIMED(A) → NO_SHOW (derived) → CLAIMED(B) → [CHECKED_IN(B)] → COMPLETED`. A check-in before expiry prevents a no-show. Once completed, no pickup code can add a second completion for that run.
+
+Scope: one fictional bundle, one reassignment, in-memory database for the demo, no login, no personal data, no notification, no deployment. A database restart clears the demo. This is not ready to accept real credentials, personal data or public traffic.
+
+## Before the team submits
+- Review the code together. Split the review: explain the DynamoDB write condition, test in two independent sessions, and verify the dashboard edge cases. Revise the example or UI with your own team’s decisions and verify the actual SAM run on your setup.
+- Verify each teammate’s individual check-in and AWS Builder Center student status on their own accounts. Record only what actually works. If a run used the Java adapter instead of SAM, do not label it as SAM; for the contest demo, run and show the SAM terminal and DynamoDB container.
+- Public repository, short write-up, and a **public or unlisted YouTube video under 3 minutes** are required by the [official rules](https://www.wemakedevs.org/aws/winter/rules). Check the link signed out. Don’t include invite codes, account screens, credentials or personal records.
+- Suggested disclosure: “We used ChatGPT (DORAEMON) to help draft the initial prototype, test scripts and documentation. Our team reviewed, adapted and validated the submitted implementation.” Keep the final sentence only after you actually do that work and list any other AI tools you use.
+- This repository contains the prototype, not a live AWS deployment or a submitted hackathon entry.
+
+## Evidence
+See `evidence/VERIFICATION.md` for what ran and what remains. `evidence/concurrency.txt` shows the recorded local HTTP test results.
+
+### Suggested 90-second recording
+- **0–15s:** Show the single bundle and explain why a missed pickup can delay delivery.
+- **15–35s:** Show the SAM API and DynamoDB Local container running, then claim as A and let the timer expire.
+- **35–60s:** Reassign to B, check B in, and show the former code returning `409 STALE_CODE`.
+- **60–90s:** Race the new code twice. Pause on both HTTP outcomes and the **1 / 1** completion count. Close with the scope: one synthetic pickup, locally tested.

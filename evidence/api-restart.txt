@@ -1,0 +1,1 @@
+PASS: completion remained across API process restart with the same in-memory DynamoDB process.
