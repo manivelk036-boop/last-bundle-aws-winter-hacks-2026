@@ -13,3 +13,5 @@ main{width:min(1150px,calc(100% - 56px));margin:26px auto 0}.hero{background:rad
 .handoff-receipt p{font-size:.93rem;line-height:1.5;margin:.55rem 0 .8rem;color:#386052}
 .handoff-receipt button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:.65rem;text-align:left}
 .handoff-receipt button:focus-visible{outline:3px solid #346745;outline-offset:3px}
+.handoff-receipt button{appearance:none;min-height:46px;padding:.65rem .9rem;border:1px solid #295244;border-radius:9px;background:#eaf3e8;color:#163f32;font:inherit;font-weight:700;cursor:pointer}
+.handoff-receipt button:hover{background:#dcebd9}
