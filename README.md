@@ -77,14 +77,14 @@ State flow: `OPEN → CLAIMED(A) → NO_SHOW (derived) → CLAIMED(B) → [CHECK
 Scope: one fictional bundle, one reassignment, in-memory database for the demo, no login, no personal data, no notification, no deployment. A database restart clears the demo. This is not ready to accept real credentials, personal data or public traffic.
 
 ## Before the team submits
-- Review the code together. Split the review: explain the DynamoDB write condition, test in two independent sessions, and verify the dashboard edge cases. Revise the example or UI with your own team’s decisions and verify the actual SAM run on your setup.
+- Review the code together. Split the review: explain the DynamoDB write condition, test in two independent sessions, and verify the dashboard edge cases. Revise the example or UI with your own team’s decisions. The Windows SAM API check passed; rehearse the browser walkthrough before filming.
 - Verify each teammate’s individual check-in and AWS Builder Center student status on their own accounts. Record only what actually works. If a run used the Java adapter instead of SAM, do not label it as SAM; for the contest demo, run and show the SAM terminal and DynamoDB container.
 - Public repository, short write-up, and a **public or unlisted YouTube video under 3 minutes** are required by the [official rules](https://www.wemakedevs.org/aws/winter/rules). Check the link signed out. Don’t include invite codes, account screens, credentials or personal records.
 - Suggested disclosure: “We used ChatGPT (DORAEMON) to help draft the initial prototype, test scripts and documentation. Our team reviewed, adapted and validated the submitted implementation.” Keep the final sentence only after you actually do that work and list any other AI tools you use.
 - This repository contains the prototype, not a live AWS deployment or a submitted hackathon entry.
 
 ## Evidence
-See `evidence/VERIFICATION.md` for what ran and what remains. `evidence/concurrency.txt` shows the recorded local HTTP test results.
+See [verification evidence](evidence/VERIFICATION.md) for the passing Windows SAM API run and separate Java/DynamoDB tests. See [the diagram images](docs/diagrams/) for the workflow, class relationships, local architecture, and redemption sequence.
 
 ### Suggested 90-second recording
 - **0–15s:** Show the single bundle and explain why a missed pickup can delay delivery.
