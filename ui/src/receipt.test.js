@@ -35,10 +35,16 @@ test('builds a receipt from recorded completion only, with no code or hash', () 
   assert.doesNotMatch(receipt.text, /DO_NOT_EXPORT|PRIVATE_HASH/);
 });
 
-test('supports named backup volunteer labels without leaking codes', () => {
+test('supports named backup volunteer labels and aid category metadata without leaking codes', () => {
   const receipt = createHandoffReceipt({
     ...completed,
-    bundle: 'BLANKET-002',
+    bundle: 'AID-004',
+    category: 'School Supplies',
+    itemName: 'Backpack & Notebook Kit',
+    quantity: 20,
+    unit: 'packs',
+    pickup: 'North Annex',
+    defaultCutoffMinutes: 18,
     volunteer: 'C',
     volunteerLabel: 'Backup C · Omar (South)',
     events: [
@@ -47,7 +53,12 @@ test('supports named backup volunteer labels without leaking codes', () => {
       { type: 'COMPLETED', volunteer: 'C', volunteerLabel: 'Backup C · Omar (South)', at: 1797491000000 },
     ],
   });
-  assert.equal(receipt.filename, 'last-bundle-BLANKET-002-receipt.txt');
+  assert.equal(receipt.filename, 'last-bundle-AID-004-receipt.txt');
+  assert.match(receipt.text, /Category: School Supplies/);
+  assert.match(receipt.text, /Item: Backpack & Notebook Kit/);
+  assert.match(receipt.text, /Desk: North Annex/);
+  assert.match(receipt.text, /Quantity: 20 packs/);
+  assert.match(receipt.text, /Cutoff window: 18 min/);
   assert.match(receipt.text, /Collected by: Backup C · Omar \(South\)/);
   assert.doesNotMatch(receipt.text, /DO_NOT_EXPORT|PRIVATE_HASH/);
 });

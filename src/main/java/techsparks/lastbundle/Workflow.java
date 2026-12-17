@@ -13,16 +13,28 @@ import java.util.*;
 
 final class Workflow {
     static final String ID = "BLANKET-001";
-    static final long DEFAULT_CUTOFF_MINUTES = 14L;
+    static final String CATALOG_KEY = "__CATALOG__";
+    static final int DEFAULT_CUTOFF_MINUTES = 14;
     static final long EXTEND_WINDOW_MINUTES = 15L;
 
-    record BundleMeta(String id, int blankets, String pickup) {}
+    static final List<String> CATEGORIES = List.of(
+        "Winter Essentials",
+        "Food Kits",
+        "Hygiene Kits",
+        "School Supplies",
+        "Clothing Kits",
+        "Household Essentials",
+        "Baby Essentials",
+        "Disaster Relief Kits"
+    );
+
+    record BundleMeta(String id, String category, String itemName, int quantity, String unit, String pickup, int defaultCutoffMinutes) {}
     record BackupVolunteer(String id, String label, int demoEtaMinutes, boolean available) {}
 
     static final List<BundleMeta> BUNDLES = List.of(
-        new BundleMeta("BLANKET-001", 12, "Winter Drive Desk"),
-        new BundleMeta("BLANKET-002", 8, "East Warming Center"),
-        new BundleMeta("BLANKET-003", 15, "South Transit Hub")
+        new BundleMeta("BLANKET-001", "Winter Essentials", "Blanket Bundle", 12, "blankets", "Winter Drive Desk", 14),
+        new BundleMeta("BLANKET-002", "Food Kits", "Sealed Food Kit", 8, "sealed shelf-stable boxes", "East Warming Center", 14),
+        new BundleMeta("BLANKET-003", "Hygiene Kits", "Hygiene Kit", 15, "kits", "South Transit Hub", 14)
     );
 
     static final List<BackupVolunteer> BACKUPS = List.of(
@@ -34,22 +46,51 @@ final class Workflow {
     record Event(String type, String volunteer, long at) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record State(long revision, Status status, String volunteer, long deadline,
-                 String activeHash, String revokedHash, List<Event> events, long cutoffAt) {
+    record State(
+        long revision,
+        Status status,
+        String volunteer,
+        long deadline,
+        String activeHash,
+        String revokedHash,
+        List<Event> events,
+        long cutoffAt,
+        String category,
+        String itemName,
+        Integer quantity,
+        String unit,
+        String pickup,
+        Integer defaultCutoffMinutes,
+        List<String> catalogIds
+    ) {
         State {
             events = events == null ? List.of() : List.copyOf(events);
+            catalogIds = catalogIds == null ? List.of() : List.copyOf(catalogIds);
         }
         State(long revision, Status status, String volunteer, long deadline,
               String activeHash, String revokedHash, List<Event> events) {
-            this(revision, status, volunteer, deadline, activeHash, revokedHash, events, 0L);
+            this(revision, status, volunteer, deadline, activeHash, revokedHash, events, 0L, null, null, null, null, null, null, null);
+        }
+        State(long revision, Status status, String volunteer, long deadline,
+              String activeHash, String revokedHash, List<Event> events, long cutoffAt) {
+            this(revision, status, volunteer, deadline, activeHash, revokedHash, events, cutoffAt, null, null, null, null, null, null, null);
         }
         static State empty() {
-            return new State(0, Status.OPEN, "-", 0, "-", "-", List.of(), 0L);
+            return new State(0, Status.OPEN, "-", 0, "-", "-", List.of(), 0L, null, null, null, null, null, null, null);
         }
         State step(Status next, String holder, long expires, String codeHash, String oldHash, String event, long now, long nextCutoffAt) {
             var log = new ArrayList<>(events);
             log.add(new Event(event, holder, now));
-            return new State(revision + 1, next, holder, expires, codeHash, oldHash, log, nextCutoffAt);
+            return new State(
+                revision + 1, next, holder, expires, codeHash, oldHash, log, nextCutoffAt,
+                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds
+            );
+        }
+        State resetMetaPreserved() {
+            return new State(
+                revision + 1, Status.OPEN, "-", 0, "-", "-", List.of(), 0L,
+                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds
+            );
         }
         boolean missed(long now) { return status == Status.CLAIMED && now >= deadline; }
     }
@@ -92,6 +133,34 @@ final class Workflow {
         return null;
     }
 
+    static BundleMeta resolveMeta(String bundleId, State s) {
+        var builtin = metaFor(bundleId);
+        String defaultCategory = builtin != null ? builtin.category() : "Winter Essentials";
+        String defaultItem = builtin != null ? builtin.itemName() : "Blanket Bundle";
+        int defaultQty = builtin != null ? builtin.quantity() : 12;
+        String defaultUnit = builtin != null ? builtin.unit() : "blankets";
+        String defaultPickup = builtin != null ? builtin.pickup() : "Winter Drive Desk";
+        int defaultCutoff = builtin != null ? builtin.defaultCutoffMinutes() : DEFAULT_CUTOFF_MINUTES;
+        if (s == null) {
+            return new BundleMeta(bundleId, defaultCategory, defaultItem, defaultQty, defaultUnit, defaultPickup, defaultCutoff);
+        }
+        return new BundleMeta(
+            bundleId,
+            s.category() != null && !s.category().isBlank() ? s.category() : defaultCategory,
+            s.itemName() != null && !s.itemName().isBlank() ? s.itemName() : defaultItem,
+            s.quantity() != null && s.quantity() > 0 ? s.quantity() : defaultQty,
+            s.unit() != null && !s.unit().isBlank() ? s.unit() : defaultUnit,
+            s.pickup() != null && !s.pickup().isBlank() ? s.pickup() : defaultPickup,
+            s.defaultCutoffMinutes() != null && s.defaultCutoffMinutes() > 0 ? s.defaultCutoffMinutes() : defaultCutoff
+        );
+    }
+
+    static boolean isKnownOrCreated(String bundleId, State s) {
+        if (CATALOG_KEY.equals(bundleId)) return false;
+        if (metaFor(bundleId) != null) return true;
+        return s != null && s.revision() > 0 && s.itemName() != null && !s.itemName().isBlank();
+    }
+
     static BackupVolunteer backupFor(String volunteerId) {
         if (volunteerId == null) return null;
         for (var backup : BACKUPS) {
@@ -108,17 +177,34 @@ final class Workflow {
     }
 
     static long effectiveCutoff(State state, long now) {
-        return state.cutoffAt() > 0 ? state.cutoffAt() : now + DEFAULT_CUTOFF_MINUTES * 60_000L;
+        if (state != null && state.cutoffAt() > 0) return state.cutoffAt();
+        int mins = (state != null && state.defaultCutoffMinutes() != null && state.defaultCutoffMinutes() > 0)
+            ? state.defaultCutoffMinutes()
+            : DEFAULT_CUTOFF_MINUTES;
+        return now + mins * 60_000L;
+    }
+
+    private List<String> allBundleIds() {
+        var ids = new LinkedHashSet<String>();
+        for (var meta : BUNDLES) ids.add(meta.id());
+        var catalog = store.read(CATALOG_KEY);
+        if (catalog != null && catalog.catalogIds() != null) {
+            for (String extra : catalog.catalogIds()) {
+                if (extra != null && extra.matches("[A-Za-z0-9-]+")) ids.add(extra);
+            }
+        }
+        return List.copyOf(ids);
     }
 
     private String conflictingBundleId(String targetBundleId, String volunteerId, long now, Map<String, State> snapshot) {
-        for (var meta : BUNDLES) {
-            if (meta.id().equals(targetBundleId)) continue;
-            var other = snapshot != null ? snapshot.get(meta.id()) : store.read(meta.id());
+        List<String> ids = snapshot != null ? List.copyOf(snapshot.keySet()) : allBundleIds();
+        for (var id : ids) {
+            if (id.equals(targetBundleId)) continue;
+            var other = snapshot != null ? snapshot.get(id) : store.read(id);
             if (other == null || !volunteerId.equals(other.volunteer())) continue;
             boolean isActive = (other.status() == Status.CLAIMED && !other.missed(now))
                 || other.status() == Status.CHECKED_IN;
-            if (isActive) return meta.id();
+            if (isActive) return id;
         }
         return null;
     }
@@ -176,7 +262,7 @@ final class Workflow {
     }
 
     Map<String, Object> stateView(String bundleId, State state, long now, Map<String, State> snapshot) {
-        var meta = metaFor(bundleId);
+        var meta = resolveMeta(bundleId, state);
         long cutoff = effectiveCutoff(state, now);
         long remainingMinutes = Math.max(0L, Math.round((cutoff - now) / 60_000.0));
         var options = evaluateBackups(bundleId, state, now, snapshot);
@@ -186,8 +272,13 @@ final class Workflow {
 
         var s = new LinkedHashMap<String, Object>();
         s.put("bundle", bundleId);
-        s.put("blankets", meta != null ? meta.blankets() : 12);
-        s.put("pickup", meta != null ? meta.pickup() : "Winter Drive Desk");
+        s.put("category", meta.category());
+        s.put("itemName", meta.itemName());
+        s.put("quantity", meta.quantity());
+        s.put("blankets", meta.quantity());
+        s.put("unit", meta.unit());
+        s.put("pickup", meta.pickup());
+        s.put("defaultCutoffMinutes", meta.defaultCutoffMinutes());
         s.put("status", state.missed(now) ? "NO_SHOW" : state.status().name());
         s.put("volunteer", state.volunteer());
         s.put("volunteerLabel", volunteerLabel(state.volunteer()));
@@ -263,9 +354,11 @@ final class Workflow {
     }
 
     private Map<String, State> readAllStates() {
+        var ids = allBundleIds();
         var map = new LinkedHashMap<String, State>();
-        for (var meta : BUNDLES) {
-            map.put(meta.id(), store.read(meta.id()));
+        for (var id : ids) {
+            var st = store.read(id);
+            if (isKnownOrCreated(id, st)) map.put(id, st);
         }
         return map;
     }
@@ -273,9 +366,9 @@ final class Workflow {
     Map<String, Object> listBundles() {
         long now = clock.millis();
         var snapshot = readAllStates();
-        var items = new ArrayList<Map<String, Object>>(BUNDLES.size());
-        for (var meta : BUNDLES) {
-            items.add(stateView(meta.id(), snapshot.get(meta.id()), now, snapshot));
+        var items = new ArrayList<Map<String, Object>>(snapshot.size());
+        for (var entry : snapshot.entrySet()) {
+            items.add(stateView(entry.getKey(), entry.getValue(), now, snapshot));
         }
         var backupViews = new ArrayList<Map<String, Object>>(BACKUPS.size());
         for (var b : BACKUPS) {
@@ -289,9 +382,62 @@ final class Workflow {
         var out = new LinkedHashMap<String, Object>();
         out.put("outcome", "BUNDLES");
         out.put("serverTime", now);
+        out.put("categories", CATEGORIES);
         out.put("bundles", items);
         out.put("backups", backupViews);
         return out;
+    }
+
+    Result createPickup(String category, String itemName, Integer quantity, String unit, String pickupLocation, Integer cutoffMinutes) {
+        long now = clock.millis();
+        String cat = category == null ? "" : category.trim();
+        if (!CATEGORIES.contains(cat)) {
+            return new Result(400, "INVALID_CATEGORY", null, null, null, now, null);
+        }
+        String item = itemName == null ? "" : itemName.trim().replaceAll("\\s+", " ");
+        if (item.isEmpty() || item.length() > 80) {
+            return new Result(400, "INVALID_ITEM_NAME", null, null, null, now, null);
+        }
+        if (quantity == null || quantity < 1 || quantity > 10000) {
+            return new Result(400, "INVALID_QUANTITY", null, null, null, now, null);
+        }
+        String normUnit = unit == null ? "" : unit.trim().replaceAll("\\s+", " ");
+        if (normUnit.isEmpty() || normUnit.length() > 40) {
+            return new Result(400, "INVALID_UNIT", null, null, null, now, null);
+        }
+        String normPickup = pickupLocation == null ? "" : pickupLocation.trim().replaceAll("\\s+", " ");
+        if (normPickup.isEmpty() || normPickup.length() > 80) {
+            return new Result(400, "INVALID_PICKUP_LOCATION", null, null, null, now, null);
+        }
+        int cutoff = cutoffMinutes == null ? DEFAULT_CUTOFF_MINUTES : cutoffMinutes;
+        if (cutoff < 1 || cutoff > 120) {
+            return new Result(400, "INVALID_CUTOFF_MINUTES", null, null, null, now, null);
+        }
+
+        for (int retry = 0; retry < 8; retry++) {
+            var catalogState = store.read(CATALOG_KEY);
+            var existingIds = catalogState.catalogIds();
+            int nextSeq = 4 + existingIds.size() + retry;
+            String bundleId = String.format("AID-%03d", nextSeq);
+            if (store.read(bundleId).revision() != 0) continue;
+
+            var initial = new State(
+                1L, Status.OPEN, "-", 0L, "-", "-", List.of(), now + cutoff * 60_000L,
+                cat, item, quantity, normUnit, normPickup, cutoff, List.of()
+            );
+            if (!store.replace(bundleId, 0L, initial)) continue;
+
+            var nextCatalogIds = new ArrayList<String>(existingIds);
+            nextCatalogIds.add(bundleId);
+            var nextCatalog = new State(
+                catalogState.revision() + 1, Status.OPEN, "-", 0L, "-", "-", List.of(), 0L,
+                null, null, null, null, null, null, nextCatalogIds
+            );
+            if (store.replace(CATALOG_KEY, catalogState.revision(), nextCatalog)) {
+                return new Result(201, "CREATED", bundleId, initial, null, now, stateView(bundleId, initial, now, null));
+            }
+        }
+        return new Result(409, "BUSY_RETRY", null, null, null, clock.millis(), null);
     }
 
     CsvResult historyCsv(String dateFilter) {
@@ -310,9 +456,11 @@ final class Workflow {
         }
         long now = clock.millis();
         var sb = new StringBuilder();
-        sb.append("bundle_id,blanket_count,status,assigned_volunteer,last_recorded_utc\n");
-        for (var meta : BUNDLES) {
-            var s = store.read(meta.id());
+        sb.append("bundle_id,category,item_name,quantity,unit,pickup_location,cutoff_min,status,assigned_volunteer,last_recorded_utc\n");
+        for (var id : allBundleIds()) {
+            var s = store.read(id);
+            if (!isKnownOrCreated(id, s)) continue;
+            var meta = resolveMeta(id, s);
             var events = s.events();
             String lastUtc = events.isEmpty()
                 ? ""
@@ -320,10 +468,16 @@ final class Workflow {
             if (normalizedDate != null && (lastUtc.isEmpty() || !lastUtc.startsWith(normalizedDate))) {
                 continue;
             }
+            long remainingCutoff = Math.max(0L, Math.round((effectiveCutoff(s, now) - now) / 60_000.0));
             String status = s.missed(now) ? "NO_SHOW" : s.status().name();
             String label = volunteerLabel(s.volunteer());
             sb.append(csvEscape(meta.id())).append(',')
-              .append(meta.blankets()).append(',')
+              .append(csvEscape(meta.category())).append(',')
+              .append(csvEscape(meta.itemName())).append(',')
+              .append(meta.quantity()).append(',')
+              .append(csvEscape(meta.unit())).append(',')
+              .append(csvEscape(meta.pickup())).append(',')
+              .append(remainingCutoff).append(',')
               .append(csvEscape(status)).append(',')
               .append(csvEscape(label)).append(',')
               .append(csvEscape(lastUtc)).append('\n');
@@ -337,12 +491,16 @@ final class Workflow {
 
     Result run(String path, String requestedBundleId, String volunteer, String code) {
         String bundleId = (requestedBundleId == null || requestedBundleId.isBlank()) ? ID : requestedBundleId;
-        if (metaFor(bundleId) == null) {
+        var initialRead = store.read(bundleId);
+        if (!isKnownOrCreated(bundleId, initialRead)) {
             return new Result(404, "UNKNOWN_BUNDLE", bundleId, null, null, clock.millis(), null);
         }
         // Read-modify-write with a per-bundle revision condition in the store, never a JVM-local lock.
         for (int retry = 0; retry < 8; retry++) {
-            var s = store.read(bundleId);
+            var s = retry == 0 ? initialRead : store.read(bundleId);
+            if (!isKnownOrCreated(bundleId, s)) {
+                return new Result(404, "UNKNOWN_BUNDLE", bundleId, null, null, clock.millis(), null);
+            }
             long now = clock.millis();
             State next;
             String accepted;
@@ -351,19 +509,23 @@ final class Workflow {
                 case "state":
                     return new Result(200, "STATE", bundleId, s, null, now, stateView(bundleId, s, now, null));
                 case "reset":
-                    next = new State(s.revision() + 1, Status.OPEN, "-", 0, "-", "-", List.of(), 0L);
+                    next = s.resetMetaPreserved();
                     accepted = "RESET";
                     break;
-                case "claim":
+                case "claim": {
                     if (!"A".equals(volunteer)) return rejected(400, "DEMO_VOLUNTEER_A_REQUIRED", bundleId, s, now);
                     if (s.status() != Status.OPEN) return rejected(409, "ALREADY_ASSIGNED", bundleId, s, now);
+                    int cutoffMins = s.defaultCutoffMinutes() != null && s.defaultCutoffMinutes() > 0
+                        ? s.defaultCutoffMinutes()
+                        : resolveMeta(bundleId, s).defaultCutoffMinutes();
                     issued = token("A");
                     next = s.step(
                         Status.CLAIMED, "A", now + ttl, digest(issued), "-", "CLAIMED", now,
-                        now + DEFAULT_CUTOFF_MINUTES * 60_000L
+                        now + cutoffMins * 60_000L
                     );
                     accepted = "CLAIMED";
                     break;
+                }
                 case "check-in":
                     if (s.status() != Status.CLAIMED || !s.volunteer().equals(volunteer) || s.missed(now))
                         return rejected(409, "CHECK_IN_NOT_AVAILABLE", bundleId, s, now);

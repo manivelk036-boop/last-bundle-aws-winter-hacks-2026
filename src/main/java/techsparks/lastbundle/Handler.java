@@ -60,13 +60,43 @@ public final class Handler implements RequestStreamHandler {
     static Reply dispatch(String method, String path, String body, Map<String, String> query) throws IOException {
         // Zero upstream credentials; this surface is deliberately a trusted mock for localhost only.
         if ("/api/bundles".equals(path)) {
-            if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
-            try {
-                return new Reply(200, JSON.writeValueAsString(Lazy.APP.listBundles()));
-            } catch (RuntimeException | LinkageError e) {
-                System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
-                return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+            if ("GET".equals(method)) {
+                try {
+                    return new Reply(200, JSON.writeValueAsString(Lazy.APP.listBundles()));
+                } catch (RuntimeException | LinkageError e) {
+                    System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
+                    return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+                }
             }
+            if ("POST".equals(method)) {
+                if (body.length() > 2048) return error(413, "BODY_TOO_LARGE");
+                JsonNode args;
+                try {
+                    args = JSON.readTree(body.isBlank() ? "{}" : body);
+                    if (args == null || !args.isObject()) return error(400, "INVALID_JSON");
+                } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                    return error(400, "INVALID_JSON");
+                }
+                Integer qty = args.path("quantity").isNumber() ? args.path("quantity").asInt()
+                    : parseOptionalInt(args.path("quantity").asText(null));
+                Integer cutoffMins = args.path("cutoffMinutes").isNumber() ? args.path("cutoffMinutes").asInt()
+                    : parseOptionalInt(args.path("cutoffMinutes").asText(null));
+                try {
+                    var created = Lazy.APP.createPickup(
+                        args.path("category").asText(null),
+                        args.path("itemName").asText(null),
+                        qty,
+                        args.path("unit").asText(null),
+                        args.path("pickup").asText(null),
+                        cutoffMins
+                    );
+                    return new Reply(created.code(), JSON.writeValueAsString(created.body()));
+                } catch (RuntimeException | LinkageError e) {
+                    System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
+                    return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+                }
+            }
+            return error(405, "METHOD_NOT_ALLOWED");
         }
 
         if ("/api/history.csv".equals(path)) {
@@ -127,6 +157,15 @@ public final class Handler implements RequestStreamHandler {
         } catch (RuntimeException | LinkageError e) {
             System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
             return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+        }
+    }
+
+    private static Integer parseOptionalInt(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return Integer.valueOf(raw.trim());
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 

@@ -35,9 +35,27 @@ const OUTCOME_MESSAGES = {
   BACKUP_CANNOT_MAKE_CUTOFF: 'Backup volunteer cannot arrive before the pickup cutoff.',
   WINDOW_EXTENDED: 'Pickup cutoff extended by 15 minutes.',
   CUTOFF_UPDATED: 'Demo pickup cutoff updated.',
+  CREATED: 'Aid pickup added to queue.',
+  INVALID_CATEGORY: 'Select one of the 8 aid categories.',
+  INVALID_ITEM_NAME: 'Enter an item name.',
+  INVALID_QUANTITY: 'Quantity must be between 1 and 10,000.',
+  INVALID_UNIT: 'Enter a unit (such as blankets, sealed boxes, or kits).',
+  INVALID_PICKUP_LOCATION: 'Enter a pickup location.',
+  INVALID_CUTOFF_MINUTES: 'Cutoff must be between 1 and 120 minutes.',
   LOCAL_STORAGE_UNAVAILABLE: 'DynamoDB Local is not responding.',
   BUSY_RETRY: 'Concurrent update won. Refresh and retry.',
 };
+
+const AID_CATEGORIES = [
+  'Winter Essentials',
+  'Food Kits',
+  'Hygiene Kits',
+  'School Supplies',
+  'Clothing Kits',
+  'Household Essentials',
+  'Baby Essentials',
+  'Disaster Relief Kits',
+];
 
 const DEFAULT_BACKUPS = [
   { id: 'B', label: 'Backup B · Maya (North)', available: true },
@@ -87,6 +105,16 @@ function readStoredCodes() {
 
 async function fetchBundles() {
   const response = await fetch('/api/bundles', { cache: 'no-store' });
+  const payload = await response.json();
+  return { http: response.status, ...payload };
+}
+
+async function createPickupApi(body) {
+  const response = await fetch('/api/bundles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   const payload = await response.json();
   return { http: response.status, ...payload };
 }
@@ -350,9 +378,19 @@ function ProofAndReceiptStrip({ race, state, count }) {
 
 function DispatchDesk({ onBackToLanding }) {
   const [bundles, setBundles] = useState([]);
+  const [categories, setCategories] = useState(AID_CATEGORIES);
   const [backups, setBackups] = useState(DEFAULT_BACKUPS);
   const [selectedId, setSelectedId] = useState('BLANKET-001');
   const [queueFilter, setQueueFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newCategory, setNewCategory] = useState('School Supplies');
+  const [newItemName, setNewItemName] = useState('');
+  const [newQuantity, setNewQuantity] = useState('12');
+  const [newUnit, setNewUnit] = useState('kits');
+  const [newPickupLocation, setNewPickupLocation] = useState('');
+  const [newCutoff, setNewCutoff] = useState('15');
+  const [createError, setCreateError] = useState(null);
   const [backupChoiceByBundle, setBackupChoiceByBundle] = useState({});
   const [codesByBundle, setCodesByBundle] = useState(readStoredCodes);
   const [staleByBundle, setStaleByBundle] = useState({});
@@ -402,6 +440,9 @@ function DispatchDesk({ onBackToLanding }) {
       }
       if (Array.isArray(resp.backups) && resp.backups.length) {
         setBackups(resp.backups);
+      }
+      if (Array.isArray(resp.categories) && resp.categories.length) {
+        setCategories(resp.categories);
       }
       setApiError(resp.http !== 200 ? OUTCOME_MESSAGES[resp.outcome] || resp.outcome : null);
     } catch {
@@ -471,9 +512,52 @@ function DispatchDesk({ onBackToLanding }) {
       ? 'Connecting…'
       : STATUS_LABELS[status] || status;
 
-  const attentionBundles = bundles.filter((b) => queueGroupFor(b.status) === 'attention');
-  const inProgressBundles = bundles.filter((b) => queueGroupFor(b.status) === 'progress');
-  const completedBundles = bundles.filter((b) => queueGroupFor(b.status) === 'completed');
+  const visibleByCategory = categoryFilter === 'all'
+    ? bundles
+    : bundles.filter((b) => (b.category || 'Winter Essentials') === categoryFilter);
+  const attentionBundles = visibleByCategory.filter((b) => queueGroupFor(b.status) === 'attention');
+  const inProgressBundles = visibleByCategory.filter((b) => queueGroupFor(b.status) === 'progress');
+  const completedBundles = visibleByCategory.filter((b) => queueGroupFor(b.status) === 'completed');
+
+  const allAttentionCount = bundles.filter((b) => queueGroupFor(b.status) === 'attention').length;
+  const allProgressCount = bundles.filter((b) => queueGroupFor(b.status) === 'progress').length;
+  const allCompletedCount = bundles.filter((b) => queueGroupFor(b.status) === 'completed').length;
+
+  async function handleCreatePickup(e) {
+    e.preventDefault();
+    setCreateError(null);
+    mutationInFlightRef.current = true;
+    setBusy(true);
+    try {
+      const resp = await createPickupApi({
+        category: newCategory,
+        itemName: newItemName,
+        quantity: Number.parseInt(newQuantity, 10),
+        unit: newUnit,
+        pickup: newPickupLocation,
+        cutoffMinutes: Number.parseInt(newCutoff, 10),
+      });
+      setIsOffline(false);
+      if (resp.http === 201 && resp.state) {
+        mergeBundleState(resp.state);
+        setSelectedId(resp.state.bundle);
+        setResultByBundle((prev) => ({ ...prev, [resp.state.bundle]: resp }));
+        setQueueFilter('all');
+        setCategoryFilter('all');
+        setNewItemName('');
+        setNewPickupLocation('');
+        setShowCreateForm(false);
+      } else {
+        setCreateError(OUTCOME_MESSAGES[resp.outcome] || resp.outcome);
+      }
+    } catch {
+      setIsOffline(true);
+      setCreateError('Unable to reach local SAM API.');
+    } finally {
+      mutationInFlightRef.current = false;
+      setBusy(false);
+    }
+  }
 
   const queueGroups = [
     { key: 'attention', label: 'Needs attention', items: attentionBundles },
@@ -669,7 +753,7 @@ function DispatchDesk({ onBackToLanding }) {
           <div className="desk-hero-left">
             <div className="desk-hero-title-row">
               <h1>Dispatch desk</h1>
-              <span className="desk-hero-sub">Keep winter blanket pickups moving across active routes.</span>
+              <span className="desk-hero-sub">Keep winter &amp; community aid pickups moving across active routes.</span>
             </div>
             <div className="desk-count-row" aria-label="Queue counts">
               <span className="desk-count-pill">
@@ -677,20 +761,20 @@ function DispatchDesk({ onBackToLanding }) {
               </span>
               <span
                 className={`desk-count-pill ${
-                  attentionBundles.length > 0 ? 'is-amber' : ''
+                  allAttentionCount > 0 ? 'is-amber' : ''
                 }`}
               >
-                Needs attention <strong>{attentionBundles.length}</strong>
+                Needs attention <strong>{allAttentionCount}</strong>
               </span>
               <span className="desk-count-pill is-progress">
-                In progress <strong>{inProgressBundles.length}</strong>
+                In progress <strong>{allProgressCount}</strong>
               </span>
               <span
                 className={`desk-count-pill ${
-                  completedBundles.length > 0 ? 'is-green' : ''
+                  allCompletedCount > 0 ? 'is-green' : ''
                 }`}
               >
-                Completed <strong>{completedBundles.length}</strong>
+                Completed <strong>{allCompletedCount}</strong>
               </span>
             </div>
           </div>
@@ -705,7 +789,132 @@ function DispatchDesk({ onBackToLanding }) {
             <section className="queue-panel" aria-label="Pickup dispatch queue">
               <div className="queue-panel-head">
                 <h2 className="panel-heading">Pickup queue</h2>
-                <span className="queue-summary">{bundles.length} routes</span>
+                <div className="queue-head-actions">
+                  <span className="queue-summary">{visibleByCategory.length} routes</span>
+                  <button
+                    type="button"
+                    id="toggle-create-pickup-btn"
+                    className="btn-add-pickup"
+                    aria-expanded={showCreateForm}
+                    onClick={() => {
+                      setCreateError(null);
+                      setShowCreateForm((prev) => !prev);
+                    }}
+                  >
+                    {showCreateForm ? 'Close form' : '+ Add pickup'}
+                  </button>
+                </div>
+              </div>
+
+              {showCreateForm && (
+                <form className="create-pickup-form" id="create-pickup-form" onSubmit={handleCreatePickup}>
+                  <div className="cpf-row">
+                    <label>
+                      Category
+                      <select
+                        id="create-category"
+                        value={newCategory}
+                        onChange={(e) => setNewCategory(e.target.value)}
+                      >
+                        {categories.map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Cutoff (min)
+                      <input
+                        id="create-cutoff"
+                        type="number"
+                        min="1"
+                        max="120"
+                        required
+                        value={newCutoff}
+                        onChange={(e) => setNewCutoff(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Item name
+                    <input
+                      id="create-item-name"
+                      type="text"
+                      maxLength="80"
+                      required
+                      placeholder={
+                        newCategory === 'Food Kits'
+                          ? 'Sealed Shelf-Stable Meal Box'
+                          : 'e.g. Backpack & Notebook Kit'
+                      }
+                      value={newItemName}
+                      onChange={(e) => setNewItemName(e.target.value)}
+                    />
+                  </label>
+                  <div className="cpf-row">
+                    <label>
+                      Quantity
+                      <input
+                        id="create-quantity"
+                        type="number"
+                        min="1"
+                        max="10000"
+                        required
+                        value={newQuantity}
+                        onChange={(e) => setNewQuantity(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Unit
+                      <input
+                        id="create-unit"
+                        type="text"
+                        maxLength="40"
+                        required
+                        placeholder="kits, packs, sealed boxes"
+                        value={newUnit}
+                        onChange={(e) => setNewUnit(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Pickup location
+                    <input
+                      id="create-pickup-location"
+                      type="text"
+                      maxLength="80"
+                      required
+                      placeholder="e.g. North Community Annex"
+                      value={newPickupLocation}
+                      onChange={(e) => setNewPickupLocation(e.target.value)}
+                    />
+                  </label>
+                  {createError && <p className="cpf-error" role="alert">{createError}</p>}
+                  <div className="cpf-actions">
+                    <button
+                      type="submit"
+                      id="submit-create-pickup-btn"
+                      className="btn-cpf-submit"
+                      disabled={busy || isOffline}
+                    >
+                      Save aid pickup
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="category-filter-row">
+                <label className="cat-filter-label" htmlFor="category-filter">Category</label>
+                <select
+                  id="category-filter"
+                  className="category-select"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="all">All categories ({bundles.length})</option>
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="queue-tabs" role="tablist" aria-label="Queue filter">
@@ -716,7 +925,7 @@ function DispatchDesk({ onBackToLanding }) {
                   className={`tab-btn ${queueFilter === 'all' ? 'is-active' : ''}`}
                   onClick={() => setQueueFilter('all')}
                 >
-                  All ({bundles.length})
+                  All ({visibleByCategory.length})
                 </button>
                 <button
                   type="button"
@@ -756,9 +965,11 @@ function DispatchDesk({ onBackToLanding }) {
                         ? 'API offline — waiting for local SAM server on port 3001.'
                         : isLoading
                           ? 'Connecting to local dispatch API…'
-                          : 'No blanket pickups scheduled.'}
+                          : 'No aid pickups scheduled.'}
                     </span>
                   </div>
+                ) : visibleByCategory.length === 0 ? (
+                  <p className="queue-empty">No pickups in {categoryFilter}.</p>
                 ) : (
                   visibleQueueGroups.map((group) => (
                     <div key={group.key} className={`queue-group group-${group.key}`}>
@@ -777,6 +988,8 @@ function DispatchDesk({ onBackToLanding }) {
                             const itemLeft = item.deadline
                               ? Math.max(0, Math.ceil((item.deadline - tick - skew) / 1000))
                               : 0;
+                            const qty = item.quantity ?? item.blankets ?? 12;
+                            const unit = item.unit || 'blankets';
                             return (
                               <button
                                 key={item.bundle}
@@ -787,13 +1000,20 @@ function DispatchDesk({ onBackToLanding }) {
                                 onClick={() => setSelectedId(item.bundle)}
                               >
                                 <div className="qc-top">
-                                  <strong>{item.bundle}</strong>
+                                  <div className="qc-title-group">
+                                    <strong>{item.itemName || 'Blanket Bundle'}</strong>
+                                    <span className="qc-id">{item.bundle}</span>
+                                  </div>
                                   <span className={`qc-pill tone-${itemTone}`}>
                                     {item.status === 'NO_SHOW' ? 'Assign backup' : STATUS_LABELS[item.status] || item.status}
                                   </span>
                                 </div>
+                                <div className="qc-cat-row">
+                                  <span className="qc-category">{item.category || 'Winter Essentials'}</span>
+                                  <span className="qc-cutoff">{item.defaultCutoffMinutes ?? 14}m cutoff</span>
+                                </div>
                                 <div className="qc-meta">
-                                  <span>{item.blankets} blankets</span>
+                                  <span>{qty} {unit}</span>
                                   <span>·</span>
                                   <span>{item.pickup}</span>
                                 </div>
@@ -930,10 +1150,15 @@ function DispatchDesk({ onBackToLanding }) {
               <div className={`status-panel tone-${tone}`}>
                 <div className="panel-top-row">
                   <div>
-                    <span className="eyebrow-tag">{state?.pickup || 'Winter Drive Desk'}</span>
+                    <span className="eyebrow-tag">
+                      {state?.category || 'Winter Essentials'} · {state?.pickup || 'Winter Drive Desk'}
+                    </span>
                     <h2 className="bundle-title">
-                      {activeBundleId}
-                      <span className="bundle-count"> · {state?.blankets ?? 12} blankets</span>
+                      {state?.itemName || 'Blanket Bundle'}{' '}
+                      <span className="bundle-id-tag">({activeBundleId})</span>
+                      <span className="bundle-count">
+                        {' '}· {state?.quantity ?? state?.blankets ?? 12} {state?.unit || 'blankets'}
+                      </span>
                     </h2>
                   </div>
 

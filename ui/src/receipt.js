@@ -14,6 +14,11 @@ export function createHandoffReceipt(state) {
   const when = date.toISOString();
   const filename = `last-bundle-${state.bundle.replace(/[^a-zA-Z0-9-]/g, '')}-receipt.txt`;
   const collector = state.volunteerLabel || `Volunteer ${state.volunteer}`;
+  const category = state.category || 'Winter Essentials';
+  const itemName = state.itemName || 'Blanket Bundle';
+  const quantity = state.quantity ?? state.blankets ?? 12;
+  const unit = state.unit || 'blankets';
+  const cutoff = state.defaultCutoffMinutes ?? state.cutoffRemainingMinutes ?? 14;
   const history = state.events
     .filter((event) => Object.hasOwn(allowedEvents, event.type))
     .map((event) => `${allowedEvents[event.type]} (${event.volunteerLabel || `Volunteer ${event.volunteer}`})`)
@@ -25,8 +30,11 @@ export function createHandoffReceipt(state) {
       'LAST BUNDLE | HANDOFF RECEIPT',
       'Synthetic data — local demo only.',
       `Pickup: ${state.bundle}`,
+      `Category: ${category}`,
+      `Item: ${itemName}`,
       `Desk: ${state.pickup}`,
-      `Quantity: ${state.blankets} blankets`,
+      `Quantity: ${quantity} ${unit}`,
+      `Cutoff window: ${cutoff} min`,
       `Collected by: ${collector}`,
       `Completed at (UTC): ${when}`,
       'Completions: 1',

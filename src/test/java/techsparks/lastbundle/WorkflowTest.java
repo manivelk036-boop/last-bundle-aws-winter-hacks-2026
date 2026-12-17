@@ -157,10 +157,11 @@ class WorkflowTest {
         var csvAll = w.historyCsv("all");
         assertEquals(200, csvAll.code());
         String body = csvAll.csvBody();
-        assertTrue(body.startsWith("bundle_id,blanket_count,status,assigned_volunteer,last_recorded_utc\n"));
-        assertTrue(body.contains("BLANKET-001,12,COMPLETED,Backup C · Omar (South),2023-11-14T22:13:32Z"));
-        assertTrue(body.contains("BLANKET-002,8,OPEN,Unassigned,"));
-        assertTrue(body.contains("BLANKET-003,15,OPEN,Unassigned,"));
+        assertTrue(body.startsWith("bundle_id,category,item_name,quantity,unit,pickup_location,cutoff_min,status,assigned_volunteer,last_recorded_utc\n"));
+        assertTrue(body.contains("BLANKET-001,Winter Essentials,Blanket Bundle,12,blankets,Winter Drive Desk,"));
+        assertTrue(body.contains(",COMPLETED,Backup C · Omar (South),2023-11-14T22:13:32Z"));
+        assertTrue(body.contains("BLANKET-002,Food Kits,Sealed Food Kit,8,sealed shelf-stable boxes,East Warming Center,"));
+        assertTrue(body.contains("BLANKET-003,Hygiene Kits,Hygiene Kit,15,kits,South Transit Hub,"));
         assertFalse(body.contains(code1));
         assertFalse(body.contains(code1C));
         assertFalse(body.contains(Workflow.digest(code1C)));
@@ -174,7 +175,7 @@ class WorkflowTest {
 
         var csvEmpty = w.historyCsv("2026-12-17");
         assertEquals(200, csvEmpty.code());
-        assertEquals("bundle_id,blanket_count,status,assigned_volunteer,last_recorded_utc\n", csvEmpty.csvBody());
+        assertEquals("bundle_id,category,item_name,quantity,unit,pickup_location,cutoff_min,status,assigned_volunteer,last_recorded_utc\n", csvEmpty.csvBody());
 
         assertEquals(400, w.historyCsv("not-a-date").code());
         assertEquals("\"hello, \"\"world\"\"\"", Workflow.csvEscape("hello, \"world\""));
@@ -241,5 +242,51 @@ class WorkflowTest {
 
         var assignedB = w.run("reassign", "BLANKET-003", "B", null);
         assertEquals(200, assignedB.code());
+    }
+
+    @Test void aidPickupCreationAllCategoriesAndLegacyCompatibility() {
+        assertEquals(8, Workflow.CATEGORIES.size());
+        assertEquals("INVALID_CATEGORY", w.createPickup("Perishables", "Fresh Milk", 5, "jugs", "North Desk", 15).outcome());
+        assertEquals("INVALID_QUANTITY", w.createPickup("School Supplies", "Backpacks", 0, "packs", "North Annex", 18).outcome());
+
+        var created = w.createPickup("School Supplies", "Backpack & Notebook Kit", 20, "packs", "North School Annex", 18);
+        assertEquals(201, created.code());
+        assertEquals("CREATED", created.outcome());
+        String aidId = created.bundleId();
+        assertEquals("AID-004", aidId);
+
+        // Listed across queue reads and persists full category/item/unit/pickup metadata
+        @SuppressWarnings("unchecked")
+        var listed = (List<Map<String, Object>>) w.listBundles().get("bundles");
+        var found = listed.stream().filter(b -> aidId.equals(b.get("bundle"))).findFirst().orElseThrow();
+        assertEquals("School Supplies", found.get("category"));
+        assertEquals("Backpack & Notebook Kit", found.get("itemName"));
+        assertEquals(20, found.get("quantity"));
+        assertEquals(20, found.get("blankets"));
+        assertEquals("packs", found.get("unit"));
+        assertEquals("North School Annex", found.get("pickup"));
+        assertEquals(18, found.get("defaultCutoffMinutes"));
+
+        // Reset preserves custom pickup metadata, and deadline-aware flow still works end to end
+        assertEquals("RESET", w.run("reset", aidId, null, null).outcome());
+        String codeA = w.run("claim", aidId, "A", null).pickupCode();
+        clock.now += 12000;
+        String codeB = w.run("reassign", aidId, "B", null).pickupCode();
+        assertEquals("STALE_CODE", w.run("pickup", aidId, null, codeA).outcome());
+        assertEquals("CHECKED_IN", w.run("check-in", aidId, "B", null).outcome());
+        assertEquals("COMPLETED", w.run("pickup", aidId, null, codeB).outcome());
+        assertEquals("ALREADY_COMPLETED", w.run("pickup", aidId, null, codeB).outcome());
+
+        // Legacy row without new metadata fields still resolves default blanket details cleanly
+        var legacyStore = new TestStore();
+        legacyStore.replace("BLANKET-001", 0L, new Workflow.State(
+            1L, Workflow.Status.OPEN, "-", 0L, "-", "-", List.of(), 0L
+        ));
+        var legacyWorkflow = new Workflow(legacyStore, clock, 12);
+        var legacyView = legacyWorkflow.run("state", "BLANKET-001", null, null).view();
+        assertEquals("Winter Essentials", legacyView.get("category"));
+        assertEquals("Blanket Bundle", legacyView.get("itemName"));
+        assertEquals(12, legacyView.get("quantity"));
+        assertEquals("blankets", legacyView.get("unit"));
     }
 }
