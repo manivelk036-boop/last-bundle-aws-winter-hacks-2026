@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="850" viewBox="0 0 1080 850" role="img" aria-labelledby="title desc">
+<title id="title">Last Bundle: recover a missed pickup</title><desc id="desc">A claims a blanket pickup. If A checks in on time, no reassignment is needed. On a missed check-in the coordinator reassigns to B, revoking A's code. Two simultaneous B redemptions yield one completion and one conflict.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#91adc9"/></marker></defs>
+<style>text{font-family:system-ui,Arial,sans-serif;fill:#eff8ff}.step{font-size:22px;font-weight:700;text-anchor:middle}.sub{font-size:16px;text-anchor:middle;fill:#c5d8ec}.label{font-size:16px;font-weight:700;fill:#a9c5e1}.edge{fill:none;stroke:#91adc9;stroke-width:2.5;stroke-linejoin:round}</style>
+<rect width="1080" height="850" rx="28" fill="#0d1d2e"/>
+<text x="52" y="49" font-size="16" fill="#60e0ca" font-weight="700" letter-spacing="3">TECH SPARKS / AWS WINTER HACKS</text>
+<text x="52" y="93" font-size="36" font-weight="750">Last Bundle: recover a missed pickup</text>
+<text x="52" y="125" font-size="19" fill="#c5d8ec">One winter blanket bundle. A new code after reassignment. One recorded handoff.</text>
+<path d="M540 224V263" class="edge" marker-end="url(#arrow)"/><path d="M540 359V415" class="edge" marker-end="url(#arrow)"/><path d="M765 312H804" class="edge" marker-end="url(#arrow)"/><path d="M540 481V525" class="edge" marker-end="url(#arrow)"/><path d="M360 558H306V595H270" class="edge" marker-end="url(#arrow)"/><path d="M540 591V652" class="edge" marker-end="url(#arrow)"/><path d="M540 652H339V691" class="edge" marker-end="url(#arrow)"/><path d="M540 652H741V691" class="edge" marker-end="url(#arrow)"/>
+<rect x="365" y="158" width="350" height="66" rx="18" fill="#182d42" stroke="#60e0ca" stroke-width="2"/><text x="540" y="187" class="step">Volunteer A claims pickup</text><text x="540" y="210" class="sub">The server starts a 12-second demo timer</text>
+<polygon points="540,264 765,312 540,360 315,312" fill="#26374d" stroke="#ffd088" stroke-width="2"/><text x="540" y="307" class="step">Did A check in on time?</text><text x="540" y="330" class="sub">Server decides whether the window expired</text>
+<text x="776" y="299" class="label">YES</text><text x="558" y="396" class="label">NO • MISSED CHECK-IN</text>
+<rect x="805" y="279" width="239" height="66" rx="18" fill="#182d42" stroke="#60e0ca" stroke-width="2"/><text x="924.5" y="308" class="step">Keep A assigned</text><text x="924.5" y="331" class="sub">No reassignment needed</text>
+<rect x="365" y="415" width="350" height="66" rx="18" fill="#182d42" stroke="#ffd088" stroke-width="2"/><text x="540" y="444" class="step">Coordinator reassigns to B</text><text x="540" y="467" class="sub">A’s code is revoked; B gets a new code</text>
+<rect x="360" y="525" width="360" height="66" rx="18" fill="#182d42" stroke="#60e0ca" stroke-width="2"/><text x="540" y="554" class="step">Try both handoff paths</text><text x="540" y="577" class="sub">The old code fails; then race B’s code</text>
+<rect x="40" y="563" width="230" height="66" rx="18" fill="#182d42" stroke="#ffacac" stroke-width="2"/><text x="155" y="592" class="step">A’s old code rejected</text><text x="155" y="615" class="sub">409 STALE_CODE</text>
+<text x="559" y="635" class="label">TWO SIMULTANEOUS B REQUESTS</text>
+<rect x="174" y="692" width="330" height="66" rx="18" fill="#182d42" stroke="#60e0ca" stroke-width="2"/><text x="339" y="721" class="step">One request completes</text><text x="339" y="744" class="sub">200 COMPLETED</text>
+<rect x="576" y="692" width="330" height="66" rx="18" fill="#182d42" stroke="#ffacac" stroke-width="2"/><text x="741" y="721" class="step">Other request is rejected</text><text x="741" y="744" class="sub">409 ALREADY_COMPLETED</text>
+<text x="540" y="808" text-anchor="middle" font-size="19" font-weight="700" fill="#60e0ca">DynamoDB audit: exactly one completion for this demo run</text>
+</svg>
