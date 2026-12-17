@@ -1,6 +1,8 @@
 # Last Bundle
 **Tech Sparks • AWS Winter Hacks • Local synthetic prototype**
 
+**[Watch the baseline demo](#demo-video) · [Run the baseline](#run-on-windows) · [Check the test evidence](#evidence) · [Find the upgraded app](#choose-a-demo-version)**
+
 A winter blanket pickup can be stranded when its assigned volunteer does not show. Last Bundle lets a coordinator recover one pickup: A claims, the check-in window expires, B gets a new code, and the desk can prove that the handoff was recorded only once.
 
 **What’s different in this demo:** missed-pickup workflows already exist. The focus here is the verifiable handoff for a small blanket drive: the reassignment revokes A’s code, and simultaneous redemption attempts can write only one completion. [Food Rescue Hero documents existing reminders, substitute notifications, and missed-rescue tracking](https://foodrescuehero.org/streamlining-for-good-food-rescue-hero-maximizes-impact-through-2023-tech-improvements/). No field validation or nonprofit partnership is claimed.
