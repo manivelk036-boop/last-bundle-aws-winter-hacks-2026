@@ -6,7 +6,14 @@ A winter blanket pickup can be stranded when its assigned volunteer does not sho
 **What’s different in this demo:** missed-pickup workflows already exist. The focus here is the verifiable handoff for a small blanket drive: the reassignment revokes A’s code, and simultaneous redemption attempts can write only one completion. [Food Rescue Hero documents existing reminders, substitute notifications, and missed-rescue tracking](https://foodrescuehero.org/streamlining-for-good-food-rescue-hero-maximizes-impact-through-2023-tech-improvements/). No field validation or nonprofit partnership is claimed.
 
 ## Run on Windows
-Install WSL, Docker Desktop, and SAM CLI if needed. Use **Docker Desktop’s Linux containers** and keep it running. Open the extracted `Last_Bundle_Tech_Sparks` folder in Antigravity or VS Code. Use Windows **PowerShell** in the IDE.
+Install WSL, Docker Desktop, and SAM CLI if needed. Use **Docker Desktop’s Linux containers** and keep it running. Use Windows **PowerShell**. If you already extracted the private ZIP, open the folder containing `template.yaml` and skip cloning. Otherwise, clone this repository:
+
+```powershell
+git clone https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026.git
+cd last-bundle-aws-winter-hacks-2026
+```
+
+Open this project folder in Antigravity or VS Code. Run the SAM commands from this folder, not from `ui`.
 
 Check the prerequisites once:
 ```powershell
