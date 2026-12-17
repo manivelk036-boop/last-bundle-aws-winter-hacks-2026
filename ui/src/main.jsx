@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {createHandoffReceipt} from './receipt.js';
+import {nextDeskAction} from './desk-action.js';
 
 const names = {OPEN:'Ready to claim',CLAIMED:'Waiting for check-in',NO_SHOW:'Missed check-in',CHECKED_IN:'Checked in',COMPLETED:'Pickup complete'};
 const messages = {
@@ -34,7 +35,7 @@ function HandoffReceipt({state}){
   link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- return <div className="handoff-receipt">
+ return <div className="handoff-receipt" id="handoff-receipt" tabIndex={-1}>
   <div className="pill-label">HANDOFF RECEIPT</div>
   <p>Download a record of who collected the bundle and when. Pickup codes are never included.</p>
   <button type="button" className="outline" onClick={download}>Download handoff receipt <Icon kind="arrow" size={16}/></button>
@@ -82,16 +83,32 @@ function App(){
    r.forEach(apply); srace(r);await refresh();
   }finally{sb(false)}
  }
+ const action=nextDeskAction({status,volunteer:state?.volunteer,codes,staleChecked:rules.stale});
+ const receiptReady=!!createHandoffReceipt(state);
+ const actionReady=action.id&&(!busy||action.id==='receipt')&&(action.id!=='receipt'||receiptReady);
+ function takeNextAction(){
+  if(!actionReady)return;
+  switch(action.id){
+   case 'claim':return perform('claim',{volunteer:'A'});
+   case 'reassign':return perform('reassign',{volunteer:'B'});
+   case 'check-in':return perform('check-in',{volunteer:'B'});
+   case 'stale':return perform('pickup',{code:codes.A});
+   case 'race':return runRace();
+   case 'reset':return perform('reset');
+   case 'receipt':return document.getElementById('handoff-receipt')?.focus();
+  }
+ }
+ const actionButton=(className)=>action.id&&(action.id!=='receipt'||receiptReady)&&<button className={className} onClick={takeNextAction} disabled={!actionReady}>{action.label} <Icon kind="arrow" size={17}/></button>;
  const nowMsg=status==='NO_SHOW'&&state?.volunteer==='A'?'A missed the check-in. You can now reassign to Volunteer B.':status==='NO_SHOW'?'B’s demo window expired. Reset and try again.':'';
  return <>
   <header className="mast">
    <div className="brand"><span className="brand-icon"><Icon kind="snow"/></span><span>LAST<span className="normal"> BUNDLE</span><small>TECH SPARKS / WINTER HACKS</small></span></div>
    <div className="badges"><span><i/>LOCAL DEMO</span><span className="mutedbadge">SYNTHETIC DATA</span></div>
   </header>
-  <main>
+  <main id="dispatch-main">
    <section className="hero" aria-labelledby="desk-heading">
     <div className="hero-copy"><p className="eyebrow"><Icon kind="snow" size={15}/> WINTER DRIVE OPERATIONS</p><h1 id="desk-heading">Handoff desk</h1><p>Recover a missed pickup and record one verified handoff.</p></div>
-    <div className="next-action"><span>{phase===4?'RECORDED IN THE AUDIT TRAIL':'NEXT ACTION'}</span><strong>{nextAction}</strong>{status==='CLAIMED'&&<small>{left}s remaining</small>}</div>
+    <div className="next-action"><span>{phase===4?'RECORDED IN THE AUDIT TRAIL':'NEXT ACTION'}</span><strong>{nextAction}</strong>{status==='CLAIMED'&&<small>{left}s remaining</small>}{actionButton('desk-action desktop-action')}{!action.id&&status==='CHECKED_IN'&&<small>{action.label}</small>}</div>
    </section>
    <section className="summary" aria-label="Bundle status">
     <div className="summary-id"><span className="tile"><Icon kind="box" size={25}/></span><div><span className="label">PICKUP ID</span><b>{state?.bundle||'BLANKET-001'}</b><small>Winter Drive Desk · 12 blankets</small></div></div>
@@ -101,6 +118,7 @@ function App(){
    </section>
    {error&&<p className="notice" role="alert">{error}</p>}
    {nowMsg&&<p className="notice warning" role="status">{nowMsg}</p>}
+   <div className="workbench"><div className="work-steps">
    <div className="section-title"><div><span className="label">PICKUP WORKFLOW</span><h2>Make the handoff</h2></div><span>Three steps. One verifiable pickup.</span></div>
    <div className="steps">
     <article className="card" data-current={phase===1} data-done={phase>1}><span className="number">01</span><span className="role">VOLUNTEER A</span><h3>Claim the bundle</h3><p>Claim the pickup, then let the check-in timer run out to simulate a no-show.</p>
@@ -117,7 +135,7 @@ function App(){
      <button disabled={busy||!codes.B||count>0||!['CLAIMED','CHECKED_IN'].includes(status)} onClick={runRace}>Race B’s code twice <Icon kind="arrow" size={17}/></button>
     </article>
    </div>
-   <section className="evidence" aria-label="Verification output">
+   </div><section className="evidence" aria-label="Verification output">
     <div className="evidence-log"><div className="pill-label">VERIFICATION</div><h2>What happened?</h2>
      {!result&&!race&&!rules.stale&&<p className="soft-text">Run a step to see the server response.</p>}
      {rules.stale&&<p className="line-result failure"><b>409 · STALE_CODE</b><span>A’s revoked code was rejected.</span></p>}
@@ -133,6 +151,8 @@ function App(){
      <HandoffReceipt state={state}/>
     </div>
    </section>
+   </div>
+   {actionReady&&<div className="mobile-action-bar">{actionButton('desk-action')}</div>}
    <footer><span>Tech Sparks / Last Bundle</span><span>Local only · Java 17 · AWS SAM · DynamoDB Local</span></footer>
   </main>
  </>;
