@@ -83,6 +83,9 @@ Scope: one fictional bundle, one reassignment, in-memory database for the demo, 
 - Suggested disclosure: “We used ChatGPT (DORAEMON) to help draft the initial prototype, test scripts and documentation. Our team reviewed, adapted and validated the submitted implementation.” Keep the final sentence only after you actually do that work and list any other AI tools you use.
 - This repository contains the prototype, not a live AWS deployment or a submitted hackathon entry.
 
+## Handoff receipt (feature branch)
+After a pickup completes exactly once, the Audit trail shows **Download handoff receipt**. The local text file lists the bundle, blanket count, collecting volunteer, UTC timestamp, and audit event names. It omits all pickup codes and digests and is labeled synthetic. Run `npm test` from `ui` to check receipt generation. The recorded demo below predates this optional receipt feature.
+
 ## Demo video
 [Download the 71-second Windows SAM demo](docs/demo/Last_Bundle_Hackathon_Demo.mp4). The recording shows the local dashboard and SAM logs; the verification card transcribes a separate passing acceptance run.
 

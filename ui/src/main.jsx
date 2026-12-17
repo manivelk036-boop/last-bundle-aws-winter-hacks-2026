@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import {createHandoffReceipt} from './receipt.js';
 
 const names = {OPEN:'Ready to claim',CLAIMED:'Waiting for check-in',NO_SHOW:'Missed check-in',CHECKED_IN:'Checked in',COMPLETED:'Pickup complete'};
 const messages = {
@@ -22,6 +23,22 @@ function storedCodes(){try{return JSON.parse(sessionStorage.getItem('lastbundle-
 async function call(action,body){
  const resp=await fetch('/api/'+action,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  return {http:resp.status,...await resp.json()};
+}
+function HandoffReceipt({state}){
+ const receipt=createHandoffReceipt(state);
+ if(!receipt)return null;
+ function download(){
+  const url=URL.createObjectURL(new Blob([receipt.text],{type:'text/plain;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;link.download=receipt.filename;document.body.append(link);
+  link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ return <div className="handoff-receipt">
+  <div className="pill-label">HANDOFF RECEIPT</div>
+  <p>Download a record of who collected the bundle and when. Pickup codes are never included.</p>
+  <button type="button" className="outline" onClick={download}>Download handoff receipt <Icon kind="arrow" size={16}/></button>
+ </div>;
 }
 function App(){
  const [state,ss]=useState(null),[rules,sr]=useState({}),[busy,sb]=useState(false),[result,so]=useState(null),[race,srace]=useState(null),[error,se]=useState(null),[tick,st]=useState(Date.now());
@@ -110,6 +127,7 @@ function App(){
     <div className="audit"><div className="pill-label">BUNDLE HISTORY</div><h2>Audit trail</h2>
      {!state?.events.length&&<p className="soft-text">No handoff events yet.</p>}
      <ol>{state?.events.map((ev,i)=><li key={i}><span className="trail-dot"></span><div><b>{ev.type.replaceAll('_',' ')}</b><small>Volunteer {ev.volunteer}</small></div><time>{new Date(ev.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></li>)}</ol>
+     <HandoffReceipt state={state}/>
     </div>
    </section>
    <footer><span>Tech Sparks / Last Bundle</span><span>Local only · Java 17 · AWS SAM · DynamoDB Local</span></footer>
