@@ -1,160 +1,1318 @@
-import React, {useCallback, useEffect, useState} from 'react';
-import {createRoot} from 'react-dom/client';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import './style.css';
-import {createHandoffReceipt} from './receipt.js';
-import {nextDeskAction} from './desk-action.js';
+import { createHandoffReceipt } from './receipt.js';
+import { nextDeskAction } from './desk-action.js';
+import LandingPage from './LandingPage.jsx';
+import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
 
-const names = {OPEN:'Ready to claim',CLAIMED:'Waiting for check-in',NO_SHOW:'Missed check-in',CHECKED_IN:'Checked in',COMPLETED:'Pickup complete'};
-const messages = {
- STATE:'Ready', RESET:'Demo reset. Claim the bundle to begin.', CLAIMED:'A’s pickup code issued.',
- REASSIGNED:'B’s pickup code issued. A’s code is no longer valid.',
- CHECKED_IN:'Volunteer checked in. The code remains valid until used.',
- COMPLETED:'Pickup recorded.', STALE_CODE:'Old code rejected. It was revoked when B took over.',
- ALREADY_COMPLETED:'Duplicate rejected. The pickup has already been recorded.',
- WRONG_CODE:'This code does not match the current pickup.', INVALID_CODE_FORMAT:'Enter a demo pickup code.',
- CHECK_IN_DEADLINE_PASSED:'The check-in window has passed.', NO_REASSIGNABLE_NO_SHOW:'Wait for A’s check-in window to expire.',
- CHECK_IN_NOT_AVAILABLE:'This volunteer can no longer check in.', ALREADY_ASSIGNED:'This bundle already has a volunteer.',
- LOCAL_STORAGE_UNAVAILABLE:'DynamoDB Local is not responding.', BUSY_RETRY:'Another change won the race. Refresh and try again.'
+const STATUS_LABELS = {
+  OPEN: 'Ready to claim',
+  CLAIMED: 'Waiting for check-in',
+  NO_SHOW: 'Missed check-in',
+  CHECKED_IN: 'Checked in',
+  COMPLETED: 'Pickup complete',
 };
-function Icon({kind,size=22}){
- const path={box:'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10 M7.5 5l9 4v4',snow:'M12 2v20 M3.34 7l17.32 10 M3.34 17l17.32-10 M8 4l4 4 4-4 M8 20l4-4 4 4 M3 11l5.5-1.4L7 4 M21 13l-5.5 1.4L17 20 M3 13l5.5 1.4L7 20 M21 11l-5.5-1.4L17 4',arrow:'M3 12h17m-7-7 7 7-7 7',check:'M4 12l5 5L20 6',lock:'M7 11V7a5 5 0 0 1 10 0v4 M5 11h14v10H5z M12 15v3',clock:'M12 6v6l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'};
- return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={path[kind]}/></svg>;
-}
-function storedCodes(){try{return JSON.parse(sessionStorage.getItem('lastbundle-codes')||'{}')}catch{return {}}}
-async function call(action,body){
- const resp=await fetch('/api/'+action,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- return {http:resp.status,...await resp.json()};
-}
-function HandoffReceipt({state}){
- const receipt=createHandoffReceipt(state);
- if(!receipt)return null;
- function download(){
-  const url=URL.createObjectURL(new Blob([receipt.text],{type:'text/plain;charset=utf-8'}));
-  const link=document.createElement('a');
-  link.href=url;link.download=receipt.filename;document.body.append(link);
-  link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
- }
- return <div className="handoff-receipt" id="handoff-receipt" tabIndex={-1}>
-  <div className="pill-label">HANDOFF RECEIPT</div>
-  <p>Download a record of who collected the bundle and when. Pickup codes are never included.</p>
-  <button type="button" className="outline" onClick={download}>Download handoff receipt <Icon kind="arrow" size={16}/></button>
- </div>;
-}
-function App(){
- const [state,ss]=useState(null),[rules,sr]=useState({}),[busy,sb]=useState(false),[result,so]=useState(null),[race,srace]=useState(null),[error,se]=useState(null),[tick,st]=useState(Date.now());
- const [codes,sc]=useState(storedCodes);
- const [skew,sskw]=useState(0);
- const apply=useCallback(resp=>{
-  if(!resp.state)return;
-  const v=resp.state;
-  sskw(v.serverTime-Date.now());
-  ss(old=>!old||v.revision>=old.revision?v:old);
- },[]);
- const refresh=useCallback(async()=>{
-  try{const r=await call('state');apply(r);se(r.http!==200?(messages[r.outcome]||r.outcome):null)}
-  catch{se('Local API not reachable. Start DynamoDB Local and the API, then refresh.')}
- },[apply]);
- useEffect(()=>{refresh(); const f=setInterval(refresh,950);const t=setInterval(()=>st(Date.now()),200);return()=>{clearInterval(f);clearInterval(t)}},[refresh]);
- useEffect(()=>{sessionStorage.setItem('lastbundle-codes',JSON.stringify(codes))},[codes]);
- const status=state?.status;
- const count=state?.completionCount??0;
- const left=state?.deadline?Math.max(0,Math.ceil((state.deadline-tick-skew)/1000)):0;
- const prior=state?.events.some(e=>e.type==='REASSIGNED');
- const phase=!status?0:status==='COMPLETED'?4:!state?.volunteer||status==='OPEN'?1:state.volunteer==='A'||status==='CLAIMED'?2:status==='NO_SHOW'?0:3;
- const nextAction=!status?'Waiting for the local API':status==='OPEN'?'Claim the bundle':state?.volunteer==='A'?(status==='NO_SHOW'?'Assign a backup volunteer':'Waiting for A to check in'):status==='COMPLETED'?'Handoff complete':status==='NO_SHOW'?'Reset the demo to try again':status==='CHECKED_IN'?'Verify the pickup code':'Check B in before the timer ends';
 
- async function perform(action,body={}){
-  sb(true);se(null);
-  try{
-   const r=await call(action,body);apply(r);so(r);
-   if(action==='reset'&&r.http===200){sc({});srace(null);sr({});}
-   if(r.pickupCode)sc(old=>({...old,[body.volunteer]:r.pickupCode}));
-   if(action==='pickup'&&r.outcome==='STALE_CODE')sr({stale:true});
-  }catch{se('Request failed. Check the local API and try again.')}
-  finally{sb(false)}
- }
- async function runRace(){
-  sb(true);se(null);srace(null);so(null);
-  // Two independent HTTP POSTs start in the same turn; neither waits for the other.
-  try{
-   const raw=await Promise.allSettled([call('pickup',{code:codes.B}),call('pickup',{code:codes.B})]);
-   const r=raw.map(x=>x.status==='fulfilled'?x.value:{http:0,outcome:'NETWORK_ERROR'});
-   r.forEach(apply); srace(r);await refresh();
-  }finally{sb(false)}
- }
- const action=nextDeskAction({status,volunteer:state?.volunteer,codes,staleChecked:rules.stale});
- const receiptReady=!!createHandoffReceipt(state);
- const actionReady=action.id&&(!busy||action.id==='receipt')&&(action.id!=='receipt'||receiptReady);
- function takeNextAction(){
-  if(!actionReady)return;
-  switch(action.id){
-   case 'claim':return perform('claim',{volunteer:'A'});
-   case 'reassign':return perform('reassign',{volunteer:'B'});
-   case 'check-in':return perform('check-in',{volunteer:'B'});
-   case 'stale':return perform('pickup',{code:codes.A});
-   case 'race':return runRace();
-   case 'reset':return perform('reset');
-   case 'receipt':return document.getElementById('handoff-receipt')?.focus();
-  }
- }
- const actionButton=(className)=>action.id&&(action.id!=='receipt'||receiptReady)&&<button className={className} onClick={takeNextAction} disabled={!actionReady}>{action.label} <Icon kind="arrow" size={17}/></button>;
- const nowMsg=status==='NO_SHOW'&&state?.volunteer==='A'?'A missed the check-in. You can now reassign to Volunteer B.':status==='NO_SHOW'?'B’s demo window expired. Reset and try again.':'';
- return <>
-  <header className="mast">
-   <div className="brand"><span className="brand-icon"><Icon kind="snow"/></span><span>LAST<span className="normal"> BUNDLE</span><small>TECH SPARKS / WINTER HACKS</small></span></div>
-   <div className="badges"><span><i/>LOCAL DEMO</span><span className="mutedbadge">SYNTHETIC DATA</span></div>
-  </header>
-  <main id="dispatch-main">
-   <section className="hero" aria-labelledby="desk-heading">
-    <div className="hero-copy"><p className="eyebrow"><Icon kind="snow" size={15}/> WINTER DRIVE OPERATIONS</p><h1 id="desk-heading">Handoff desk</h1><p>Recover a missed pickup and record one verified handoff.</p></div>
-    <div className="next-action"><span>{phase===4?'RECORDED IN THE AUDIT TRAIL':'NEXT ACTION'}</span><strong>{nextAction}</strong>{status==='CLAIMED'&&<small>{left}s remaining</small>}{actionButton('desk-action desktop-action')}{!action.id&&status==='CHECKED_IN'&&<small>{action.label}</small>}</div>
-   </section>
-   <section className="summary" aria-label="Bundle status">
-    <div className="summary-id"><span className="tile"><Icon kind="box" size={25}/></span><div><span className="label">PICKUP ID</span><b>{state?.bundle||'BLANKET-001'}</b><small>Winter Drive Desk · 12 blankets</small></div></div>
-    <div><span className="label">STATUS</span><b aria-live="polite" className={'state '+(status||'')}>{names[status]||'Connecting…'}</b><small>{status==='CLAIMED'?<><Icon kind="clock" size={14}/> {left}s to check in</>:state?.volunteer!=='-'&&state?.volunteer?'Volunteer '+state.volunteer:'Not assigned'}</small></div>
-    <div><span className="label">COMPLETIONS</span><b data-testid="completion">{count} <span className="soft">/ 1</span></b><small>DynamoDB Local</small></div>
-    <button className="reset" onClick={()=>perform('reset')} disabled={busy||!state}>Reset demo</button>
-   </section>
-   {error&&<p className="notice" role="alert">{error}</p>}
-   {nowMsg&&<p className="notice warning" role="status">{nowMsg}</p>}
-   <div className="workbench"><div className="work-steps">
-   <div className="section-title"><div><span className="label">PICKUP WORKFLOW</span><h2>Make the handoff</h2></div><span>Three steps. One verifiable pickup.</span></div>
-   <div className="steps">
-    <article className="card" data-current={phase===1} data-done={phase>1}><span className="number">01</span><span className="role">VOLUNTEER A</span><h3>Claim the bundle</h3><p>Claim the pickup, then let the check-in timer run out to simulate a no-show.</p>
-     <button disabled={busy||status!=='OPEN'} onClick={()=>perform('claim',{volunteer:'A'})}>Claim as A <Icon kind="arrow" size={17}/></button>
-     <code className={prior?'revoked':''}>{codes.A||'A’s code appears here'}{prior&&<small>REVOKED</small>}</code>
-    </article>
-    <article className="card" data-current={phase===2} data-done={phase>2}><span className="number">02</span><span className="role">COORDINATOR</span><h3>Reassign to B</h3><p>When A misses check-in, give B a new code. A’s old code is revoked.</p>
-     <button disabled={busy||status!=='NO_SHOW'||state?.volunteer!=='A'} onClick={()=>perform('reassign',{volunteer:'B'})}>Reassign to B <Icon kind="arrow" size={17}/></button>
-     <code>{codes.B||'B’s code appears here'}</code>
-     {status==='CLAIMED'&&state?.volunteer==='B'&&<button className="textbutton" disabled={busy} onClick={()=>perform('check-in',{volunteer:'B'})}>Check B in to stop the timer</button>}
-    </article>
-    <article className="card" data-current={phase===3} data-done={phase>3}><span className="number">03</span><span className="role">PICKUP DESK</span><h3>Prove it’s single-use</h3><p>Try A’s stale code, then send B’s code in two simultaneous requests.</p>
-     <button className="outline" disabled={busy||!prior||!codes.A} onClick={()=>perform('pickup',{code:codes.A})}>Try A’s old code <Icon kind="lock" size={16}/></button>
-     <button disabled={busy||!codes.B||count>0||!['CLAIMED','CHECKED_IN'].includes(status)} onClick={runRace}>Race B’s code twice <Icon kind="arrow" size={17}/></button>
-    </article>
-   </div>
-   </div><section className="evidence" aria-label="Verification output">
-    <div className="evidence-log"><div className="pill-label">VERIFICATION</div><h2>What happened?</h2>
-     {!result&&!race&&!rules.stale&&<p className="soft-text">Run a step to see the server response.</p>}
-     {rules.stale&&<p className="line-result failure"><b>409 · STALE_CODE</b><span>A’s revoked code was rejected.</span></p>}
-     {result&&result.outcome!=='STALE_CODE'&&<p className={'line-result '+(result.http===200?'success':'failure')} role="status"><b>{result.http} · {result.outcome}</b><span>{messages[result.outcome]||''}</span></p>}
-     {race&&<div aria-live="polite">
-      {race.map((r,i)=><p key={i} className={'line-result '+(r.http===200?'success':'failure')}><b>Request {i+1} · {r.http||'error'} · {r.outcome}</b><span>{messages[r.outcome]||'No server response.'}</span></p>)}
-      <p className="proof">{race.filter(x=>x.http===200&&x.outcome==='COMPLETED').length===1&&race.some(x=>x.http===409&&x.outcome==='ALREADY_COMPLETED')&&count===1?<><Icon kind="check" size={19}/> Verified: 1 accepted, 1 rejected, 1 completion.</>:'Run reset and retry if either request could not be verified.'}</p>
-     </div>}
-    </div>
-    <div className="audit"><div className="pill-label">BUNDLE HISTORY</div><h2>Audit trail</h2>
-     {!state?.events.length&&<p className="soft-text">No handoff events yet.</p>}
-     <ol>{state?.events.map((ev,i)=><li key={i}><span className="trail-dot"></span><div><b>{ev.type.replaceAll('_',' ')}</b><small>Volunteer {ev.volunteer}</small></div><time>{new Date(ev.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time></li>)}</ol>
-     <HandoffReceipt state={state}/>
-    </div>
-   </section>
-   </div>
-   {actionReady&&<div className="mobile-action-bar">{actionButton('desk-action')}</div>}
-   <footer><span>Tech Sparks / Last Bundle</span><span>Local only · Java 17 · AWS SAM · DynamoDB Local</span></footer>
-  </main>
- </>;
+const OUTCOME_MESSAGES = {
+  STATE: 'Ready',
+  RESET: 'Bundle reset. Other pickups untouched.',
+  CLAIMED: 'Volunteer A code issued.',
+  REASSIGNED: 'Backup volunteer assigned. A’s old code revoked.',
+  CHECKED_IN: 'Backup volunteer checked in.',
+  COMPLETED: 'Pickup recorded.',
+  STALE_CODE: 'Old code rejected (409 STALE_CODE).',
+  ALREADY_COMPLETED: 'Duplicate blocked (409 ALREADY_COMPLETED).',
+  WRONG_CODE: 'Code does not match this bundle’s active volunteer.',
+  INVALID_CODE_FORMAT: 'Invalid pickup code format.',
+  CHECK_IN_DEADLINE_PASSED: 'Check-in window passed.',
+  NO_REASSIGNABLE_NO_SHOW: 'Wait for Volunteer A’s timer to expire.',
+  CHECK_IN_NOT_AVAILABLE: 'Volunteer can no longer check in.',
+  ALREADY_ASSIGNED: 'Bundle already has an active volunteer.',
+  INVALID_BACKUP_VOLUNTEER: 'Select an available backup volunteer.',
+  BACKUP_UNAVAILABLE: 'Selected backup volunteer is unavailable.',
+  BACKUP_CONFLICT: 'Backup volunteer is assigned to another active pickup.',
+  BACKUP_CANNOT_MAKE_CUTOFF: 'Backup volunteer cannot arrive before the pickup cutoff.',
+  WINDOW_EXTENDED: 'Pickup cutoff extended by 15 minutes.',
+  CUTOFF_UPDATED: 'Demo pickup cutoff updated.',
+  LOCAL_STORAGE_UNAVAILABLE: 'DynamoDB Local is not responding.',
+  BUSY_RETRY: 'Concurrent update won. Refresh and retry.',
+};
+
+const DEFAULT_BACKUPS = [
+  { id: 'B', label: 'Backup B · Maya (North)', available: true },
+  { id: 'C', label: 'Backup C · Omar (South)', available: true },
+];
+
+function Icon({ kind, size = 18 }) {
+  const paths = {
+    box: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10',
+    clock: 'M12 6v6l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+    alert: 'M12 9v4 M12 17h.01 M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z',
+    check: 'M20 6L9 17l-5-5',
+    checkCircle: 'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4L12 14.01l-3-3',
+    lock: 'M7 11V7a5 5 0 0 1 10 0v4 M5 11h14v10H5z M12 15v3',
+    shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+    download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3',
+    arrow: 'M5 12h14 M13 6l6 6-6 6',
+    offline: 'M1 1l22 22 M16.72 11.06A10.94 10.94 0 0 1 19 12.55 M5 12.55a10.94 10.94 0 0 1 5.17-2.39 M8.53 16.11a6 6 0 0 1 6.95 0 M12 20h.01',
+    loader: 'M12 2v4 M12 18v4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M18 12h4 M4.93 19.07l2.83-2.83 M16.24 7.76l2.83-2.83',
+    refresh: 'M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0 1 14.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0 0 20.49 15',
+    users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
+  };
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[kind]} />
+    </svg>
+  );
 }
-createRoot(document.getElementById('root')).render(<App/>);
+
+function readStoredCodes() {
+  try {
+    return JSON.parse(sessionStorage.getItem('lastbundle-multi-codes') || '{}');
+  } catch {
+    return {};
+  }
+}
+
+async function fetchBundles() {
+  const response = await fetch('/api/bundles', { cache: 'no-store' });
+  const payload = await response.json();
+  return { http: response.status, ...payload };
+}
+
+async function callBundleApi(bundleId, action, body) {
+  const response = await fetch(
+    `/api/bundles/${encodeURIComponent(bundleId)}/${action}`,
+    body === undefined
+      ? { cache: 'no-store' }
+      : {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+  );
+  const payload = await response.json();
+  return { http: response.status, ...payload };
+}
+
+function getTone({ isLoading, isOffline, status }) {
+  if (isOffline) return 'offline';
+  if (isLoading) return 'loading';
+  if (status === 'NO_SHOW') return 'noshow';
+  if (status === 'COMPLETED') return 'completed';
+  if (status === 'CLAIMED' || status === 'CHECKED_IN') return 'active';
+  return 'ready';
+}
+
+function getStatusIcon(tone) {
+  if (tone === 'offline') return 'offline';
+  if (tone === 'loading') return 'loader';
+  if (tone === 'noshow') return 'alert';
+  if (tone === 'completed') return 'checkCircle';
+  if (tone === 'active') return 'clock';
+  return 'box';
+}
+
+function formatTime(ms) {
+  return new Date(ms).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function todayUtcDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function queueGroupFor(status) {
+  if (status === 'NO_SHOW') return 'attention';
+  if (status === 'COMPLETED') return 'completed';
+  return 'progress';
+}
+
+function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
+  const status = state?.status;
+  const volunteer = state?.volunteer;
+  const volunteerLabel =
+    state?.volunteerLabel || (volunteer && volunteer !== '-' ? `Volunteer ${volunteer}` : 'Backup');
+  const events = state?.events || [];
+
+  const claimA = events.find((e) => e.type === 'CLAIMED' && e.volunteer === 'A');
+  const reassignEv = events.find((e) => e.type === 'REASSIGNED');
+  const checkInEv = events.find((e) => e.type === 'CHECKED_IN');
+  const completed = events.find((e) => e.type === 'COMPLETED');
+
+  if (!status || status === 'OPEN') {
+    return [
+      {
+        key: 'ready',
+        title: 'Ready to claim',
+        detail: status ? 'Bundle is open for Volunteer A' : 'Waiting for local SAM API',
+        state: status ? 'current' : 'pending',
+        time: null,
+      },
+      {
+        key: 'window-a',
+        title: '12s check-in window',
+        detail: 'Expires if Volunteer A does not show',
+        state: 'pending',
+        time: null,
+      },
+      {
+        key: 'reassign',
+        title: 'Assign backup volunteer',
+        detail: 'Revokes A’s code and issues replacement',
+        state: 'pending',
+        time: null,
+      },
+      {
+        key: 'checkin',
+        title: 'Confirm backup check-in',
+        detail: 'Holds pickup open for verification',
+        state: 'pending',
+        time: null,
+      },
+      {
+        key: 'complete',
+        title: 'Single-use completion (1 / 1)',
+        detail: 'Recorded once in DynamoDB Local',
+        state: 'pending',
+        time: null,
+      },
+    ];
+  }
+
+  const isBackupHolder = Boolean(volunteer && volunteer !== 'A' && volunteer !== '-');
+  const isAMissed = status === 'NO_SHOW' && volunteer === 'A';
+  const isAClaimed = status === 'CLAIMED' && volunteer === 'A';
+  const isBackupClaimed = status === 'CLAIMED' && isBackupHolder;
+  const isBackupCheckedIn = status === 'CHECKED_IN' && isBackupHolder;
+  const isDone = status === 'COMPLETED';
+  const reassignedLabel = reassignEv?.volunteerLabel || volunteerLabel;
+
+  return [
+    {
+      key: 'claim-a',
+      title: 'Volunteer A claimed',
+      detail: 'Initial pickup code issued',
+      state: claimA ? 'done' : 'pending',
+      time: claimA ? formatTime(claimA.at) : null,
+    },
+    {
+      key: 'missed-a',
+      title: isAMissed || reassignEv ? 'Missed check-in (Volunteer A)' : 'A check-in window',
+      detail: isAMissed
+        ? '12s timer expired — assign backup'
+        : reassignEv
+          ? 'A missed deadline; reassigned to backup'
+          : isAClaimed
+            ? `Timer running (${secondsLeft}s remaining)`
+            : 'Pending',
+      state: isAMissed ? 'exception' : reassignEv ? 'done' : isAClaimed ? 'current' : 'pending',
+      time: null,
+    },
+    {
+      key: 'reassign',
+      title: reassignEv ? `Reassigned to ${reassignedLabel}` : `Assign backup (${selectedBackupLabel})`,
+      detail: reassignEv ? 'A’s old code revoked · replacement active' : 'Select backup and confirm',
+      state: reassignEv ? 'done' : isAMissed ? 'current' : 'pending',
+      time: reassignEv ? formatTime(reassignEv.at) : null,
+    },
+    {
+      key: 'checkin',
+      title: checkInEv ? `${checkInEv.volunteerLabel || volunteerLabel} checked in` : 'Confirm check-in',
+      detail: checkInEv
+        ? 'Check-in confirmed; ready to verify'
+        : isBackupClaimed
+          ? `${secondsLeft}s window active — confirm now`
+          : 'Confirm arrival before timer expires',
+      state: checkInEv || isDone ? 'done' : isBackupClaimed ? 'current' : 'pending',
+      time: checkInEv ? formatTime(checkInEv.at) : null,
+    },
+    {
+      key: 'complete',
+      title: isDone ? '1 / 1 completion recorded' : 'Single-use completion',
+      detail: isDone
+        ? `Collected by ${volunteerLabel}`
+        : isBackupCheckedIn
+          ? 'Ready to test stale code & concurrent race'
+          : 'Blocks duplicate redemptions',
+      state: isDone ? 'done' : isBackupCheckedIn ? 'current' : 'pending',
+      time: completed ? formatTime(completed.at) : null,
+    },
+  ];
+}
+
+function ProofAndReceiptStrip({ race, state, count }) {
+  const receipt = createHandoffReceipt(state);
+  if (!race && !receipt) return null;
+
+  const indexed = (race || []).map((entry, idx) => ({ ...entry, reqNum: idx + 1 }));
+  const accepted = indexed.find((r) => r.http === 200 && r.outcome === 'COMPLETED');
+  const blocked = indexed.find((r) => r.http === 409 && r.outcome === 'ALREADY_COMPLETED');
+
+  function downloadReceipt() {
+    if (!receipt) return;
+    const url = URL.createObjectURL(new Blob([receipt.text], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = receipt.filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <section className="proof-strip" aria-label="Single-use proof and handoff receipt" aria-live="polite">
+      {accepted && blocked ? (
+        <div className="proof-cards">
+          <div className="proof-card is-accepted">
+            <div className="proof-card-head">
+              <span className="proof-tag tag-mint">
+                <Icon kind="checkCircle" size={15} /> {accepted.http} accepted
+              </span>
+              <span className="proof-req">Req #{accepted.reqNum}</span>
+            </div>
+            <strong>{accepted.outcome}</strong>
+            <p>Committed once to DynamoDB Local.</p>
+          </div>
+
+          <div className="proof-card is-pivot">
+            <Icon kind="shield" size={20} />
+            <strong>
+              <span data-testid="completion-proof">{count} / 1</span> completion
+            </strong>
+            <span>Verified for {state?.bundle}</span>
+          </div>
+
+          <div className="proof-card is-blocked">
+            <div className="proof-card-head">
+              <span className="proof-tag tag-danger">
+                <Icon kind="lock" size={15} /> {blocked.http} duplicate blocked
+              </span>
+              <span className="proof-req">Req #{blocked.reqNum}</span>
+            </div>
+            <strong>{blocked.outcome}</strong>
+            <p>Competing redemption rejected cleanly.</p>
+          </div>
+        </div>
+      ) : (
+        race && (
+          <div className="proof-fallback">
+            {indexed.map((entry) => (
+              <div key={entry.reqNum} className={`proof-card ${entry.http === 200 ? 'is-accepted' : 'is-blocked'}`}>
+                <strong>
+                  Req #{entry.reqNum} · {entry.http} · {entry.outcome}
+                </strong>
+                <p>{OUTCOME_MESSAGES[entry.outcome] || ''}</p>
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {receipt && (
+        <div className="receipt-panel" id="handoff-receipt">
+          <div className="receipt-meta">
+            <span className="receipt-badge">
+              <Icon kind="checkCircle" size={14} /> Code-free receipt
+            </span>
+            <strong>{receipt.filename}</strong>
+            <p>Volunteer, timestamp, and audit trail with zero pickup codes or hashes.</p>
+          </div>
+          <button
+            type="button"
+            id="download-receipt-btn"
+            className="btn btn-mint"
+            onClick={downloadReceipt}
+          >
+            <span>Download handoff receipt</span>
+            <Icon kind="download" size={16} />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DispatchDesk({ onBackToLanding }) {
+  const [bundles, setBundles] = useState([]);
+  const [backups, setBackups] = useState(DEFAULT_BACKUPS);
+  const [selectedId, setSelectedId] = useState('BLANKET-001');
+  const [queueFilter, setQueueFilter] = useState('all');
+  const [backupChoiceByBundle, setBackupChoiceByBundle] = useState({});
+  const [codesByBundle, setCodesByBundle] = useState(readStoredCodes);
+  const [staleByBundle, setStaleByBundle] = useState({});
+  const [raceByBundle, setRaceByBundle] = useState({});
+  const [resultByBundle, setResultByBundle] = useState({});
+  const [csvScope, setCsvScope] = useState('all');
+  const [csvDate, setCsvDate] = useState(todayUtcDate);
+  const [csvStatus, setCsvStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [apiError, setApiError] = useState(null);
+  const [isOffline, setIsOffline] = useState(false);
+  const [tick, setTick] = useState(Date.now());
+  const [skew, setSkew] = useState(0);
+
+  const mutationInFlightRef = useRef(false);
+  const pollInFlightRef = useRef(false);
+
+  const mergeBundleState = useCallback((bundleState) => {
+    if (!bundleState?.bundle) return;
+    setSkew(bundleState.serverTime - Date.now());
+    setBundles((prev) => {
+      if (!prev.length) return [bundleState];
+      const idx = prev.findIndex((b) => b.bundle === bundleState.bundle);
+      if (idx < 0) return [...prev, bundleState];
+      const current = prev[idx];
+      if (bundleState.revision < current.revision) return prev;
+      const copy = [...prev];
+      copy[idx] = bundleState;
+      return copy;
+    });
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    if (pollInFlightRef.current || mutationInFlightRef.current) return;
+    pollInFlightRef.current = true;
+    try {
+      const resp = await fetchBundles();
+      setIsOffline(false);
+      if (Array.isArray(resp.bundles)) {
+        setSkew((resp.serverTime || Date.now()) - Date.now());
+        setBundles((prev) =>
+          resp.bundles.map((incoming) => {
+            const existing = prev.find((b) => b.bundle === incoming.bundle);
+            return existing && existing.revision > incoming.revision ? existing : incoming;
+          })
+        );
+      }
+      if (Array.isArray(resp.backups) && resp.backups.length) {
+        setBackups(resp.backups);
+      }
+      setApiError(resp.http !== 200 ? OUTCOME_MESSAGES[resp.outcome] || resp.outcome : null);
+    } catch {
+      setIsOffline(true);
+      setApiError('Local API unreachable on port 3001. Verify DynamoDB Local and SAM.');
+    } finally {
+      pollInFlightRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timeoutId = null;
+    async function pollLoop() {
+      await refreshAll();
+      if (!cancelled) timeoutId = setTimeout(pollLoop, 950);
+    }
+    pollLoop();
+    const tickId = setInterval(() => setTick(Date.now()), 200);
+    return () => {
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+      clearInterval(tickId);
+    };
+  }, [refreshAll]);
+
+  useEffect(() => {
+    sessionStorage.setItem('lastbundle-multi-codes', JSON.stringify(codesByBundle));
+  }, [codesByBundle]);
+
+  const state = bundles.find((b) => b.bundle === selectedId) || bundles[0] || null;
+  const activeBundleId = state?.bundle || selectedId;
+  const codes = codesByBundle[activeBundleId] || {};
+  const staleResult = staleByBundle[activeBundleId] || null;
+  const race = raceByBundle[activeBundleId] || null;
+  const result = resultByBundle[activeBundleId] || null;
+
+  const backupOptions = Array.isArray(state?.backupOptions) && state.backupOptions.length
+    ? state.backupOptions
+    : backups.map((b, i) => ({
+        id: b.id,
+        label: b.label,
+        demoEtaMinutes: b.demoEtaMinutes ?? (b.id === 'B' ? 6 : 10),
+        eligible: b.available !== false,
+        recommended: i === 0,
+        rank: i + 1,
+        etaLabel: `Demo ETA: ${b.demoEtaMinutes ?? (b.id === 'B' ? 6 : 10)} min`,
+        exclusionReason: null,
+      }));
+  const eligibleBackups = backupOptions.filter((b) => b.eligible);
+  const hasEligibleBackup = state?.hasEligibleBackup ?? eligibleBackups.length > 0;
+  const recommendedBackup = eligibleBackups.find((b) => b.recommended) || eligibleBackups[0] || null;
+  const manualChoiceId = backupChoiceByBundle[activeBundleId];
+  const validManualChoice = eligibleBackups.find((b) => b.id === manualChoiceId);
+  const chosenBackup = validManualChoice || recommendedBackup || backupOptions[0];
+  const chosenBackupId = chosenBackup?.id || 'B';
+
+  const status = state?.status;
+  const count = state?.completionCount ?? 0;
+  const secondsLeft = state?.deadline ? Math.max(0, Math.ceil((state.deadline - tick - skew) / 1000)) : 0;
+  const reassigned = Boolean(state?.events?.some((e) => e.type === 'REASSIGNED'));
+  const isLoading = !state && !isOffline;
+  const tone = getTone({ isLoading, isOffline, status });
+  const statusText = isOffline
+    ? 'API offline'
+    : isLoading
+      ? 'Connecting…'
+      : STATUS_LABELS[status] || status;
+
+  const attentionBundles = bundles.filter((b) => queueGroupFor(b.status) === 'attention');
+  const inProgressBundles = bundles.filter((b) => queueGroupFor(b.status) === 'progress');
+  const completedBundles = bundles.filter((b) => queueGroupFor(b.status) === 'completed');
+
+  const queueGroups = [
+    { key: 'attention', label: 'Needs attention', items: attentionBundles },
+    { key: 'progress', label: 'In progress', items: inProgressBundles },
+    { key: 'completed', label: 'Completed', items: completedBundles },
+  ].filter((group) => queueFilter === 'all' || group.key === queueFilter);
+  const visibleQueueGroups =
+    queueFilter === 'all' ? queueGroups.filter((group) => group.items.length > 0) : queueGroups;
+
+  const otherBundleIds = bundles
+    .map((b) => b.bundle)
+    .filter((id) => id !== activeBundleId);
+
+  async function perform(bundleId, action, body = {}) {
+    mutationInFlightRef.current = true;
+    setBusy(true);
+    setApiError(null);
+    try {
+      const resp = await callBundleApi(bundleId, action, body);
+      setIsOffline(false);
+      if (resp.state) mergeBundleState(resp.state);
+      setResultByBundle((prev) => ({ ...prev, [bundleId]: resp }));
+      if (action === 'reset' && resp.http === 200) {
+        setCodesByBundle((prev) => ({ ...prev, [bundleId]: {} }));
+        setRaceByBundle((prev) => ({ ...prev, [bundleId]: null }));
+        setStaleByBundle((prev) => ({ ...prev, [bundleId]: null }));
+      }
+      if (resp.pickupCode && body.volunteer) {
+        setCodesByBundle((prev) => ({
+          ...prev,
+          [bundleId]: { ...(prev[bundleId] || {}), [body.volunteer]: resp.pickupCode },
+        }));
+      }
+      if (action === 'pickup' && resp.outcome === 'STALE_CODE') {
+        setStaleByBundle((prev) => ({ ...prev, [bundleId]: resp }));
+      }
+    } catch {
+      setIsOffline(true);
+      setApiError('Request failed because the local API did not respond.');
+    } finally {
+      mutationInFlightRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function runRace(bundleId) {
+    const bundleCodes = codesByBundle[bundleId] || {};
+    const holder = bundles.find((b) => b.bundle === bundleId)?.volunteer;
+    const activeCode = bundleCodes[holder];
+    if (!activeCode) return;
+
+    mutationInFlightRef.current = true;
+    setBusy(true);
+    setApiError(null);
+    setRaceByBundle((prev) => ({ ...prev, [bundleId]: null }));
+    setResultByBundle((prev) => ({ ...prev, [bundleId]: null }));
+    try {
+      const raw = await Promise.allSettled([
+        callBundleApi(bundleId, 'pickup', { code: activeCode }),
+        callBundleApi(bundleId, 'pickup', { code: activeCode }),
+      ]);
+      const outcomes = raw.map((entry) =>
+        entry.status === 'fulfilled' ? entry.value : { http: 0, outcome: 'NETWORK_ERROR' }
+      );
+      outcomes.forEach((o) => o.state && mergeBundleState(o.state));
+      setRaceByBundle((prev) => ({ ...prev, [bundleId]: outcomes }));
+    } finally {
+      mutationInFlightRef.current = false;
+      setBusy(false);
+      await refreshAll();
+    }
+  }
+
+  async function downloadHistoryCsv() {
+    setCsvStatus(null);
+    const param = csvScope === 'date' && csvDate ? csvDate : 'all';
+    try {
+      const response = await fetch(`/api/history.csv?date=${encodeURIComponent(param)}`, {
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ outcome: 'CSV_ERROR' }));
+        setCsvStatus(`Export failed: ${err.outcome || response.status}`);
+        return;
+      }
+      const csvText = await response.text();
+      const url = URL.createObjectURL(new Blob([csvText], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = param === 'all' ? 'last-bundle-history-all.csv' : `last-bundle-history-${param}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setCsvStatus(`Downloaded ${link.download}`);
+    } catch {
+      setCsvStatus('CSV download failed — API unreachable.');
+    }
+  }
+
+  const isBackupHolder = Boolean(state?.volunteer && state.volunteer !== 'A' && state.volunteer !== '-');
+  const isAMissed = status === 'NO_SHOW' && state?.volunteer === 'A';
+  const isBackupMissed = status === 'NO_SHOW' && isBackupHolder;
+  const isAClaimed = status === 'CLAIMED' && state?.volunteer === 'A';
+  const isBackupClaimed = status === 'CLAIMED' && isBackupHolder;
+  const showCountdown = isAClaimed || isBackupClaimed;
+
+  const action = nextDeskAction({
+    status,
+    volunteer: state?.volunteer,
+    codes,
+    staleChecked: Boolean(staleResult),
+    hasEligibleBackup,
+  });
+  const receiptReady = Boolean(createHandoffReceipt(state));
+  const actionReady = Boolean(
+    action.id &&
+      !isOffline &&
+      (!busy || action.id === 'receipt') &&
+      (action.id !== 'receipt' || receiptReady) &&
+      (action.id !== 'reassign' || hasEligibleBackup)
+  );
+
+  function takeNextAction() {
+    if (!actionReady) return;
+    switch (action.id) {
+      case 'claim':
+        return perform(activeBundleId, 'claim', { volunteer: 'A' });
+      case 'reassign':
+        return perform(activeBundleId, 'reassign', { volunteer: chosenBackupId });
+      case 'extend-window':
+        return perform(activeBundleId, 'extend-window');
+      case 'check-in':
+        return perform(activeBundleId, 'check-in', { volunteer: state.volunteer });
+      case 'stale':
+        return perform(activeBundleId, 'pickup', { code: codes.A });
+      case 'race':
+        return runRace(activeBundleId);
+      case 'reset':
+        return perform(activeBundleId, 'reset');
+      case 'receipt': {
+        const el = document.getElementById('handoff-receipt');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('download-receipt-btn')?.focus();
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  const activeBackupCode = isBackupHolder ? codes[state.volunteer] : null;
+  const timelineSteps = buildTimelineSteps(
+    state,
+    secondsLeft,
+    chosenBackup?.label || `Backup ${chosenBackupId}`
+  );
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-icon" aria-hidden="true">
+            <Icon kind="box" size={16} />
+          </span>
+          <span className="brand-title">Last Bundle</span>
+          <span className="brand-divider" aria-hidden="true">/</span>
+          <span className="brand-context">Multi-Pickup Dispatch</span>
+        </div>
+
+        <div className="topbar-right">
+          <button type="button" className="btn-back-landing" onClick={onBackToLanding}>
+            Overview
+          </button>
+          <span className={`conn-badge is-${isOffline ? 'offline' : isLoading ? 'loading' : 'live'}`}>
+            <Icon kind={isOffline ? 'offline' : isLoading ? 'loader' : 'checkCircle'} size={13} />
+            <span>{isOffline ? 'API offline' : isLoading ? 'Connecting' : 'SAM local'}</span>
+          </span>
+          <button
+            type="button"
+            className="btn-reset-top"
+            onClick={() => perform(activeBundleId, 'reset')}
+            disabled={busy || !state || isOffline}
+          >
+            <Icon kind="refresh" size={13} />
+            <span>Reset bundle</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="dispatch-main">
+        <section className="desk-hero-banner" aria-label="Dispatch desk overview">
+          <div className="desk-hero-left">
+            <div className="desk-hero-title-row">
+              <h1>Dispatch desk</h1>
+              <span className="desk-hero-sub">Keep winter blanket pickups moving across active routes.</span>
+            </div>
+            <div className="desk-count-row" aria-label="Queue counts">
+              <span className="desk-count-pill">
+                All <strong>{bundles.length}</strong>
+              </span>
+              <span
+                className={`desk-count-pill ${
+                  attentionBundles.length > 0 ? 'is-amber' : ''
+                }`}
+              >
+                Needs attention <strong>{attentionBundles.length}</strong>
+              </span>
+              <span className="desk-count-pill is-progress">
+                In progress <strong>{inProgressBundles.length}</strong>
+              </span>
+              <span
+                className={`desk-count-pill ${
+                  completedBundles.length > 0 ? 'is-green' : ''
+                }`}
+              >
+                Completed <strong>{completedBundles.length}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="desk-hero-art">
+            <BlanketBoxArtwork className="desk-art-frame" showDivider={false} />
+          </div>
+        </section>
+
+        <div className="desk-two-col">
+          <div className="queue-column">
+            <section className="queue-panel" aria-label="Pickup dispatch queue">
+              <div className="queue-panel-head">
+                <h2 className="panel-heading">Pickup queue</h2>
+                <span className="queue-summary">{bundles.length} routes</span>
+              </div>
+
+              <div className="queue-tabs" role="tablist" aria-label="Queue filter">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={queueFilter === 'all'}
+                  className={`tab-btn ${queueFilter === 'all' ? 'is-active' : ''}`}
+                  onClick={() => setQueueFilter('all')}
+                >
+                  All ({bundles.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={queueFilter === 'attention'}
+                  className={`tab-btn ${attentionBundles.length > 0 ? 'has-amber' : ''} ${queueFilter === 'attention' ? 'is-active' : ''}`}
+                  onClick={() => setQueueFilter('attention')}
+                >
+                  Needs attention ({attentionBundles.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={queueFilter === 'progress'}
+                  className={`tab-btn ${queueFilter === 'progress' ? 'is-active' : ''}`}
+                  onClick={() => setQueueFilter('progress')}
+                >
+                  In progress ({inProgressBundles.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={queueFilter === 'completed'}
+                  className={`tab-btn ${completedBundles.length > 0 ? 'has-green' : ''} ${queueFilter === 'completed' ? 'is-active' : ''}`}
+                  onClick={() => setQueueFilter('completed')}
+                >
+                  Completed ({completedBundles.length})
+                </button>
+              </div>
+
+              <div className="queue-groups">
+                {bundles.length === 0 ? (
+                  <div className={`queue-state-box ${isOffline ? 'is-offline' : 'is-loading'}`} role="status">
+                    <Icon kind={isOffline ? 'offline' : 'loader'} size={16} />
+                    <span>
+                      {isOffline
+                        ? 'API offline — waiting for local SAM server on port 3001.'
+                        : isLoading
+                          ? 'Connecting to local dispatch API…'
+                          : 'No blanket pickups scheduled.'}
+                    </span>
+                  </div>
+                ) : (
+                  visibleQueueGroups.map((group) => (
+                    <div key={group.key} className={`queue-group group-${group.key}`}>
+                      <div className="group-header">
+                        <span className={`group-title group-${group.key}`}>
+                          {group.label} ({group.items.length})
+                        </span>
+                      </div>
+                      {group.items.length === 0 ? (
+                        <p className="queue-empty">None in {group.label.toLowerCase()}.</p>
+                      ) : (
+                        <div className="queue-grid" role="list">
+                          {group.items.map((item) => {
+                            const isSelected = item.bundle === activeBundleId;
+                            const itemTone = getTone({ isLoading: false, isOffline, status: item.status });
+                            const itemLeft = item.deadline
+                              ? Math.max(0, Math.ceil((item.deadline - tick - skew) / 1000))
+                              : 0;
+                            return (
+                              <button
+                                key={item.bundle}
+                                type="button"
+                                role="listitem"
+                                aria-current={isSelected ? 'true' : undefined}
+                                className={`queue-card tone-${itemTone} ${isSelected ? 'is-selected' : ''}`}
+                                onClick={() => setSelectedId(item.bundle)}
+                              >
+                                <div className="qc-top">
+                                  <strong>{item.bundle}</strong>
+                                  <span className={`qc-pill tone-${itemTone}`}>
+                                    {item.status === 'NO_SHOW' ? 'Assign backup' : STATUS_LABELS[item.status] || item.status}
+                                  </span>
+                                </div>
+                                <div className="qc-meta">
+                                  <span>{item.blankets} blankets</span>
+                                  <span>·</span>
+                                  <span>{item.pickup}</span>
+                                </div>
+                                <div className="qc-foot">
+                                  <span>{item.volunteerLabel || 'Unassigned'}</span>
+                                  {item.status === 'CLAIMED' && <span className="qc-timer">{itemLeft}s</span>}
+                                  {item.status === 'COMPLETED' && <span className="qc-done">1 / 1</span>}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="csv-controls">
+                <select
+                  aria-label="History CSV scope"
+                  className="csv-select"
+                  value={csvScope}
+                  onChange={(e) => setCsvScope(e.target.value)}
+                >
+                  <option value="all">All dates</option>
+                  <option value="date">Selected date (UTC)</option>
+                </select>
+                {csvScope === 'date' && (
+                  <input
+                    type="date"
+                    aria-label="History CSV date"
+                    className="csv-date"
+                    value={csvDate}
+                    onChange={(e) => setCsvDate(e.target.value)}
+                  />
+                )}
+                <button
+                  type="button"
+                  id="download-csv-btn"
+                  className="btn-csv"
+                  disabled={isOffline}
+                  onClick={downloadHistoryCsv}
+                >
+                  <Icon kind="download" size={14} />
+                  <span>Download pickup history CSV</span>
+                </button>
+                {csvStatus && <span className="csv-note">{csvStatus}</span>}
+              </div>
+            </section>
+
+            <section className="manual-panel" aria-labelledby="manual-heading">
+              <div className="manual-head">
+                <h2 id="manual-heading">Manual controls ({activeBundleId})</h2>
+                <span>Scoped to selected bundle</span>
+              </div>
+              <div className="manual-grid">
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || status !== 'OPEN'}
+                  onClick={() => perform(activeBundleId, 'claim', { volunteer: 'A' })}
+                >
+                  Claim as A
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || status !== 'NO_SHOW' || state?.volunteer !== 'A'}
+                  onClick={() => perform(activeBundleId, 'reassign', { volunteer: 'B' })}
+                >
+                  Assign Backup B
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || status !== 'NO_SHOW' || state?.volunteer !== 'A'}
+                  onClick={() => perform(activeBundleId, 'reassign', { volunteer: 'C' })}
+                >
+                  Assign Backup C
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || status === 'COMPLETED'}
+                  onClick={() => perform(activeBundleId, 'set-cutoff', { minutes: 4 })}
+                >
+                  Tighten cutoff (4m)
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || status === 'COMPLETED'}
+                  onClick={() => perform(activeBundleId, 'extend-window')}
+                >
+                  Confirm new window (+15m)
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || !isBackupClaimed}
+                  onClick={() => perform(activeBundleId, 'check-in', { volunteer: state.volunteer })}
+                >
+                  Confirm check-in
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || !reassigned || !codes.A}
+                  onClick={() => perform(activeBundleId, 'pickup', { code: codes.A })}
+                >
+                  Try old code
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={
+                    busy ||
+                    isOffline ||
+                    !activeBackupCode ||
+                    count > 0 ||
+                    !['CLAIMED', 'CHECKED_IN'].includes(status)
+                  }
+                  onClick={() => runRace(activeBundleId)}
+                >
+                  Race replacement code
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div className="detail-column">
+            <section className="left-col" aria-label="Selected bundle status and controls">
+              <div className={`status-panel tone-${tone}`}>
+                <div className="panel-top-row">
+                  <div>
+                    <span className="eyebrow-tag">{state?.pickup || 'Winter Drive Desk'}</span>
+                    <h2 className="bundle-title">
+                      {activeBundleId}
+                      <span className="bundle-count"> · {state?.blankets ?? 12} blankets</span>
+                    </h2>
+                  </div>
+
+                  <span className={`status-badge tone-${tone}`} aria-live="polite">
+                    <Icon kind={getStatusIcon(tone)} size={16} />
+                    <span>{statusText}</span>
+                  </span>
+                </div>
+
+              <div className="metrics-row">
+                <div className="metric-box">
+                  <span className="metric-label">Current volunteer</span>
+                  <strong className="metric-value">
+                    {state?.volunteerLabel || 'Unassigned'}
+                  </strong>
+                </div>
+
+                <div className="metric-box">
+                  <span className="metric-label">Completion count</span>
+                  <strong className={`metric-value ${count === 1 ? 'is-mint' : ''}`}>
+                    <span data-testid="completion">{count} / 1</span> recorded
+                  </strong>
+                </div>
+
+                <div className="metric-box">
+                  <span className="metric-label">Pickup cutoff (demo)</span>
+                  <strong className="metric-value">
+                    {state?.cutoffRemainingMinutes ?? 14} min left
+                  </strong>
+                </div>
+              </div>
+
+              {showCountdown && (
+                <div className={`countdown-panel ${isBackupClaimed ? 'is-b' : 'is-a'}`} aria-live="polite">
+                  <div className="countdown-head">
+                    <span className="countdown-label">
+                      <Icon kind="clock" size={15} />
+                      {isBackupClaimed
+                        ? `${state?.volunteerLabel || 'Backup'} check-in window`
+                        : 'Volunteer A check-in window'}
+                    </span>
+                    <span className="countdown-sub">12-second server TTL</span>
+                  </div>
+                  <div className="countdown-digits">
+                    <strong>{secondsLeft}s</strong>
+                    <span>
+                      {isBackupClaimed
+                        ? 'Confirm check-in before timer expires'
+                        : 'Let timer hit 0s to trigger missed pickup'}
+                    </span>
+                  </div>
+                  <div className="countdown-track" aria-hidden="true">
+                    <div
+                      className="countdown-fill"
+                      style={{ width: `${Math.min(100, Math.max(0, (secondsLeft / 12) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {isAMissed && (
+                <div className="backup-selector-panel" role="region" aria-label="Deadline-aware backup ranking">
+                  {hasEligibleBackup ? (
+                    <div className="alert-panel is-amber" role="status">
+                      <Icon kind="alert" size={20} />
+                      <div>
+                        <strong>Missed check-in — Assign backup for {activeBundleId}</strong>
+                        <p>
+                          Backups ranked by demo ETA before the{' '}
+                          {state?.cutoffRemainingMinutes ?? 14}-min closing cutoff. A’s old code
+                          will be revoked while{' '}
+                          {otherBundleIds.length ? otherBundleIds.join(' & ') : 'other pickups'} stay
+                          untouched.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="alert-panel is-amber" role="status" data-testid="no-backup-alert">
+                      <Icon kind="alert" size={20} />
+                      <div>
+                        <strong>No backup can make it</strong>
+                        <p>
+                          No backup can arrive before the {state?.cutoffRemainingMinutes ?? 0}-min
+                          pickup cutoff. Confirm a new window (+15 min) below—nothing is rescheduled
+                          automatically.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="backup-options" role="radiogroup" aria-label="Ranked backup volunteers">
+                    {backupOptions.map((backup) => {
+                      const active = backup.eligible && chosenBackupId === backup.id;
+                      return (
+                        <button
+                          key={backup.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={!backup.eligible}
+                          className={`backup-option ${active ? 'is-selected' : ''} ${
+                            !backup.eligible ? 'is-excluded' : ''
+                          }`}
+                          onClick={() =>
+                            setBackupChoiceByBundle((prev) => ({
+                              ...prev,
+                              [activeBundleId]: backup.id,
+                            }))
+                          }
+                        >
+                          <div className="bo-head">
+                            <Icon kind="users" size={14} />
+                            <strong>{backup.label}</strong>
+                            {backup.recommended && (
+                              <span className="bo-badge is-rec">Recommended</span>
+                            )}
+                            {!backup.eligible && (
+                              <span className="bo-badge is-excl">Excluded</span>
+                            )}
+                          </div>
+                          <span className="bo-eta">{backup.etaLabel}</span>
+                          {backup.exclusionReason && (
+                            <span className="bo-reason">{backup.exclusionReason}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {isBackupMissed && (
+                <div className="alert-panel is-amber" role="status">
+                  <Icon kind="alert" size={20} />
+                  <div>
+                    <strong>{state?.volunteerLabel || 'Backup'} missed check-in</strong>
+                    <p>Reset this bundle to start a fresh pickup cycle.</p>
+                  </div>
+                </div>
+              )}
+
+              {isOffline && (
+                <div className="alert-panel is-danger" role="alert">
+                  <Icon kind="offline" size={20} />
+                  <div>
+                    <strong>Local SAM API offline</strong>
+                    <p>{apiError}</p>
+                  </div>
+                </div>
+              )}
+
+              {!isOffline && apiError && (
+                <div className="alert-panel is-danger" role="alert">
+                  <Icon kind="alert" size={20} />
+                  <div>
+                    <strong>Dispatch notice</strong>
+                    <p>{apiError}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="primary-cta-wrap">
+                {action.id && (action.id !== 'receipt' || receiptReady) ? (
+                  <button
+                    type="button"
+                    className={`btn btn-hero desktop-cta ${
+                      isAMissed ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
+                    }`}
+                    onClick={takeNextAction}
+                    disabled={!actionReady}
+                  >
+                    <span>
+                      {isAMissed && hasEligibleBackup
+                        ? `Assign backup — ${chosenBackup?.label || chosenBackupId}`
+                        : action.label}
+                    </span>
+                    <Icon kind="arrow" size={19} />
+                  </button>
+                ) : (
+                  <div className="waiting-cta" role="status">
+                    <Icon kind={isOffline ? 'offline' : 'clock'} size={17} />
+                    <span>
+                      {isAClaimed
+                        ? `Waiting for 12s window to expire (${secondsLeft}s)`
+                        : action.label}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="codes-bar">
+                <div className={`code-chip ${reassigned ? 'is-revoked' : ''}`}>
+                  <span className="code-chip-label">Volunteer A</span>
+                  <code>{codes.A || '—'}</code>
+                  {reassigned && (
+                    <span className="revoked-pill">
+                      <Icon kind="lock" size={11} /> REVOKED
+                    </span>
+                  )}
+                </div>
+
+                <div className="code-chip">
+                  <span className="code-chip-label">
+                    {isBackupHolder ? `Volunteer ${state.volunteer}` : `Backup ${chosenBackupId}`}
+                  </span>
+                  <code>{activeBackupCode || '—'}</code>
+                  {status === 'CHECKED_IN' && <span className="active-pill">CHECKED IN</span>}
+                </div>
+              </div>
+
+              {reassigned && (
+                <div className="isolation-note" role="status">
+                  <Icon kind="shield" size={15} />
+                  <span>
+                    A’s old code was revoked on <strong>{activeBundleId}</strong>.{' '}
+                    {otherBundleIds.length ? otherBundleIds.join(' and ') : 'Other pickups'} remain
+                    untouched.
+                  </span>
+                </div>
+              )}
+
+              {staleResult && (
+                <div className="stale-callout" role="status">
+                  <Icon kind="lock" size={16} />
+                  <div>
+                    <strong>
+                      Old code rejected · {staleResult.http} {staleResult.outcome}
+                    </strong>
+                    <span>
+                      A’s revoked code cannot complete {activeBundleId}. Other pickups untouched.
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+            </section>
+
+            {(race || receiptReady) && (
+              <ProofAndReceiptStrip race={race} state={state} count={count} />
+            )}
+
+            <aside className="detail-subgrid" aria-label="Selected bundle timeline and audit log">
+              <section className="side-panel" aria-labelledby="timeline-heading">
+                <div className="side-head">
+                  <h2 id="timeline-heading">Handoff timeline</h2>
+                  <span className="side-sub">{activeBundleId}</span>
+                </div>
+
+                <ol className="v-timeline">
+                  {timelineSteps.map((step) => (
+                    <li key={step.key} className={`v-step is-${step.state}`}>
+                      <span className="v-node" aria-hidden="true">
+                        {step.state === 'done' && <Icon kind="check" size={12} />}
+                        {step.state === 'exception' && <Icon kind="alert" size={12} />}
+                        {step.state === 'current' && <Icon kind="clock" size={12} />}
+                      </span>
+                      <div className="v-body">
+                        <div className="v-title-row">
+                          <strong>{step.title}</strong>
+                          {step.time && <time>{step.time}</time>}
+                        </div>
+                        <span>{step.detail}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+
+              <section className="side-panel" aria-labelledby="audit-heading">
+                <div className="side-head">
+                  <h2 id="audit-heading">Audit log</h2>
+                  <span className="side-sub">{activeBundleId} · DynamoDB</span>
+                </div>
+
+                {!state?.events?.length ? (
+                  <p className="empty-log">
+                    {isLoading ? 'Loading events…' : `No events recorded for ${activeBundleId} yet.`}
+                  </p>
+                ) : (
+                  <ol className="audit-list">
+                    {state.events.map((ev, idx) => (
+                      <li
+                        key={`${ev.type}-${ev.at}-${idx}`}
+                        className={ev.type === 'COMPLETED' ? 'is-completed' : ''}
+                      >
+                        <span className="audit-dot" aria-hidden="true" />
+                        <div className="audit-text">
+                          <strong>{ev.type.replaceAll('_', ' ')}</strong>
+                          <span>{ev.volunteerLabel || `Volunteer ${ev.volunteer}`}</span>
+                        </div>
+                        <time>{formatTime(ev.at)}</time>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {result && result.outcome !== 'STATE' && (
+                  <div className={`api-toast ${result.http === 200 ? 'is-ok' : 'is-err'}`} role="status">
+                    <strong>
+                      {result.http} · {result.outcome}
+                    </strong>
+                    <span>{OUTCOME_MESSAGES[result.outcome] || ''}</span>
+                  </div>
+                )}
+              </section>
+            </aside>
+          </div>
+        </div>
+      </main>
+
+      <div className="mobile-thumb-dock" aria-label="Quick dispatch action">
+        <div className="dock-info">
+          <span className={`dock-dot tone-${tone}`} aria-hidden="true" />
+          <div className="dock-text">
+            <strong>{showCountdown ? `${secondsLeft}s left` : statusText}</strong>
+            <span>
+              {activeBundleId} ·{' '}
+              {isBackupClaimed
+                ? 'Confirm check-in'
+                : isAMissed
+                  ? hasEligibleBackup
+                    ? `Backup ${chosenBackupId}`
+                    : 'No backup can make it'
+                  : state?.volunteerLabel || 'Unassigned'}
+            </span>
+          </div>
+        </div>
+
+        {action.id && (action.id !== 'receipt' || receiptReady) ? (
+          <button
+            type="button"
+            className={`btn dock-btn ${
+              isAMissed ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
+            }`}
+            onClick={takeNextAction}
+            disabled={!actionReady}
+          >
+            <span>{action.label}</span>
+            <Icon kind="arrow" size={16} />
+          </button>
+        ) : (
+          <span className="dock-wait">
+            {isAClaimed ? `Wait (${secondsLeft}s)` : statusText}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RootApp() {
+  const [view, setView] = useState(() =>
+    window.location.hash === '#dispatch' ? 'dispatch' : 'landing'
+  );
+
+  useEffect(() => {
+    const onHash = () => setView(window.location.hash === '#dispatch' ? 'dispatch' : 'landing');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  function openDispatchDesk() {
+    window.location.hash = '#dispatch';
+    setView('dispatch');
+    window.scrollTo(0, 0);
+  }
+
+  function openLanding() {
+    if (window.location.hash) {
+      history.pushState('', document.title, window.location.pathname + window.location.search);
+    }
+    setView('landing');
+    window.scrollTo(0, 0);
+  }
+
+  if (view === 'dispatch') {
+    return <DispatchDesk onBackToLanding={openLanding} />;
+  }
+  return <LandingPage onOpenDesk={openDispatchDesk} />;
+}
+
+createRoot(document.getElementById('root')).render(<RootApp />);

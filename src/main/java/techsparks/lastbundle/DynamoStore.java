@@ -15,7 +15,7 @@ final class DynamoStore implements Workflow.Store {
     static final ObjectMapper JSON = new ObjectMapper();
     final DynamoDbClient db;
     final String table;
-    private static final Map<String, AttributeValue> KEY = Map.of("id", AttributeValue.fromS(Workflow.ID));
+
     DynamoStore() {
         var endpoint = URI.create(System.getenv().getOrDefault("DDB_ENDPOINT", "http://127.0.0.1:8000"));
         if (!"http".equals(endpoint.getScheme()) || endpoint.getHost() == null ||
@@ -29,6 +29,7 @@ final class DynamoStore implements Workflow.Store {
             .build();
         init();
     }
+
     private void init() {
         try { db.describeTable(r -> r.tableName(table)); }
         catch (ResourceNotFoundException e) {
@@ -39,15 +40,22 @@ final class DynamoStore implements Workflow.Store {
             } catch (ResourceInUseException alreadyExists) { /* a second worker initialized it */ }
         }
     }
-    @Override public Workflow.State read() {
-        var attrs = db.getItem(r -> r.tableName(table).key(KEY).consistentRead(true)).item();
+
+    private static Map<String, AttributeValue> keyFor(String bundleId) {
+        return Map.of("id", AttributeValue.fromS(bundleId));
+    }
+
+    @Override public Workflow.State read(String bundleId) {
+        var attrs = db.getItem(r -> r.tableName(table).key(keyFor(bundleId)).consistentRead(true)).item();
         if (attrs.isEmpty()) return Workflow.State.empty();
         try { return JSON.readValue(attrs.get("payload").s(), Workflow.State.class); }
-        catch (Exception e) { throw new IllegalStateException("Unreadable DynamoDB demo row",e); }
+        catch (Exception e) { throw new IllegalStateException("Unreadable DynamoDB demo row", e); }
     }
-    @Override public boolean replace(long revision, Workflow.State value) {
+
+    @Override public boolean replace(String bundleId, long revision, Workflow.State value) {
         try {
-            var item = Map.of("id", KEY.get("id"), "rev", AttributeValue.fromN(Long.toString(value.revision())),
+            var key = keyFor(bundleId);
+            var item = Map.of("id", key.get("id"), "rev", AttributeValue.fromN(Long.toString(value.revision())),
                               "payload", AttributeValue.fromS(JSON.writeValueAsString(value)));
             var req = PutItemRequest.builder().tableName(table).item(item);
             if (revision == 0) req.conditionExpression("attribute_not_exists(id)");

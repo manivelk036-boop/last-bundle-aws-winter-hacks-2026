@@ -4,7 +4,9 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
 
@@ -19,19 +21,43 @@ public final class LocalServer {
         http.createContext("/api/", exchange -> {
             try (exchange) {
                 byte[] body = exchange.getRequestBody().readNBytes(8193);
-                var event = json.writeValueAsBytes(Map.of("httpMethod",exchange.getRequestMethod(),
-                    "path", exchange.getRequestURI().getPath(), "body",new String(body, StandardCharsets.UTF_8)));
+                var query = parseQuery(exchange.getRequestURI().getRawQuery());
+                var event = json.writeValueAsBytes(Map.of(
+                    "httpMethod", exchange.getRequestMethod(),
+                    "path", exchange.getRequestURI().getPath(),
+                    "queryStringParameters", query,
+                    "body", new String(body, StandardCharsets.UTF_8)
+                ));
                 var out = new ByteArrayOutputStream();
-                handler.handleRequest(new ByteArrayInputStream(event),out,null);
+                handler.handleRequest(new ByteArrayInputStream(event), out, null);
                 var reply = json.readTree(out.toByteArray());
                 byte[] result = reply.path("body").asText().getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().set("Content-Type","application/json");
-                exchange.getResponseHeaders().set("Cache-Control","no-store");
-                exchange.sendResponseHeaders(reply.path("statusCode").asInt(),result.length);
+                var headersNode = reply.path("headers");
+                if (headersNode.isObject()) {
+                    headersNode.fields().forEachRemaining(e ->
+                        exchange.getResponseHeaders().set(e.getKey(), e.getValue().asText())
+                    );
+                } else {
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.getResponseHeaders().set("Cache-Control", "no-store");
+                }
+                exchange.sendResponseHeaders(reply.path("statusCode").asInt(), result.length);
                 exchange.getResponseBody().write(result);
             }
         });
         http.start();
         System.out.println("Last Bundle JDK adapter: http://127.0.0.1:" + port + "/api/state");
+    }
+
+    private static Map<String, String> parseQuery(String rawQuery) {
+        var map = new LinkedHashMap<String, String>();
+        if (rawQuery == null || rawQuery.isBlank()) return map;
+        for (String pair : rawQuery.split("&")) {
+            int eq = pair.indexOf('=');
+            String key = URLDecoder.decode(eq >= 0 ? pair.substring(0, eq) : pair, StandardCharsets.UTF_8);
+            String val = eq >= 0 ? URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8) : "";
+            map.put(key, val);
+        }
+        return map;
     }
 }
