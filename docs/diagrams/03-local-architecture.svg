@@ -21,5 +21,5 @@
 <text x="838" y="425" class="note">Container HTTP: Java SDK → DynamoDB Local</text>
 <text x="45" y="527" class="tag">SINGLE-WRITE GUARANTEE</text>
 <text x="45" y="555" class="note">Workflow asks DynamoDB to write only if the stored revision still matches. A losing request re-reads the row.</text>
-<text x="45" y="597" class="note">Intended SAM runtime path. SAM build and Java/DynamoDB tests passed; the Windows SAM demo run was not verified.</text>
+<text x="45" y="597" class="note">Windows SAM build and local API acceptance test passed. See evidence/VERIFICATION.md for the recorded result.</text>
 </svg>
