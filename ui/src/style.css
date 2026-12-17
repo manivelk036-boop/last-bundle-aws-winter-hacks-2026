@@ -15,3 +15,27 @@ main{width:min(1150px,calc(100% - 56px));margin:26px auto 0}.hero{background:rad
 .handoff-receipt button:focus-visible{outline:3px solid #346745;outline-offset:3px}
 .handoff-receipt button{appearance:none;min-height:46px;padding:.65rem .9rem;border:1px solid #295244;border-radius:9px;background:#eaf3e8;color:#163f32;font:inherit;font-weight:700;cursor:pointer}
 .handoff-receipt button:hover{background:#dcebd9}
+
+/* Compact coordinator view. Keep all pickup behavior unchanged. */
+:root{color:#162b27;background:#eff3ee;--green:#205246;--paper:#fff;--edge:#d7e1d9;--muted:#4d6259}
+.mast{min-height:62px;background:#fafcf9;padding-inline:max(24px,calc((100% - 1160px)/2));}
+.brand-icon{width:36px;height:36px;border-radius:10px}.brand-icon svg{width:19px;height:19px}.brand{font-size:18px}
+main{width:min(1160px,calc(100% - 48px));margin-top:17px}
+.hero{min-height:132px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 25px;border-radius:17px;background:radial-gradient(ellipse at 99% 0,#32685b,transparent 64%),linear-gradient(135deg,#132f2a,#1b473f)}
+.hero-copy{padding:0;min-width:0}.hero h1{font-size:clamp(36px,5vw,59px);margin:7px 0 9px;line-height:.97;letter-spacing:-.05em}.hero-copy>p:last-child{max-width:none;font-size:13px;color:#d4e5db}
+.next-action{min-width:245px;max-width:330px;padding:14px 17px;border-radius:12px;background:#e5f3ed18;border:1px solid #b3dbcd55}
+.next-action span,.next-action small{display:block;font-size:11px;letter-spacing:.09em;color:#e0edcd;font-weight:750}
+.next-action strong{display:block;font-size:17px;margin:.35rem 0;color:#fffaf0}
+.summary{margin-top:12px;padding:12px 16px;border-radius:12px;box-shadow:0 1px 2px #1e433012}
+.section-title{margin:16px 0 9px;align-items:center}.section-title h2{font-size:26px}.section-title>span{font-size:12px}
+.steps{gap:11px}.card{min-width:0;border-radius:13px;padding:13px 14px 14px;box-shadow:0 2px 7px #1e433008}
+.card[data-current=true]{border-color:#43866c;box-shadow:inset 0 3px #43866c,0 3px 12px #1e433012;background:#f7fcf7}
+.card[data-done=true] .number{color:#417462}.card .role{margin-top:3px}.card h3{font-size:17px}
+.card p{min-height:38px;margin:0 0 3px}.card code{min-height:31px;padding:7px;font-size:11px;overflow-wrap:anywhere;white-space:normal;background:#edf3ee}
+.card .number{font:800 12px system-ui;letter-spacing:.02em;width:28px;height:26px;display:grid;place-items:center;border-radius:7px;top:12px;right:12px;background:#e9f0e9;color:#526961}
+.card button:not(.textbutton){min-height:38px;padding:7px 9px}.card button:disabled{opacity:1;background:#edf1ed;color:#546b60;border-color:#d9e4dc}
+.card .textbutton{margin-top:2px;font-weight:750;padding:7px 8px;background:#e4f0e3;border-radius:7px;text-align:left}
+.evidence{margin-top:12px;gap:11px}.evidence>div{border-radius:13px;padding:13px 15px;min-height:128px}.evidence h2{font-size:22px}
+.notice{margin-top:9px;padding:8px 11px}
+@media(max-width:770px){main{width:calc(100% - 28px);margin-top:12px}.mast{min-height:57px;padding:0 14px}.hero{padding:17px 16px;gap:13px}.next-action{min-width:190px}.section-title h2{font-size:24px}}
+@media(max-width:520px){.hero{align-items:stretch;flex-direction:column;min-height:0}.hero h1{font-size:40px}.next-action{max-width:none;min-width:0;padding:8px 11px}.next-action strong{font-size:14px;margin:3px 0}.next-action span,.next-action small{font-size:9px}.summary{padding:10px}.section-title{margin-top:14px}.card p{min-height:0}.card button:not(.textbutton){min-height:44px}.evidence h2{font-size:23px}}

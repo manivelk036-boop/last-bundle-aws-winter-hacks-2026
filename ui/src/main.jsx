@@ -60,6 +60,9 @@ function App(){
  const count=state?.completionCount??0;
  const left=state?.deadline?Math.max(0,Math.ceil((state.deadline-tick-skew)/1000)):0;
  const prior=state?.events.some(e=>e.type==='REASSIGNED');
+ const phase=!status?0:status==='COMPLETED'?4:!state?.volunteer||status==='OPEN'?1:state.volunteer==='A'||status==='CLAIMED'?2:status==='NO_SHOW'?0:3;
+ const nextAction=!status?'Waiting for the local API':status==='OPEN'?'Claim the bundle':state?.volunteer==='A'?(status==='NO_SHOW'?'Assign a backup volunteer':'Waiting for A to check in'):status==='COMPLETED'?'Handoff complete':status==='NO_SHOW'?'Reset the demo to try again':status==='CHECKED_IN'?'Verify the pickup code':'Check B in before the timer ends';
+
  async function perform(action,body={}){
   sb(true);se(null);
   try{
@@ -86,9 +89,9 @@ function App(){
    <div className="badges"><span><i/>LOCAL DEMO</span><span className="mutedbadge">SYNTHETIC DATA</span></div>
   </header>
   <main>
-   <section className="hero">
-    <div className="hero-copy"><p className="eyebrow"><Icon kind="snow" size={17}/> WINTER DRIVE / HANDOFF DESK</p><h1>One bundle.<br/>One handoff.</h1><p>A missed check-in shouldn’t strand a blanket pickup. Reassign it, revoke the old code, and verify it’s collected exactly once.</p></div>
-    <div className="hero-art" aria-hidden="true"><div className="orbit"></div><span className="snow s1">✦</span><span className="snow s2">✦</span><span className="snow s3">✦</span><div className="blanket b1"></div><div className="blanket b2"></div><div className="blanket b3"></div><div className="string"></div><div className="tag">12<br/><small>BLANKETS</small></div></div>
+   <section className="hero" aria-labelledby="desk-heading">
+    <div className="hero-copy"><p className="eyebrow"><Icon kind="snow" size={15}/> WINTER DRIVE OPERATIONS</p><h1 id="desk-heading">Handoff desk</h1><p>Recover a missed pickup and record one verified handoff.</p></div>
+    <div className="next-action"><span>{phase===4?'RECORDED IN THE AUDIT TRAIL':'NEXT ACTION'}</span><strong>{nextAction}</strong>{status==='CLAIMED'&&<small>{left}s remaining</small>}</div>
    </section>
    <section className="summary" aria-label="Bundle status">
     <div className="summary-id"><span className="tile"><Icon kind="box" size={25}/></span><div><span className="label">PICKUP ID</span><b>{state?.bundle||'BLANKET-001'}</b><small>Winter Drive Desk · 12 blankets</small></div></div>
@@ -98,18 +101,18 @@ function App(){
    </section>
    {error&&<p className="notice" role="alert">{error}</p>}
    {nowMsg&&<p className="notice warning" role="status">{nowMsg}</p>}
-   <div className="section-title"><div><span className="label">LIVE WALKTHROUGH</span><h2>Make the handoff</h2></div><span>Three steps. One verifiable pickup.</span></div>
+   <div className="section-title"><div><span className="label">PICKUP WORKFLOW</span><h2>Make the handoff</h2></div><span>Three steps. One verifiable pickup.</span></div>
    <div className="steps">
-    <article className="card"><span className="number">01</span><span className="role">VOLUNTEER A</span><h3>Claim the bundle</h3><p>Claim the pickup, then let the check-in timer run out to simulate a no-show.</p>
+    <article className="card" data-current={phase===1} data-done={phase>1}><span className="number">01</span><span className="role">VOLUNTEER A</span><h3>Claim the bundle</h3><p>Claim the pickup, then let the check-in timer run out to simulate a no-show.</p>
      <button disabled={busy||status!=='OPEN'} onClick={()=>perform('claim',{volunteer:'A'})}>Claim as A <Icon kind="arrow" size={17}/></button>
      <code className={prior?'revoked':''}>{codes.A||'A’s code appears here'}{prior&&<small>REVOKED</small>}</code>
     </article>
-    <article className="card"><span className="number">02</span><span className="role">COORDINATOR</span><h3>Reassign to B</h3><p>When A misses check-in, give B a new code. A’s old code is revoked.</p>
+    <article className="card" data-current={phase===2} data-done={phase>2}><span className="number">02</span><span className="role">COORDINATOR</span><h3>Reassign to B</h3><p>When A misses check-in, give B a new code. A’s old code is revoked.</p>
      <button disabled={busy||status!=='NO_SHOW'||state?.volunteer!=='A'} onClick={()=>perform('reassign',{volunteer:'B'})}>Reassign to B <Icon kind="arrow" size={17}/></button>
      <code>{codes.B||'B’s code appears here'}</code>
      {status==='CLAIMED'&&state?.volunteer==='B'&&<button className="textbutton" disabled={busy} onClick={()=>perform('check-in',{volunteer:'B'})}>Check B in to stop the timer</button>}
     </article>
-    <article className="card"><span className="number">03</span><span className="role">PICKUP DESK</span><h3>Prove it’s single-use</h3><p>Try A’s stale code, then send B’s code in two simultaneous requests.</p>
+    <article className="card" data-current={phase===3} data-done={phase>3}><span className="number">03</span><span className="role">PICKUP DESK</span><h3>Prove it’s single-use</h3><p>Try A’s stale code, then send B’s code in two simultaneous requests.</p>
      <button className="outline" disabled={busy||!prior||!codes.A} onClick={()=>perform('pickup',{code:codes.A})}>Try A’s old code <Icon kind="lock" size={16}/></button>
      <button disabled={busy||!codes.B||count>0||!['CLAIMED','CHECKED_IN'].includes(status)} onClick={runRace}>Race B’s code twice <Icon kind="arrow" size={17}/></button>
     </article>
