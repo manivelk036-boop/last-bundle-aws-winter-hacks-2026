@@ -10,6 +10,12 @@ A winter blanket pickup can be stranded when its assigned volunteer does not sho
 - **`main`** runs the single-pickup baseline shown in the [71-second recording](docs/demo/Last_Bundle_Hackathon_Demo.mp4). The setup below is for this version.
 - **[Community Aid Desk](https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026/tree/feature/multi-pickup-dispatch)** is the separate SAM Local-tested checkpoint `3b9d4c3`, with deadline-aware backups, eight Aid Pickup categories, and a Volunteer Shifts tab. See its [setup and verification guide](https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026/tree/docs/community-aid-demo). The baseline recording does not show this version.
 
+### Baseline pickup in four steps
+
+![Four steps in the baseline demo: missed check-in, backup assigned, old code rejected, one recorded handoff](docs/diagrams/baseline-handoff-animated.svg)
+
+Volunteer A misses check-in. The coordinator assigns B. A’s old code is rejected. Of two attempts with B’s new code, only one records a handoff.
+
 ## Run on Windows
 Install WSL, Docker Desktop, and SAM CLI if needed. Use **Docker Desktop’s Linux containers** and keep it running. Use Windows **PowerShell**. If you already extracted the private ZIP, open the folder containing `template.yaml` and skip cloning. Otherwise, clone this repository:
 
