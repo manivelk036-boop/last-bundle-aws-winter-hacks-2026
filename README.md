@@ -106,7 +106,18 @@ Scope: one fictional bundle, one reassignment, in-memory database for the demo, 
 [Download the 71-second Windows SAM demo](docs/demo/Last_Bundle_Hackathon_Demo.mp4). The recording shows the local dashboard and SAM logs; the verification card transcribes a separate passing acceptance run.
 
 ## Evidence
-See [verification evidence](evidence/VERIFICATION.md) for the passing Windows SAM API run and separate Java/DynamoDB tests. See [the diagram images](docs/diagrams/) for the workflow, class relationships, local architecture, and redemption sequence.
+The [verification log](evidence/VERIFICATION.md) separates the Windows SAM run from the standalone Java adapter checks:
+
+| Check | Recorded result |
+| --- | --- |
+| Former pickup code (Windows SAM) | `409 STALE_CODE` |
+| Two attempts with the replacement code (Windows SAM) | One `200 COMPLETED`, one `409 ALREADY_COMPLETED`, and one stored completion |
+| Independent workers (Java adapter + DynamoDB Local) | Three passing runs against the same table |
+| Persistence (Java adapter) | Restarting the API worker kept the completion while DynamoDB Local stayed running |
+
+The first Windows run crossed the demo’s 12-second check-in window before checking early reassignment; the retry passed. The Windows launch timing measures the clients, not overlap inside Lambda.
+
+See [the diagram images](docs/diagrams/) for the workflow, class relationships, local architecture, and redemption sequence.
 
 ### Suggested 90-second recording
 - **0–15s:** Show the single bundle and explain why a missed pickup can delay delivery.
