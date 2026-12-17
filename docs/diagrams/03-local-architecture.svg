@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1370" height="640" viewBox="0 0 1370 640" role="img" aria-labelledby="title desc">
+<title id="title">Last Bundle local SAM architecture</title>
+<desc id="desc">The browser loads React from the Vite development server. Vite proxies API requests to SAM on loopback. SAM invokes the Java 17 Lambda container, which accesses the DynamoDB Local container over last-bundle-net. No AWS cloud service is deployed.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#91adc9"/></marker></defs>
+<style>text{font-family:system-ui,Arial,sans-serif;fill:#eff8ff}.node{fill:#182d42;stroke:#6389ac;stroke-width:2}.name{font-size:21px;font-weight:700;text-anchor:middle}.detail{font-size:16px;fill:#c5d8ec;text-anchor:middle}.tag{font-size:16px;font-weight:750;fill:#60e0ca}.note{font-size:17px;fill:#c5d8ec}</style>
+<rect width="1370" height="640" rx="28" fill="#0d1d2e"/>
+<text x="45" y="48" class="tag" letter-spacing="3">TECH SPARKS / AWS WINTER HACKS</text>
+<text x="45" y="91" font-size="36" font-weight="750">Last Bundle: local architecture</text>
+<text x="45" y="123" class="note">Windows demo setup · no AWS account, cloud deployment, or real volunteer data</text>
+<rect x="30" y="154" width="1310" height="320" rx="22" fill="#101f31" stroke="#6389ac" stroke-width="2"/>
+<text x="52" y="190" class="tag">WINDOWS WORKSTATION</text>
+<rect x="827" y="202" width="492" height="237" rx="19" fill="#12313b" stroke="#60e0ca" stroke-dasharray="8 5" stroke-width="2"/>
+<text x="844" y="234" class="tag">DOCKER DESKTOP · last-bundle-net</text>
+<rect x="52" y="282" width="222" height="115" rx="16" class="node"/><text x="163" y="317" class="name">Browser</text><text x="163" y="347" class="detail">React dashboard</text><text x="163" y="371" class="detail">Claim · reassign · redeem</text>
+<rect x="310" y="282" width="222" height="115" rx="16" class="node"/><text x="421" y="317" class="name">Vite server</text><text x="421" y="347" class="detail">127.0.0.1:5173</text><text x="421" y="371" class="detail">Proxies /api requests</text>
+<rect x="568" y="282" width="222" height="115" rx="16" class="node"/><text x="679" y="317" class="name">AWS SAM CLI</text><text x="679" y="347" class="detail">127.0.0.1:3000</text><text x="679" y="371" class="detail">Local API Gateway route</text>
+<rect x="838" y="282" width="222" height="115" rx="16" class="node"/><text x="949" y="317" class="name">Java 17 Lambda</text><text x="949" y="347" class="detail">LastBundleFunction</text><text x="949" y="371" class="detail">Handler → Workflow</text>
+<rect x="1082" y="282" width="222" height="115" rx="16" class="node"/><text x="1193" y="317" class="name">DynamoDB Local</text><text x="1193" y="347" class="detail">last-bundle-ddb:8000</text><text x="1193" y="371" class="detail">LastBundleDemo table</text>
+<path d="M274 339 H308" stroke="#91adc9" stroke-width="2.5" marker-end="url(#arrow)"/><path d="M532 339 H566" stroke="#91adc9" stroke-width="2.5" marker-end="url(#arrow)"/><path d="M790 339 H836" stroke="#91adc9" stroke-width="2.5" marker-end="url(#arrow)"/><path d="M1060 339 H1080" stroke="#91adc9" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="52" y="433" class="note">Host HTTP: browser → Vite → SAM</text>
+<text x="838" y="425" class="note">Container HTTP: Java SDK → DynamoDB Local</text>
+<text x="45" y="527" class="tag">SINGLE-WRITE GUARANTEE</text>
+<text x="45" y="555" class="note">Workflow asks DynamoDB to write only if the stored revision still matches. A losing request re-reads the row.</text>
+<text x="45" y="597" class="note">Intended SAM runtime path. SAM build and Java/DynamoDB tests passed; the Windows SAM demo run was not verified.</text>
+</svg>
