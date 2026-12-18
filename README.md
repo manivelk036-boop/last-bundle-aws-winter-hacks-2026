@@ -107,7 +107,8 @@ Scope: one fictional bundle, one reassignment, in-memory database for the demo, 
 - [Vite proxy](ui/vite.config.js): forwards the dashboard’s `/api` calls to SAM Local on port `3000`. The browser does not connect to DynamoDB directly.
 
 ## Before the team submits
-- Review the code together. Split the review: explain the DynamoDB write condition, test in two independent sessions, and verify the dashboard edge cases. Revise the example or UI with your own team’s decisions. The Windows SAM API check passed; rehearse the browser walkthrough before filming.
+- Pin the exact commit in the write-up. The repository link, test evidence, and recording should all show the same app version. Use the [demo runbook](docs/demo/DEMO_RUNBOOK.md) for the baseline, or record fresh footage if submitting Community Aid Desk.
+- Rehearse the handoff from a fresh synthetic run. Show the deadline and the audit count on-screen so viewers can see the result without reading terminal logs alone.
 - Verify each teammate’s individual check-in and AWS Builder Center student status on their own accounts. Record only what actually works. If a run used the Java adapter instead of SAM, do not label it as SAM; for the contest demo, run and show the SAM terminal and DynamoDB container.
 - Public repository, short write-up, and a **public or unlisted YouTube video under 3 minutes** are required by the [official rules](https://www.wemakedevs.org/aws/winter/rules). Check the link signed out. Don’t include invite codes, account screens, credentials or personal records.
 - Suggested disclosure: “We used ChatGPT (DORAEMON) to help draft the initial prototype, test scripts and documentation. Our team reviewed, adapted and validated the submitted implementation.” Keep the final sentence only after you actually do that work and list any other AI tools you use.
