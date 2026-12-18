@@ -168,3 +168,33 @@
   .lb-cats { grid-template-columns: repeat(2,1fr); gap: 12px; }
   .lb-cat { padding: 20px 12px; }
 }
+
+/* --- Photo hero elevation (Leo: real photo, semma finish) --- */
+.lb-nav { box-shadow: 0 6px 24px rgba(140,100,40,.07); }
+.lb-hero { padding-top: clamp(44px,5.5vw,84px); gap: clamp(28px,3.5vw,60px); }
+.lb-hero h1 { font-size: clamp(46px,5.9vw,88px); line-height: 1.02; }
+.lb-sub { font-size: clamp(17.5px,1.5vw,21px); line-height: 1.6; }
+.lb-hero-visual { min-height: 520px; }
+.lb-blob { inset: -2% -4% 10% 16%; opacity: .85; }
+.lb-hero-photo { position: relative; margin: 0; height: 560px; border-radius: 44px 44px 44px 140px; overflow: hidden; box-shadow: 0 40px 80px rgba(110,74,30,.32), 0 12px 28px rgba(110,74,30,.18); }
+.lb-hero-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 82% 50%; display: block; transform: scale(1.02); }
+.lb-hero-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 62%, rgba(60,38,14,.28)); pointer-events: none; }
+.lb-photo-tag { position: absolute; left: 22px; bottom: 22px; z-index: 2; display: flex; align-items: center; gap: 12px; background: rgba(255,253,246,.94); backdrop-filter: blur(8px); border: 1px solid rgba(236,220,192,.9); border-radius: 18px; padding: 12px 18px 12px 12px; box-shadow: 0 16px 36px rgba(80,52,18,.25); }
+.lb-photo-tag-check { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--green-deep); color: #fff; font-weight: 800; font-size: 18px; flex: none; }
+.lb-photo-tag strong { display: block; font-size: 15.5px; letter-spacing: .02em; }
+.lb-photo-tag small { display: block; color: var(--muted); font-weight: 700; font-size: 12.5px; margin-top: 1px; }
+.lb-phone { right: -14px; bottom: -34px; width: 226px; }
+.lb-section { padding-top: clamp(60px,7.5vw,104px); padding-bottom: clamp(60px,7.5vw,104px); }
+.lb-section-head { margin-bottom: 48px; }
+.lb-cat, .lb-steps article, .lb-faq details { box-shadow: 0 14px 34px rgba(140,100,40,.07); }
+.lb-btn-primary, .lb-btn-secondary { border-radius: 18px; padding: 15px 26px 15px 19px; }
+@media (max-width: 1020px) {
+  .lb-hero-visual { min-height: 0; }
+  .lb-hero-photo { height: 480px; }
+}
+@media (max-width: 560px) {
+  .lb-hero-photo { height: 380px; border-radius: 32px 32px 32px 90px; }
+  .lb-hero-photo img { object-position: 78% 50%; }
+  .lb-photo-tag { left: 14px; bottom: 14px; padding: 10px 14px 10px 10px; }
+  .lb-phone { width: 192px; bottom: -70px; }
+}

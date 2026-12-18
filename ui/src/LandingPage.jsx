@@ -17,125 +17,21 @@ function LogoMark({ size = 40 }) {
 
 function HeroScene() {
   return (
-    <div className="lb-hero-visual" aria-label="Illustration of a donation box with folded blankets, jackets and books, beside the Last Bundle phone app">
+    <div className="lb-hero-visual" aria-label="Warm photo of a donation box with folded winter blankets, a jacket and books, beside the Last Bundle phone app">
       <div className="lb-blob" aria-hidden="true" />
-      <svg className="lb-box-scene" viewBox="0 0 640 560" role="img" aria-label="Warm donation box with folded winter blankets, jackets and books">
-        <defs>
-          <linearGradient id="lbWall" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FBEED3" /><stop offset="55%" stopColor="#F3DFBB" /><stop offset="100%" stopColor="#E9CF9F" />
-          </linearGradient>
-          <linearGradient id="lbGlow" x1="0.85" y1="0" x2="0.15" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.9" /><stop offset="100%" stopColor="#FFF6E9" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="lbBoxFront" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#DEB987" /><stop offset="100%" stopColor="#C39A63" />
-          </linearGradient>
-          <linearGradient id="lbBoxSide" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#CBA26E" /><stop offset="100%" stopColor="#A67C4A" />
-          </linearGradient>
-          <linearGradient id="lbBoxIn" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#7A5732" /><stop offset="100%" stopColor="#9A7448" />
-          </linearGradient>
-          <linearGradient id="lbGreenKnit" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2F7D4F" /><stop offset="100%" stopColor="#1D5C3E" />
-          </linearGradient>
-          <linearGradient id="lbGoldKnit" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#E8B45A" /><stop offset="100%" stopColor="#C98F35" />
-          </linearGradient>
-          <linearGradient id="lbCreamKnit" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F6EDD8" /><stop offset="100%" stopColor="#E3D2B2" />
-          </linearGradient>
-          <linearGradient id="lbRustKnit" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#C96A4E" /><stop offset="100%" stopColor="#A34E36" />
-          </linearGradient>
-          <radialGradient id="lbShadow" cx="0.5" cy="0.5" r="0.5">
-            <stop offset="0%" stopColor="#8A6A42" stopOpacity="0.45" /><stop offset="100%" stopColor="#8A6A42" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        <rect width="640" height="560" fill="url(#lbWall)" />
-        <polygon points="380,0 640,0 640,400 170,560 60,560" fill="url(#lbGlow)" />
-        {/* plant */}
-        <g stroke="#3E7D4E" strokeWidth="5" strokeLinecap="round" fill="none" opacity="0.85">
-          <path d="M540 210 C530 150 500 115 462 100" />
-          <path d="M548 215 C552 150 575 112 608 92" />
-          <path d="M544 212 C540 140 545 95 530 55" />
-        </g>
-        <g fill="#4C945F" opacity="0.9">
-          <ellipse cx="458" cy="98" rx="26" ry="13" transform="rotate(-32 458 98)" />
-          <ellipse cx="612" cy="90" rx="27" ry="13" transform="rotate(28 612 90)" />
-          <ellipse cx="528" cy="50" rx="24" ry="12" transform="rotate(-70 528 50)" />
-          <ellipse cx="492" cy="128" rx="22" ry="11" transform="rotate(-18 492 128)" />
-          <ellipse cx="580" cy="126" rx="22" ry="11" transform="rotate(18 580 126)" />
-        </g>
-        <ellipse cx="340" cy="500" rx="235" ry="38" fill="url(#lbShadow)" />
-        <line x1="0" y1="472" x2="640" y2="472" stroke="#DCC39C" strokeWidth="2" />
-
-        {/* box back flaps */}
-        <polygon points="150,252 360,196 520,250 325,312" fill="url(#lbBoxIn)" />
-        <polygon points="150,252 104,202 314,146 360,196" fill="#D8B07E" stroke="#A67D4F" strokeWidth="1.5" />
-        <polygon points="360,196 404,150 564,204 520,250" fill="#E8C995" stroke="#A67D4F" strokeWidth="1.5" />
-
-        {/* folded clothes stack */}
-        <g>
-          <path d="M172 292 C172 274 190 262 212 262 L452 262 C474 262 488 274 488 292 L488 332 L172 332 Z" fill="url(#lbRustKnit)" />
-          <path d="M172 290 Q330 302 488 290" stroke="#8F4230" strokeWidth="2.5" fill="none" />
-          <path d="M192 276 L468 276" stroke="#DE8A6E" strokeWidth="2" strokeDasharray="6 6" />
-        </g>
-        <g>
-          <path d="M182 242 C182 224 200 212 222 212 L444 212 C466 212 480 224 480 242 L480 280 L182 280 Z" fill="url(#lbCreamKnit)" stroke="#D6C8AE" strokeWidth="1.5" />
-          <path d="M182 244 Q331 256 480 244" stroke="#CBB894" strokeWidth="2" fill="none" />
-          <path d="M202 228 L460 228" stroke="#FFFDF6" strokeWidth="2.5" strokeDasharray="5 7" />
-        </g>
-        <g>
-          <path d="M196 196 C196 178 214 166 236 166 L430 166 C452 166 466 178 466 196 L466 232 L196 232 Z" fill="url(#lbGoldKnit)" />
-          <path d="M196 198 Q331 210 466 198" stroke="#A9762B" strokeWidth="2.5" fill="none" />
-          <path d="M216 182 L446 182" stroke="#F4CD82" strokeWidth="2" strokeDasharray="5 6" />
-        </g>
-        <g>
-          <path d="M210 152 C210 134 228 122 250 122 L416 122 C438 122 452 134 452 152 L452 186 L210 186 Z" fill="url(#lbGreenKnit)" />
-          <path d="M210 154 Q331 166 452 154" stroke="#14442D" strokeWidth="2.5" fill="none" />
-          <path d="M230 138 L432 138" stroke="#5FA87C" strokeWidth="2" strokeDasharray="5 6" />
-          <path d="M322 120 L322 188" stroke="#E8D8B8" strokeWidth="4" />
-          <path d="M333 120 L333 188" stroke="#DFC9A1" strokeWidth="3" />
-        </g>
-        {/* books leaning */}
-        <g transform="rotate(-8 470 300)">
-          <rect x="442" y="216" width="34" height="104" rx="5" fill="#8C3B2E" />
-          <rect x="442" y="216" width="9" height="104" fill="#6E2C21" />
-          <rect x="456" y="232" width="14" height="4" rx="2" fill="#F2D8A7" />
-          <rect x="456" y="242" width="14" height="4" rx="2" fill="#F2D8A7" opacity="0.7" />
-        </g>
-        <g transform="rotate(5 505 305)">
-          <rect x="480" y="228" width="30" height="94" rx="5" fill="#27567A" />
-          <rect x="480" y="228" width="8" height="94" fill="#1B405C" />
-          <rect x="493" y="244" width="12" height="4" rx="2" fill="#CFE3F2" />
-        </g>
-
-        {/* box body */}
-        <polygon points="150,252 325,312 325,492 150,430" fill="url(#lbBoxSide)" stroke="#8E673D" strokeWidth="1.5" />
-        <polygon points="325,312 520,250 520,430 325,492" fill="url(#lbBoxFront)" stroke="#8E673D" strokeWidth="1.5" />
-        <polygon points="325,312 520,250 544,304 350,368" fill="#EDCF9F" stroke="#A67D4F" strokeWidth="1.5" />
-        <polygon points="150,252 325,312 300,364 126,302" fill="#DCB47F" stroke="#A67D4F" strokeWidth="1.5" />
-
-        {/* box label */}
-        <g transform="translate(368 356) rotate(-9)">
-          <path d="M30 34 S8 22 8 10.5 C8 4.5 12.5 1 17 1c2 0 3.4.8 4.3 1.9C22.2 1.8 23.6 1 25.6 1 30 1 34.5 4.5 34.5 10.5 34.5 22 30 34 30 34Z" transform="translate(-9 -2) scale(1.15)" fill="#2E9E4F" />
-          <text x="42" y="18" fill="#17352A" fontFamily="Fraunces, Georgia, serif" fontSize="21" fontWeight="700">Last Bundle</text>
-          <text x="2" y="48" fill="#5C4630" fontFamily="Hind Madurai, sans-serif" fontSize="12.5" fontWeight="600">One handoff. Missed pickup, recovered.</text>
-        </g>
-        {/* tag */}
-        <g transform="translate(196 330) rotate(-14)">
-          <rect width="118" height="64" rx="7" fill="#FFFDF6" stroke="#B79C79" strokeWidth="1.5" />
-          <circle cx="12" cy="12" r="4" fill="none" stroke="#B79C79" strokeWidth="1.6" />
-          <rect x="24" y="8" width="22" height="22" rx="5" fill="#14663C" />
-          <path d="M29.5 19.5 34 24l7-8.5" stroke="#FFF6E9" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <text x="52" y="20" fill="#17352A" fontFamily="Hind Madurai, sans-serif" fontSize="11" fontWeight="700">BLANKET-001</text>
-          <text x="52" y="33" fill="#5C7268" fontFamily="Hind Madurai, sans-serif" fontSize="9.5" fontWeight="600">12 BLANKETS</text>
-          <line x1="10" y1="44" x2="108" y2="44" stroke="#E4D6BC" strokeWidth="1.5" />
-          <text x="10" y="57" fill="#14663C" fontFamily="Hind Madurai, sans-serif" fontSize="8.5" fontWeight="700">WINTER DRIVE DESK · 1 / 1</text>
-        </g>
-      </svg>
+      <figure className="lb-hero-photo">
+        <img
+          src="/hero-bundle.webp"
+          alt="Donation box with folded green, gold and cream winter blankets, a jacket and books in warm window light"
+          width="2288"
+          height="1088"
+          fetchpriority="high"
+        />
+        <figcaption className="lb-photo-tag">
+          <span className="lb-photo-tag-check">✓</span>
+          <span><strong>BLANKET-001 · 12 blankets</strong><small>Winter Drive Desk · recovered 1 / 1</small></span>
+        </figcaption>
+      </figure>
 
       <div className="lb-phone" aria-hidden="true">
         <div className="lb-phone-notch" />
