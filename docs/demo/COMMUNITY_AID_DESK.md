@@ -12,6 +12,22 @@
 | 1:30–1:50 | Show a School Supplies pickup, its code-free receipt or the pickup CSV, then switch to Volunteer Shifts. | Aid Pickups supports eight categories. Volunteer Shifts has its own claim, check-in, and finish flow. It issues no pickup codes and does not appear in the pickup CSV. |
 | 1:50–2:00 | Summarize what happens when no backup can arrive in time. | The coordinator sees the blocker and can explicitly extend the window. The app does not extend it automatically. |
 
+## How a missed pickup gets recovered
+
+The coordinator chooses the backup. The server checks whether that volunteer is free and can still arrive before pickup closes. If nobody qualifies, the cutoff stays unchanged unless the coordinator explicitly extends it.
+
+```mermaid
+flowchart TD
+    A["A misses check-in"] --> B{"Can a backup arrive before cutoff without a conflict?"}
+    B -->|No| C["Needs attention: keep cutoff unless coordinator extends it"]
+    B -->|Yes| D["Coordinator reassigns to C"]
+    D --> E["A's old code is rejected"]
+    D --> F["C checks in and can redeem the replacement code"]
+    F --> G["Two redemption attempts: one completion, one duplicate rejection"]
+```
+
+This shows direct reassignment in the verified checkpoint, not the separate Backup Acceptance feature.
+
 ## Before recording or submitting
 
 - [ ] **Pin the version.** Use `git rev-parse --short HEAD` in the checkout you record. The filmed app must match `3b9d4c3` or a docs-only descendant for this walkthrough. Don't label the older single-pickup video as Community Aid Desk.
