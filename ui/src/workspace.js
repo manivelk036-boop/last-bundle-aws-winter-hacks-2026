@@ -361,6 +361,92 @@ export function workspaceStats(state) {
   };
 }
 
+// Address-free WhatsApp share text for a pickup. Deliberately built only
+// from the volunteer-safe view fields, so the exact address, instructions,
+// and codes can never leak into a group chat.
+export function pickupShareMessage(workspace, pickup, appUrl) {
+  const org = workspace?.organisation || 'our NGO';
+  const deadline = pickup?.deadlineAt
+    ? new Date(pickup.deadlineAt).toLocaleString('en-IN', {
+      day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+    })
+    : '';
+  const lines = [
+    `${org} — pickup help thevai`,
+    `${pickup.itemName} (${pickup.quantity} ${pickup.unit}) · ${pickup.category}`,
+    `Area: ${pickup.areaHint}`,
+  ];
+  if (pickup.neededBy) lines.push(`Needed by: ${pickup.neededBy}`);
+  if (deadline) lines.push(`Deadline: ${deadline}`);
+  lines.push('Exact address accept pannina volunteer-ku mattum theriyum (privacy).');
+  if (appUrl) lines.push(`Open Last Bundle: ${appUrl}`);
+  lines.push('— Last Bundle');
+  return lines.join('\n');
+}
+
+// Deadline urgency for countdown chips and at-risk highlighting.
+export function pickupUrgency(pickup, now = Date.now()) {
+  if (!pickup || pickup.status === PICKUP_STATUS.COMPLETED) {
+    return { level: 'done', label: 'Completed · 1 / 1', msLeft: null };
+  }
+  const msLeft = pickup.deadlineAt ? pickup.deadlineAt - now : null;
+  if (msLeft === null) return { level: 'ok', label: 'Deadline illa', msLeft };
+  const minutes = Math.round(msLeft / 60000);
+  if (msLeft < 0) {
+    const over = Math.abs(minutes);
+    return {
+      level: 'overdue',
+      label: over >= 60 ? `${Math.floor(over / 60)}h ${over % 60}m overdue` : `${over}m overdue`,
+      msLeft,
+    };
+  }
+  if (minutes < 60) return { level: 'critical', label: `${Math.max(minutes, 1)}m left`, msLeft };
+  if (minutes < 180) {
+    return { level: 'soon', label: `${Math.floor(minutes / 60)}h ${minutes % 60}m left`, msLeft };
+  }
+  const hours = Math.floor(minutes / 60);
+  return {
+    level: 'ok',
+    label: hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h left` : `${hours}h ${minutes % 60}m left`,
+    msLeft,
+  };
+}
+
+// Pickups that need coordinator action, most urgent first: missed/declined
+// and unassigned first by deadline, then awaiting/accepted near deadline.
+export function atRiskPickups(state, now = Date.now()) {
+  const rank = {
+    [PICKUP_STATUS.NEEDS_ATTENTION]: 0,
+    [PICKUP_STATUS.READY]: 1,
+    [PICKUP_STATUS.AWAITING_ACCEPTANCE]: 2,
+    [PICKUP_STATUS.ACCEPTED]: 3,
+  };
+  return state.pickups
+    .filter((p) => p.status !== PICKUP_STATUS.COMPLETED)
+    .filter((p) => {
+      if (p.status === PICKUP_STATUS.NEEDS_ATTENTION || p.status === PICKUP_STATUS.READY) return true;
+      const { level } = pickupUrgency(p, now);
+      return level === 'overdue' || level === 'critical' || level === 'soon';
+    })
+    .sort((a, b) => (rank[a.status] - rank[b.status])
+      || ((a.deadlineAt || Infinity) - (b.deadlineAt || Infinity)));
+}
+
+// Proof pack summary: receipts ready, audit events recorded, completions.
+export function proofPackSummary(state) {
+  return {
+    receiptsReady: state.pickups.filter(
+      (p) => p.status === PICKUP_STATUS.COMPLETED && p.completionCount === 1,
+    ).length,
+    auditEvents: state.pickups.reduce((sum, p) => sum + (p.audit?.length || 0), 0),
+    addressReveals: state.pickups.reduce(
+      (sum, p) => sum + (p.audit || []).filter((e) => e.type === 'ADDRESS_REVEALED').length,
+      0,
+    ),
+    totalPickups: state.pickups.length,
+  };
+}
+
 export function generatePickupCode(random = Math.random) {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';

@@ -71,6 +71,21 @@ EventBridge/SNS notifications — is documented in
 [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md) and reuses
 the existing Lambda + DynamoDB conditional-write design.
 
+### Why Last Bundle (vs existing tools)
+
+Volunteer platforms punish adding volunteers with per-seat pricing, gate
+reporting/automation behind tiers, and need configuration-heavy setup;
+signup tools and WhatsApp groups leak exact donor addresses into chats,
+double-claim bundles, and lose missed check-ins with no recovery or proof.
+Last Bundle answers each drawback directly: **unlimited volunteers**,
+**1-minute start**, **privacy shield** (area hint only until acceptance,
+every reveal audited), **one-tap backup recovery** with instant code
+revocation, an **at-risk deadline desk**, **Tamil + English phone-first**
+actions, WhatsApp-ready address-free share text, and a **proof pack**
+(receipt + CSV + audit) in the core product — not a paid tier. Full
+drawback-by-drawback comparison:
+[docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md).
+
 Preview the real workspace locally (no backend needed):
 
 ```bash

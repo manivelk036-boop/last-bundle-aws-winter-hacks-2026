@@ -5,6 +5,7 @@ import {
   PICKUP_STATUS,
   WORKSPACE_STORAGE_KEY,
   addVolunteer,
+  atRiskPickups,
   createPickup,
   createWorkspace,
   emptyWorkspaceState,
@@ -13,7 +14,10 @@ import {
   markMissedCheckIn,
   offerPickup,
   parseStoredState,
+  pickupShareMessage,
+  pickupUrgency,
   pickupsToCsv,
+  proofPackSummary,
   receiptText,
   removeVolunteer,
   respondToOffer,
@@ -56,6 +60,61 @@ function downloadText(filename, text, type = 'text/plain') {
   link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+const Icon = ({ d, size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+const ShieldIcon = () => <Icon d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />;
+const EyeIcon = () => <Icon d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />;
+const ClockIcon = () => <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2" />;
+const PinIcon = () => <Icon d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />;
+const BoltIcon = () => <Icon d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />;
+const CheckIcon = () => <Icon d="M4 12.5l5 5L20 6.5" />;
+const ShareIcon = () => <Icon d="M12 3v12 M7 8l5-5 5 5 M5 15v6h14v-6" />;
+
+function initials(name) {
+  return String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+}
+
+function BundleArt() {
+  return (
+    <svg className="rw-bundle-art" viewBox="0 0 220 130" aria-hidden="true">
+      <rect x="30" y="78" width="160" height="34" rx="12" fill="#B45309" />
+      <rect x="42" y="50" width="136" height="34" rx="12" fill="#1D5C3E" />
+      <rect x="54" y="24" width="112" height="32" rx="12" fill="#E9DFC8" />
+      <path d="M54 40h112M42 67h136M30 95h160" stroke="rgba(20,68,45,.25)" strokeWidth="3" />
+      <rect x="150" y="14" width="34" height="44" rx="5" fill="#FFFDF8" stroke="#CBBFA2" transform="rotate(10 167 36)" />
+      <text x="167" y="36" textAnchor="middle" fontSize="15" fontWeight="700" fill="#14442D" transform="rotate(10 167 36)">12</text>
+      <text x="167" y="49" textAnchor="middle" fontSize="7" letterSpacing="1" fill="#4E5E55" transform="rotate(10 167 36)">BLANKETS</text>
+      <circle cx="34" cy="26" r="3" fill="#F5C97B" />
+      <circle cx="196" cy="84" r="3" fill="#F5C97B" />
+      <path d="M186 22l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#F5C97B" />
+    </svg>
+  );
+}
+
+function PrivacyShield({ pickup }) {
+  const revealed = pickup.status === PICKUP_STATUS.ACCEPTED
+    || pickup.status === PICKUP_STATUS.COMPLETED;
+  return (
+    <span className={`rw-shield ${revealed ? 'is-revealed' : 'is-hidden'}`}>
+      {revealed ? <EyeIcon /> : <ShieldIcon />}
+      {revealed ? 'Address revealed · audit record' : 'Privacy shield · address hidden'}
+    </span>
+  );
+}
+
+function CountdownChip({ pickup }) {
+  const urgency = pickupUrgency(pickup);
+  return (
+    <span className={`rw-countdown is-${urgency.level}`}>
+      <ClockIcon /> {urgency.label}
+    </span>
+  );
 }
 
 export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
@@ -151,6 +210,37 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     }
   }
 
+  async function copyPickupShare(pickup) {
+    const text = pickupShareMessage(
+      state.workspace, pickup, `${window.location.origin}${window.location.pathname}#app`,
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice({ tone: 'ok', text: 'WhatsApp share text copy aayiduchu — exact address adhulaye illa, safe.' });
+    } catch {
+      window.prompt('Share text copy pannunga:', text);
+    }
+  }
+
+  function oneTapBackup(pickup) {
+    const busyIds = new Set(state.pickups
+      .filter((p) => p.id !== pickup.id && p.status === PICKUP_STATUS.ACCEPTED)
+      .map((p) => p.assignedVolunteerId));
+    const candidate = state.volunteers.find(
+      (v) => v.id !== pickup.assignedVolunteerId
+        && v.id !== pickup.offeredVolunteerId
+        && !busyIds.has(v.id),
+    );
+    if (!candidate) {
+      setNotice({ tone: 'err', text: 'Backup-ku free volunteer illa. Roster-la oruthar add pannunga — unlimited volunteers, per-seat charge illa.' });
+      return;
+    }
+    apply(
+      offerPickup(state, pickup.id, candidate.id),
+      `Backup offer ${candidate.name}-ku anupiyaachu. Accept pannina dhaan exact address theriyum.`,
+    );
+  }
+
   function handleCreatePickup(e) {
     e.preventDefault();
     const result = createPickup(state, pickupForm, newId('pickup'));
@@ -203,17 +293,20 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
         </header>
         <main className="rw-onboard">
           <section className="rw-onboard-copy">
-            <p className="rw-eyebrow">Real workspace · Unga NGO-ku</p>
-            <h1>Unga winter aid pickups, orey desk-la.</h1>
+            <p className="rw-eyebrow">Real workspace · Unga NGO-ku · 1-minute start</p>
+            <h1>One handoff.<br />Missed pickup, recovered.</h1>
             <p>
-              Create your NGO workspace in one minute. Add volunteers, create real pickups,
-              keep donor addresses hidden until a volunteer accepts, recover missed check-ins
-              with a backup, and prove every handoff exactly once.
+              Create your NGO workspace in one minute — no setup project, no
+              configuration. Add unlimited volunteers, create real pickups,
+              keep donor addresses hidden until a volunteer accepts, recover
+              missed check-ins with a backup, and prove every handoff exactly once.
             </p>
+            <BundleArt />
             <ul className="rw-onboard-points">
-              <li>Exact address accept pannina volunteer-ku mattum</li>
-              <li>Missed check-in-na backup offer, old code automatic-ah revoke</li>
-              <li>Receipt + CSV, code illama</li>
+              <li><ShieldIcon /> Exact address accept pannina volunteer-ku mattum — chat-la leak aagadhu</li>
+              <li><BoltIcon /> Missed check-in-na one-tap backup, old code automatic-ah revoke</li>
+              <li><CheckIcon /> Proof pack: receipt + CSV + audit, code illama</li>
+              <li><BoltIcon /> Unlimited volunteers — per-seat charge illa, ellaarayum add pannalam</li>
             </ul>
             <p className="rw-honest">
               Indha phase-la data indha device-laye save aagum (localStorage). Multi-device
@@ -275,6 +368,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
       (p) => p.assignedVolunteerId === actingVolunteer.id && p.status === PICKUP_STATUS.ACCEPTED,
     )
     : [];
+  const atRisk = atRiskPickups(state);
+  const proof = proofPackSummary(state);
 
   return (
     <div className="rw-shell">
@@ -292,18 +387,61 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
 
       <main className="rw-main">
         <section className="rw-hero">
-          <div>
-            <h1>Vanakkam, {state.workspace.coordinator} 👋</h1>
-            <p>{state.workspace.organisation} coordinator desk — pickups, volunteers, handoff proof ellame inga.</p>
+          <div className="rw-hero-copy">
+            <p className="rw-hero-eyebrow">{state.workspace.organisation} · {state.workspace.city} · Winter desk</p>
+            <h1>Vanakkam, {state.workspace.coordinator}.</h1>
+            <p>
+              {atRisk.length > 0
+                ? `${atRisk.length} pickup${atRisk.length > 1 ? 's' : ''} attention thevai — keezha at-risk list-la one-tap backup ready.`
+                : 'Ellame control-la iruku. Pudhu pickup vandha create pannunga, backup eppovum ready.'}
+            </p>
+            <div className="rw-hero-badges">
+              <span><ShieldIcon /> Privacy shield on</span>
+              <span><BoltIcon /> Unlimited volunteers</span>
+              <span><CheckIcon /> Proof pack ready</span>
+            </div>
           </div>
           <div className="rw-stats" aria-label="Workspace summary">
             <div><strong>{stats.total}</strong><span>Pickups</span></div>
-            <div><strong>{stats.needsAttention}</strong><span>Needs attention</span></div>
+            <div className={stats.needsAttention ? 'is-alert' : ''}><strong>{stats.needsAttention}</strong><span>Attention</span></div>
             <div><strong>{stats.inProgress}</strong><span>In progress</span></div>
             <div><strong>{stats.completed}</strong><span>Completed</span></div>
             <div><strong>{stats.volunteers}</strong><span>Volunteers</span></div>
           </div>
         </section>
+
+        {atRisk.length > 0 && tab === 'coordinator' && (
+          <section className="rw-atrisk" aria-label="At-risk pickups">
+            <div className="rw-atrisk-head">
+              <h2><BoltIcon /> At-risk · Mudhal-la idha paarunga</h2>
+              <span>Deadline order-la sorted</span>
+            </div>
+            <ul>
+              {atRisk.slice(0, 4).map((pickup) => (
+                <li key={pickup.id}>
+                  <div className="rw-atrisk-info">
+                    <strong>{pickup.itemName}</strong>
+                    <span>{pickup.quantity} {pickup.unit} · {pickup.areaHint}</span>
+                  </div>
+                  <CountdownChip pickup={pickup} />
+                  <PrivacyShield pickup={pickup} />
+                  <div className="rw-actions">
+                    {(pickup.status === PICKUP_STATUS.READY
+                      || pickup.status === PICKUP_STATUS.NEEDS_ATTENTION
+                      || pickup.status === PICKUP_STATUS.AWAITING_ACCEPTANCE) && (
+                      <button type="button" className="rw-btn rw-btn-primary rw-btn-small" onClick={() => oneTapBackup(pickup)}>
+                        One-tap backup
+                      </button>
+                    )}
+                    <button type="button" className="rw-btn rw-btn-small" onClick={() => copyPickupShare(pickup)}>
+                      <ShareIcon /> WhatsApp share
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
 
@@ -320,7 +458,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
             className={tab === 'volunteer' ? 'is-active' : ''}
             onClick={() => setTab('volunteer')}
           >
-            Volunteer view 📱
+            Volunteer view
           </button>
         </div>
 
@@ -353,9 +491,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     <span className="rw-status is-awaiting">Offer vandhiruku</span>
                   </div>
                   <p>{view.quantity} {view.unit} · {view.category}</p>
-                  <p>📍 Area: {view.areaHint} <span className="rw-muted">(exact address accept pannina dhaan)</span></p>
+                  <p className="rw-meta"><PinIcon /> Area: {view.areaHint} <span className="rw-muted">(exact address accept pannina dhaan)</span></p>
+                  <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} /></div>
                   {view.neededBy && <p>Needed by: {view.neededBy}</p>}
-                  <p>⏰ Deadline: {formatDeadline(view.deadlineAt)}</p>
+                  <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(view.deadlineAt)}</p>
                   <div className="rw-actions">
                     <button type="button" className="rw-btn rw-btn-primary" onClick={() => handleRespond(pickup, true)}>
                       Accept pannuren
@@ -374,9 +513,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   <span className="rw-status is-accepted">Accepted</span>
                 </div>
                 <p>{pickup.quantity} {pickup.unit} · {pickup.category}</p>
-                <p>📍 Exact address: <strong>{pickup.pickupAddress}</strong></p>
+                <p className="rw-meta"><PinIcon /> Exact address: <strong>{pickup.pickupAddress}</strong></p>
+                <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} /></div>
                 {pickup.instructions && <p>Instructions: {pickup.instructions}</p>}
-                <p>⏰ Deadline: {formatDeadline(pickup.deadlineAt)}</p>
+                <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
                 <p className="rw-code">Pickup code: <strong>{pickup.activeCode}</strong></p>
                 <p className="rw-muted">Handoff apo coordinator kitta indha code sollunga. Vera yaarkittayum share pannadhinga.</p>
               </article>
@@ -437,7 +577,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     />
                   </label>
                   <label>
-                    Exact pickup address 🔒 (accept pannina dhaan theriyum)
+                    Exact pickup address — privacy shield (accept pannina dhaan theriyum)
                     <input
                       value={pickupForm.pickupAddress}
                       onChange={(e) => setPickupForm({ ...pickupForm, pickupAddress: e.target.value })}
@@ -509,9 +649,12 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   <ul className="rw-roster">
                     {state.volunteers.map((v) => (
                       <li key={v.id}>
-                        <div>
-                          <strong>{v.name}</strong>
-                          {v.phone && <span>{v.phone}</span>}
+                        <div className="rw-person">
+                          <span className="rw-avatar" aria-hidden="true">{initials(v.name)}</span>
+                          <div>
+                            <strong>{v.name}</strong>
+                            {v.phone && <span>{v.phone}</span>}
+                          </div>
                         </div>
                         <div className="rw-actions">
                           <button type="button" className="rw-btn rw-btn-small" onClick={() => copyInvite(v)}>
@@ -531,6 +674,27 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 <button type="button" className="rw-btn rw-btn-ghost rw-btn-block" onClick={() => copyInvite(null)}>
                   WhatsApp invite message copy pannunga
                 </button>
+                <p className="rw-unlimited">Unlimited volunteers — per-seat charge illa. Backup-ku ellaarayum add pannalam.</p>
+              </section>
+
+              <section className="rw-card rw-proof">
+                <h2><CheckIcon /> Proof pack</h2>
+                <p className="rw-muted">
+                  Donor / shelter / auditor-ku kaata ready: receipt, CSV, audit —
+                  ellaame code-free, exact-address-free.
+                </p>
+                <div className="rw-proof-grid">
+                  <div><strong>{proof.receiptsReady}</strong><span>Receipts ready</span></div>
+                  <div><strong>{proof.auditEvents}</strong><span>Audit events</span></div>
+                  <div><strong>{proof.addressReveals}</strong><span>Address reveals logged</span></div>
+                </div>
+                <button
+                  type="button" className="rw-btn rw-btn-primary rw-btn-block"
+                  disabled={state.pickups.length === 0}
+                  onClick={() => downloadText('last-bundle-pickups.csv', pickupsToCsv(state), 'text/csv')}
+                >
+                  Proof CSV download pannunga
+                </button>
               </section>
             </div>
 
@@ -547,6 +711,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
               </div>
               {state.pickups.length === 0 ? (
                 <div className="rw-empty-state">
+                  <BundleArt />
                   <p><strong>Innum pickup edhuvum illa.</strong></p>
                   <p>First real pickup create pannunga — blankets, jackets, food kits, edhuva irundhalum.</p>
                   <button type="button" className="rw-btn rw-btn-primary" onClick={focusPickupForm}>
@@ -558,7 +723,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 </div>
               ) : (
                 state.pickups.map((pickup) => (
-                  <article key={pickup.id} className="rw-pickup">
+                  <article
+                    key={pickup.id}
+                    className={`rw-pickup is-urgency-${pickupUrgency(pickup).level} ${pickup.status === PICKUP_STATUS.NEEDS_ATTENTION ? 'is-attention' : ''}`}
+                  >
                     <div className="rw-pickup-head">
                       <strong>{pickup.itemName}</strong>
                       <span className={`rw-status is-${pickup.status.toLowerCase()}`}>
@@ -566,9 +734,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                       </span>
                     </div>
                     <p>{pickup.quantity} {pickup.unit} · {pickup.category}</p>
-                    <p>📍 Area: {pickup.areaHint}</p>
+                    <p className="rw-meta"><PinIcon /> Area: {pickup.areaHint}</p>
+                    <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} /></div>
                     {pickup.neededBy && <p>Needed by: {pickup.neededBy}</p>}
-                    <p>⏰ Deadline: {formatDeadline(pickup.deadlineAt)}</p>
+                    <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
                     {pickup.status === PICKUP_STATUS.AWAITING_ACCEPTANCE && (
                       <p>Offer sent to <strong>{volunteerName(pickup.offeredVolunteerId)}</strong> — address innum hidden.</p>
                     )}
@@ -651,6 +820,14 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                         </button>
                         <button type="button" className="rw-btn rw-btn-ghost" onClick={() => handleVerify(pickup)}>
                           Duplicate try pannunga (block aagum)
+                        </button>
+                      </div>
+                    )}
+
+                    {pickup.status !== PICKUP_STATUS.COMPLETED && (
+                      <div className="rw-actions">
+                        <button type="button" className="rw-btn rw-btn-small" onClick={() => copyPickupShare(pickup)}>
+                          <ShareIcon /> WhatsApp share (address-free)
                         </button>
                       </div>
                     )}

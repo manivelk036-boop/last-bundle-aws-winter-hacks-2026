@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addVolunteer,
+  atRiskPickups,
   createPickup,
   createWorkspace,
   generatePickupCode,
@@ -9,7 +10,10 @@ import {
   markMissedCheckIn,
   offerPickup,
   parseStoredState,
+  pickupShareMessage,
+  pickupUrgency,
   pickupsToCsv,
+  proofPackSummary,
   receiptText,
   removeVolunteer,
   respondToOffer,
@@ -159,4 +163,40 @@ test('invite message and stats are workspace-aware', () => {
     total: 1, needsAttention: 1, inProgress: 0, completed: 0, volunteers: 2,
   });
   assert.match(generatePickupCode(() => 0), /^P-[A-Z2-9]{6}$/);
+});
+
+test('WhatsApp pickup share text is address-free and code-free', () => {
+  let state = seededState();
+  state = offerPickup(state, 'pickup-1', 'vol-maya', NOW).state;
+  state = respondToOffer(state, 'pickup-1', 'vol-maya', true, 'P-SECRET', NOW).state;
+  const message = pickupShareMessage(state.workspace, state.pickups[0], 'https://example.org/#app');
+  assert.match(message, /Blanket Bundle/);
+  assert.match(message, /North zone/);
+  assert.doesNotMatch(message, /Rose Street|P-SECRET|Call donor/);
+});
+
+test('urgency levels and at-risk ordering follow deadline', () => {
+  const state = seededState();
+  const pickup = state.pickups[0];
+  assert.equal(pickupUrgency(pickup, pickup.deadlineAt + 60000).level, 'overdue');
+  assert.equal(pickupUrgency(pickup, pickup.deadlineAt - 30 * 60000).level, 'critical');
+  assert.equal(pickupUrgency(pickup, pickup.deadlineAt - 120 * 60000).level, 'soon');
+  assert.equal(pickupUrgency(pickup, pickup.deadlineAt - 600 * 60000).level, 'ok');
+  assert.equal(pickupUrgency({ ...pickup, status: 'COMPLETED' }, NOW).level, 'done');
+  // READY pickup is at-risk even with a far deadline.
+  assert.deepEqual(atRiskPickups(state, NOW).map((p) => p.id), ['pickup-1']);
+});
+
+test('proof pack summary counts receipts, audit, and reveals', () => {
+  let state = seededState();
+  assert.deepEqual(proofPackSummary(state), {
+    receiptsReady: 0, auditEvents: 1, addressReveals: 0, totalPickups: 1,
+  });
+  state = offerPickup(state, 'pickup-1', 'vol-maya', NOW).state;
+  state = respondToOffer(state, 'pickup-1', 'vol-maya', true, 'P-ABC123', NOW).state;
+  state = verifyHandoff(state, 'pickup-1', 'P-ABC123', NOW).state;
+  const summary = proofPackSummary(state);
+  assert.equal(summary.receiptsReady, 1);
+  assert.equal(summary.addressReveals, 1);
+  assert.ok(summary.auditEvents >= 5);
 });
