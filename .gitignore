@@ -6,3 +6,5 @@ ui/dist/
 *.zip
 .env
 .env.*
+!.env.example
+!ui/.env.example
