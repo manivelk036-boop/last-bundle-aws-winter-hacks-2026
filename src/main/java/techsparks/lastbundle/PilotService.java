@@ -16,6 +16,7 @@ final class PilotService {
     interface RawStore {
         RawRow readRaw(String id);
         boolean replaceRaw(String id, long expectedRevision, String payloadJson);
+        boolean deleteRaw(String id);
     }
 
     record RawRow(long revision, String payload) {}
@@ -106,6 +107,18 @@ final class PilotService {
                 nextStatus, nextOfferVol, nextAssignedVol, offerMinutes, checkInMinutes,
                 nextCutoffAt, nextDeadline, nextOfferExpires, nextActiveHash, nextRevokedHash,
                 nextOfferOutcome, nextOfferReason, nextCompletedAt, log
+            );
+        }
+
+        PilotPickup appendEvent(PilotEvent extra) {
+            if (extra == null) return this;
+            var log = new ArrayList<>(events);
+            log.add(extra);
+            return new PilotPickup(
+                id, category, itemName, quantity, unit, neededBy, pickupAddress, areaHint, handoffInstructions,
+                status, offerVolunteerId, assignedVolunteerId, offerMinutes, checkInMinutes,
+                cutoffAt, deadline, offerExpiresAt, activeHash, revokedHash,
+                offerOutcome, offerOutcomeReason, completedAt, log
             );
         }
     }
@@ -285,6 +298,10 @@ final class PilotService {
         if (clock.millis() >= session.expiresAt()) throw new AuthError(401, "SESSION_EXPIRED", "Session expired. Sign in again.");
         if (requiredRole != null && !requiredRole.equals(session.role())) {
             throw new AuthError(403, "FORBIDDEN", "Action restricted to " + requiredRole.toLowerCase(Locale.ROOT) + " role.");
+        }
+        var meta = readDoc(META_KEY, WorkspaceMeta.class, WorkspaceMeta.empty());
+        if (!meta.initialized()) {
+            throw new AuthError(401, "UNAUTHENTICATED", "Workspace no longer initialized.");
         }
         return session;
     }
@@ -931,7 +948,9 @@ final class PilotService {
                 Status.CLAIMED, null, me.id(), pickup.cutoffAt(), deadline, 0L,
                 sha256(issued), pickup.revokedHash(), null, null, 0L,
                 new PilotEvent("OFFER_ACCEPTED", volLabel(vols, me.id()), now, "Volunteer accepted; check-in due in " + pickup.checkInMinutes() + "m")
-            );
+            ).appendEvent(new PilotEvent(
+                "ADDRESS_REVEALED", volLabel(vols, me.id()), now, "Exact address & handoff instructions unlocked for assigned volunteer"
+            ));
             if (store.replaceRaw(key, raw.revision(), toJson(accepted))) {
                 return Reply.json(200, Map.of(
                     "outcome", "OFFER_ACCEPTED",
@@ -1091,6 +1110,66 @@ final class PilotService {
               .append(Workflow.csvEscape(lastUtc)).append('\n');
         }
         return new Reply(200, null, sb.toString());
+    }
+
+    Reply coordinatorRemoveVolunteer(String token, String volunteerId) {
+        requireSession(token, "COORDINATOR");
+        String normId = cleanText(volunteerId, 24).toUpperCase(Locale.ROOT);
+        long now = clock.millis();
+        for (int retry = 0; retry < 8; retry++) {
+            var row = store.readRaw(VOLS_KEY);
+            if (row.payload() == null) return Reply.err(404, "UNKNOWN_VOLUNTEER", "Volunteer not found.");
+            var doc = readDoc(VOLS_KEY, VolunteersDoc.class, VolunteersDoc.empty());
+            var target = findVol(doc, normId);
+            if (target == null) return Reply.err(404, "UNKNOWN_VOLUNTEER", "Volunteer not found.");
+
+            var pickups = loadAndMaterializePickups(doc, now);
+            String conflict = conflictingPickup(pickups, null, normId, now);
+            if (conflict != null) {
+                return Reply.err(409, "VOLUNTEER_HAS_ACTIVE_PICKUP", target.name() + " has an active pickup (" + conflict + ").");
+            }
+            var index = readDoc(INDEX_KEY, IndexDoc.class, IndexDoc.empty());
+            for (String sid : index.shiftIds()) {
+                var sh = readDoc(SHIFT_PREFIX + sid, PilotShift.class, null);
+                if (sh != null && normId.equals(sh.volunteerId())
+                    && (sh.status() == Workflow.Status.CLAIMED || sh.status() == Workflow.Status.CHECKED_IN)) {
+                    return Reply.err(409, "VOLUNTEER_HAS_ACTIVE_SHIFT", target.name() + " has an active shift (" + sid + ").");
+                }
+            }
+
+            var nextList = doc.volunteers().stream().filter(v -> !v.id().equals(normId)).toList();
+            if (store.replaceRaw(VOLS_KEY, row.revision(), toJson(new VolunteersDoc(doc.nextSeq(), nextList)))) {
+                return Reply.json(200, Map.of("outcome", "VOLUNTEER_REMOVED", "volunteerId", normId));
+            }
+        }
+        return Reply.err(409, "BUSY_RETRY", "Please retry.");
+    }
+
+    Reply coordinatorExport(String token) {
+        var dash = coordinatorDashboard(token);
+        if (dash.code() != 200) return dash;
+        var out = new LinkedHashMap<String, Object>(dash.body());
+        out.put("outcome", "WORKSPACE_EXPORT");
+        out.put("exportedAtUtc", Instant.ofEpochMilli(clock.millis()).toString());
+        return Reply.json(200, out);
+    }
+
+    Reply coordinatorDeleteWorkspace(String token, String confirmPasscode) {
+        requireSession(token, "COORDINATOR");
+        var meta = readDoc(META_KEY, WorkspaceMeta.class, WorkspaceMeta.empty());
+        if (!meta.initialized()) return Reply.err(404, "NOT_INITIALIZED", "Workspace not initialized.");
+        String pass = confirmPasscode == null ? "" : confirmPasscode.trim();
+        if (!secureEqualsHex(meta.coordHash(), sha256(meta.coordSalt() + ":" + pass))) {
+            return Reply.err(403, "INVALID_PASSCODE", "Enter your coordinator passcode to delete the workspace.");
+        }
+        var idx = readDoc(INDEX_KEY, IndexDoc.class, IndexDoc.empty());
+        for (String pid : idx.pickupIds()) store.deleteRaw(PICKUP_PREFIX + pid);
+        for (String sid : idx.shiftIds()) store.deleteRaw(SHIFT_PREFIX + sid);
+        store.deleteRaw(INDEX_KEY);
+        store.deleteRaw(VOLS_KEY);
+        store.deleteRaw(SESSION_PREFIX + sha256(token.trim()));
+        store.deleteRaw(META_KEY);
+        return Reply.json(200, Map.of("outcome", "WORKSPACE_DELETED", "initialized", false));
     }
 
     private Reply auditPickupRejection(PilotPickup p, long expectedRev, long now, String actorLabel,

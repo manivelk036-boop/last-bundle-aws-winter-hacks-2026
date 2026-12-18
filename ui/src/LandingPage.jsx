@@ -54,14 +54,15 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
       <main id="top" className="landing-main">
         <section className="split-hero" aria-labelledby="hero-headline">
           <div className="hero-copy-col">
-            <span className="hero-pill">Winter blanket coordination</span>
+            <span className="hero-pill">Winter shelter dispatch · Privacy-first</span>
             <h1 id="hero-headline" className="hero-headline">
               A missed pickup shouldn’t stop a donation.{' '}
               <span className="hero-accent">Keep winter donations moving.</span>
             </h1>
             <p className="hero-sub">
-              When an assigned volunteer misses check-in, Last Bundle revokes the old code, assigns
-              an available backup, and verifies one handoff in DynamoDB Local.
+              A night shelter is waiting for blankets before closing. When volunteer A misses
+              check-in, Last Bundle keeps the donor’s street address hidden until a backup accepts,
+              revokes A’s old code, and records one verified handoff in Amazon DynamoDB.
             </p>
             <div className="hero-actions">
               <button
@@ -109,19 +110,19 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
           <div className="three-steps-grid">
             <article className="landing-step-card">
               <span className="landing-step-num">01</span>
-              <h3>Spot a missed pickup</h3>
+              <h3>Protect the address &amp; spot a miss</h3>
               <p>
-                Every active bundle carries a 12-second server check-in window. Missed pickups move
-                straight into <strong>Needs attention</strong> across the live queue.
+                Volunteers only see the zone until acceptance. If check-in expires before closing,
+                the pickup moves straight into <strong>Needs attention</strong>.
               </p>
             </article>
 
             <article className="landing-step-card">
               <span className="landing-step-num">02</span>
-              <h3>Assign a backup</h3>
+              <h3>Offer a cutoff-eligible backup</h3>
               <p>
-                Pick an available synthetic backup volunteer in one conditional update. Volunteer A’s
-                previous code is revoked immediately without affecting other bundles.
+                Pick a registered volunteer who can still arrive before shelter closing. The prior
+                code is revoked in one atomic DynamoDB update and the address reveal is audited.
               </p>
             </article>
 
@@ -158,8 +159,8 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
 
             <div className="preview-bundle-row">
               <div>
-                <strong>BLANKET-002</strong>
-                <span>8 blankets · East Warming Center</span>
+                <strong>BLANKET-002 · Insulated Winter Jackets</strong>
+                <span>10 winter jackets · East Warming Center</span>
               </div>
               <span className="preview-pill-amber">Old code rejected · 409</span>
             </div>
@@ -189,9 +190,9 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
       </main>
 
       <footer className="landing-footer">
-        <span>Last Bundle · Synthetic local winter dispatch prototype</span>
-        <button type="button" className="footer-link-btn" onClick={onOpenDesk}>
-          Open dispatch desk →
+        <span>Last Bundle · Pilot &amp; Demo Winter Aid Dispatch (Synthetic data only in demo)</span>
+        <button type="button" className="footer-link-btn" onClick={onOpenPilot}>
+          Start NGO Pilot in 1 min →
         </button>
       </footer>
     </div>

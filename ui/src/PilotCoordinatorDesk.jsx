@@ -77,10 +77,10 @@ export default function PilotCoordinatorDesk({
 
   // Add Pickup form
   const [showPickupForm, setShowPickupForm] = useState(false);
-  const [pCat, setPCat] = useState('Food Kits');
+  const [pCat, setPCat] = useState('Winter Essentials');
   const [pItem, setPItem] = useState('');
-  const [pQty, setPQty] = useState('10');
-  const [pUnit, setPUnit] = useState('sealed boxes');
+  const [pQty, setPQty] = useState('12');
+  const [pUnit, setPUnit] = useState('blankets');
   const [pNeededBy, setPNeededBy] = useState('');
   const [pAddress, setPAddress] = useState('');
   const [pAreaHint, setPAreaHint] = useState('');
@@ -88,6 +88,8 @@ export default function PilotCoordinatorDesk({
   const [pOfferMin, setPOfferMin] = useState('15');
   const [pCheckInMin, setPCheckInMin] = useState('15');
   const [pCutoffMin, setPCutoffMin] = useState('60');
+  const [showPrivacyControls, setShowPrivacyControls] = useState(false);
+  const [deletePasscode, setDeletePasscode] = useState('');
 
   // Verify Handoff
   const [verifyCodeInput, setVerifyCodeInput] = useState('');
@@ -390,6 +392,70 @@ export default function PilotCoordinatorDesk({
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setCsvNote('Downloaded last-bundle-pilot-history.csv');
+  }
+
+  async function removeVolunteer(vol) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await pilotFetch(
+        `/api/pilot/volunteers/${encodeURIComponent(vol.id)}/remove`,
+        { method: 'POST', body: '{}' },
+        token
+      );
+      if (res.ok) {
+        setNotice({ ok: true, text: `Removed ${vol.name} (${vol.id}).` });
+        await loadDashboard();
+      } else {
+        setNotice({ ok: false, text: res.data?.message || res.data?.outcome });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function downloadWorkspaceExport() {
+    setCsvNote(null);
+    const res = await pilotFetch('/api/pilot/export', {}, token);
+    if (!res.ok) {
+      setCsvNote('Workspace JSON export failed.');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'last-bundle-pilot-export.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setCsvNote('Downloaded secret-free workspace JSON export.');
+  }
+
+  async function handleDeleteWorkspace(e) {
+    e.preventDefault();
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await pilotFetch(
+        '/api/pilot/workspace/delete',
+        { method: 'POST', body: JSON.stringify({ confirmPasscode: deletePasscode }) },
+        token
+      );
+      if (res.ok) {
+        sessionStorage.removeItem(COORD_TOKEN_KEY);
+        setToken('');
+        setDashboard(null);
+        setDeletePasscode('');
+        setShowPrivacyControls(false);
+        await loadStatus();
+        setNotice({ ok: true, text: 'Workspace records deleted from DynamoDB.' });
+      } else {
+        setNotice({ ok: false, text: res.data?.message || res.data?.outcome });
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   function downloadPilotReceipt(pickup) {
@@ -744,14 +810,25 @@ export default function PilotCoordinatorDesk({
                               <span className="qc-id">{v.id} · {v.travelMinutes}m travel</span>
                               {v.area && <div className="qc-meta"><span>Zone: {v.area}</span></div>}
                             </div>
-                            <button
-                              type="button"
-                              className="btn-manual"
-                              disabled={busy}
-                              onClick={() => toggleVolAvailability(v)}
-                            >
-                              {v.available ? 'Available' : 'Unavailable'}
-                            </button>
+                            <div className="vol-btn-group">
+                              <button
+                                type="button"
+                                className="btn-manual"
+                                disabled={busy}
+                                onClick={() => toggleVolAvailability(v)}
+                              >
+                                {v.available ? 'Available' : 'Unavailable'}
+                              </button>
+                              <button
+                                type="button"
+                                id={`pilot-vol-remove-${v.id}`}
+                                className="btn-manual"
+                                disabled={busy}
+                                onClick={() => removeVolunteer(v)}
+                              >
+                                Remove
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -782,7 +859,7 @@ export default function PilotCoordinatorDesk({
                           </label>
                           <label>
                             Item name
-                            <input id="pilot-p-item" type="text" required placeholder="e.g. Sealed Food Kit" value={pItem} onChange={(e) => setPItem(e.target.value)} />
+                            <input id="pilot-p-item" type="text" required placeholder="e.g. Thermal Blanket Bundle" value={pItem} onChange={(e) => setPItem(e.target.value)} />
                           </label>
                         </div>
                         <div className="cpf-row">
@@ -792,13 +869,13 @@ export default function PilotCoordinatorDesk({
                           </label>
                           <label>
                             Unit
-                            <input id="pilot-p-unit" type="text" required placeholder="sealed boxes / kits" value={pUnit} onChange={(e) => setPUnit(e.target.value)} />
+                            <input id="pilot-p-unit" type="text" required placeholder="blankets / winter kits" value={pUnit} onChange={(e) => setPUnit(e.target.value)} />
                           </label>
                         </div>
                         <div className="cpf-row">
                           <label>
                             Needed by (optional)
-                            <input id="pilot-p-needed" type="text" placeholder="e.g. Community Pantry" value={pNeededBy} onChange={(e) => setPNeededBy(e.target.value)} />
+                            <input id="pilot-p-needed" type="text" placeholder="e.g. Northside Night Shelter" value={pNeededBy} onChange={(e) => setPNeededBy(e.target.value)} />
                           </label>
                           <label>
                             Area hint (pre-accept)
@@ -898,8 +975,35 @@ export default function PilotCoordinatorDesk({
                         <Icon kind="download" size={14} />
                         <span>Download pickup history CSV</span>
                       </button>
+                      <button type="button" id="pilot-export-btn" className="btn-csv" onClick={downloadWorkspaceExport}>
+                        <Icon kind="download" size={14} />
+                        <span>Export JSON</span>
+                      </button>
+                      <button type="button" id="pilot-privacy-toggle-btn" className="btn-manual" onClick={() => setShowPrivacyControls((p) => !p)}>
+                        Data &amp; privacy
+                      </button>
                       {csvNote && <span className="csv-note">{csvNote}</span>}
                     </div>
+                    {showPrivacyControls && (
+                      <form onSubmit={handleDeleteWorkspace} className="create-pickup-form" id="pilot-delete-workspace-form">
+                        <p className="shift-summary-text">
+                          Exact donor addresses stay hidden until volunteer acceptance, and address reveals are audited. Confirm with your coordinator passcode to permanently delete this workspace from DynamoDB:
+                        </p>
+                        <div className="pilot-verify-row">
+                          <input
+                            id="pilot-delete-passcode"
+                            type="password"
+                            required
+                            placeholder="Confirm coordinator passcode"
+                            value={deletePasscode}
+                            onChange={(e) => setDeletePasscode(e.target.value)}
+                          />
+                          <button type="submit" id="pilot-delete-workspace-btn" className="btn btn-decline-offer" disabled={busy}>
+                            Delete workspace
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </section>
                 </div>
 

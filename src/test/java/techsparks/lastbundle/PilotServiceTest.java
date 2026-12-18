@@ -25,6 +25,10 @@ class PilotServiceTest {
                 existing != null && existing.rev() == expectedRevision ? next : existing
             ) == next;
         }
+
+        @Override public boolean deleteRaw(String id) {
+            return rows.remove(id) != null;
+        }
     }
 
     @Test void startsEmptyEnforcesPermissionsAndRedactsAddressesAndCodes() throws Exception {
@@ -184,5 +188,30 @@ class PilotServiceTest {
         String csv = pilot.coordinatorHistoryCsv(coordToken, "all").csvBody();
         assertFalse(csv.contains(shiftId));
         assertFalse(csv.contains("Tutoring"));
+
+        // Accept another pickup -> verify ADDRESS_REVEALED audit event recorded
+        assertEquals(200, pilot.coordinatorOffer(coordToken, pId, v1Id).code());
+        assertEquals(200, pilot.volunteerRespondOffer(v1Token, pId, true).code());
+        @SuppressWarnings("unchecked")
+        var dashPickups = (List<Map<String, Object>>) pilot.coordinatorDashboard(coordToken).body().get("pickups");
+        @SuppressWarnings("unchecked")
+        var evs = (List<Map<String, Object>>) dashPickups.get(0).get("events");
+        assertTrue(evs.stream().anyMatch(e -> "ADDRESS_REVEALED".equals(e.get("type"))));
+
+        // Cannot remove volunteer while holding active pickup
+        assertEquals(409, pilot.coordinatorRemoveVolunteer(coordToken, v1Id).code());
+        // Add & cleanly remove idle backup volunteer + export JSON + delete workspace with wrong then right passcode
+        var v2 = pilot.createVolunteer(coordToken, "Devon", "East", 5);
+        String v2Id = (String) v2.body().get("volunteerId");
+        assertEquals(200, pilot.coordinatorRemoveVolunteer(coordToken, v2Id).code());
+
+        var export = pilot.coordinatorExport(coordToken);
+        assertEquals(200, export.code());
+        assertEquals("WORKSPACE_EXPORT", export.body().get("outcome"));
+
+        assertEquals(403, pilot.coordinatorDeleteWorkspace(coordToken, "wrong-pass").code());
+        assertEquals(200, pilot.coordinatorDeleteWorkspace(coordToken, "pass-1234").code());
+        assertEquals(false, pilot.status().body().get("initialized"));
+        assertEquals("UNAUTHENTICATED", assertThrows(PilotService.AuthError.class, () -> pilot.volunteerMe(v1Token)).outcome);
     }
 }

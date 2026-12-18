@@ -102,4 +102,11 @@ final class DynamoStore implements Workflow.Store, PilotService.RawStore {
             return true;
         } catch (ConditionalCheckFailedException e) { return false; }
     }
+
+    @Override public boolean deleteRaw(String id) {
+        try {
+            db.deleteItem(r -> r.tableName(table).key(keyFor(id)));
+            return true;
+        } catch (RuntimeException e) { return false; }
+    }
 }

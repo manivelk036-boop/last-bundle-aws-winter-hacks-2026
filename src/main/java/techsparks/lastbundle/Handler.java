@@ -20,6 +20,8 @@ public final class Handler implements RequestStreamHandler {
         Pattern.compile("^/api/shifts/([A-Za-z0-9-]+)/(state|reset|claim|check-in|finish)$");
     private static final Pattern PILOT_VOL_AVAIL_PATH =
         Pattern.compile("^/api/pilot/volunteers/([A-Za-z0-9-]+)/availability$");
+    private static final Pattern PILOT_VOL_REMOVE_PATH =
+        Pattern.compile("^/api/pilot/volunteers/([A-Za-z0-9-]+)/remove$");
     private static final Pattern PILOT_PICKUP_ACTION_PATH =
         Pattern.compile("^/api/pilot/pickups/([A-Za-z0-9-]+)/(offer|extend-window|verify-handoff)$");
     private static final Pattern PILOT_VOL_PICKUP_PATH =
@@ -271,6 +273,10 @@ public final class Handler implements RequestStreamHandler {
                 if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
                 return pilotReply(Lazy.PILOT.volunteerMe(token));
             }
+            if ("/api/pilot/export".equals(path)) {
+                if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+                return pilotReply(Lazy.PILOT.coordinatorExport(token));
+            }
             if ("/api/pilot/history.csv".equals(path)) {
                 if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
                 var res = Lazy.PILOT.coordinatorHistoryCsv(token, query.get("date"));
@@ -308,6 +314,13 @@ public final class Handler implements RequestStreamHandler {
             if (volAvail.matches()) {
                 if (!args.has("available") || !args.path("available").isBoolean()) return error(400, "INVALID_AVAILABILITY");
                 return pilotReply(Lazy.PILOT.setCoordinatorVolunteerAvailability(token, volAvail.group(1), args.path("available").asBoolean()));
+            }
+            var volRemove = PILOT_VOL_REMOVE_PATH.matcher(path);
+            if (volRemove.matches()) {
+                return pilotReply(Lazy.PILOT.coordinatorRemoveVolunteer(token, volRemove.group(1)));
+            }
+            if ("/api/pilot/workspace/delete".equals(path)) {
+                return pilotReply(Lazy.PILOT.coordinatorDeleteWorkspace(token, args.path("confirmPasscode").asText(null)));
             }
             if ("/api/pilot/volunteer/availability".equals(path)) {
                 if (!args.has("available") || !args.path("available").isBoolean()) return error(400, "INVALID_AVAILABILITY");
