@@ -393,3 +393,37 @@
 .rw-topbar .rw-api-chip { background: rgba(250, 246, 238, 0.12); color: #FAF6EE; border-color: rgba(250, 246, 238, 0.35); }
 .rw-topbar .rw-api-chip.is-connected { color: #A7E8C3; border-color: rgba(167, 232, 195, 0.6); }
 .rw-topbar .rw-api-chip.is-offline { color: #FCA5A5; border-color: rgba(252, 165, 165, 0.6); }
+
+/* Map proper fix (Leo: map olunga ila) — bigger, tools, labels */
+.rw-map-wrap { position: relative; }
+.rw-map-picker { height: 380px; }
+.rw-map-desk { height: 460px; }
+.rw-map-volunteer { height: 360px; }
+.rw-map-wrap.is-expanded .rw-map { height: 75vh; min-height: 480px; }
+.rw-map-tools { position: absolute; left: 10px; bottom: 28px; z-index: 600; display: flex; gap: 8px; }
+.rw-map-tool {
+  border: 1.5px solid var(--border-strong); background: rgba(255,253,248,.96); color: #14442D;
+  font: 700 13px var(--font-sans); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(8,28,19,.22);
+}
+.rw-map-tool:hover { background: #fff; }
+.rw-map-offline {
+  position: absolute; left: 10px; right: 10px; top: 10px; z-index: 600; margin: 0;
+  background: rgba(255,251,235,.97); border: 1.5px solid var(--amber-border); color: var(--amber-text);
+  border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 13.5px;
+}
+.rw-pin-label {
+  background: rgba(255,253,248,.95); border: 1px solid var(--border-strong); border-radius: 999px;
+  color: #14442D; font: 700 11.5px var(--font-sans); padding: 2px 9px; box-shadow: 0 4px 12px rgba(8,28,19,.2);
+}
+.rw-pin-label::before { display: none; }
+.rw-map .leaflet-control-layers {
+  border: 1.5px solid var(--border-strong); border-radius: 12px; font: 600 12.5px var(--font-sans);
+  background: rgba(255,253,248,.96); box-shadow: 0 6px 18px rgba(8,28,19,.2); padding: 4px 6px;
+}
+.rw-map .leaflet-bar a { width: 34px; height: 34px; line-height: 34px; font-size: 18px; }
+@media (max-width: 520px) {
+  .rw-map-desk { height: 360px; }
+  .rw-map-picker { height: 340px; }
+  .rw-map-volunteer { height: 320px; }
+}

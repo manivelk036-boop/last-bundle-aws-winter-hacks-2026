@@ -25,6 +25,8 @@ export const STATUS_PIN_COLORS = {
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
+const SATELLITE_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const SATELLITE_ATTRIBUTION = 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -59,6 +61,8 @@ function approxIcon() {
 function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_MAP_ZOOM } = {}) {
   const mapRef = useRef(null);
   const layerRef = useRef(null);
+  const [tileError, setTileError] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const initialRef = useRef({ center, zoom });
 
   useEffect(() => {
@@ -67,10 +71,20 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
     const map = L.map(containerRef.current, {
       center: [initialCenter.latitude, initialCenter.longitude],
       zoom: initialZoom,
-      scrollWheelZoom: false, // embedded in a scrolling desk; pinch/buttons zoom
+      zoomControl: true,
+      scrollWheelZoom: true,
       worldCopyJump: true,
     });
-    L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+    const street = L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 });
+    const satellite = L.tileLayer(SATELLITE_TILE_URL, { attribution: SATELLITE_ATTRIBUTION, maxZoom: 18 });
+    street.addTo(map);
+    L.control.layers({ 'Street map': street, Satellite: satellite }, null, { position: 'topright', collapsed: false }).addTo(map);
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+    let errors = 0;
+    const onTileError = () => { errors += 1; if (errors >= 4) setTileError(true); };
+    const onTileLoad = () => { errors = 0; setTileError(false); };
+    street.on('tileerror', onTileError); satellite.on('tileerror', onTileError);
+    street.on('tileload', onTileLoad); satellite.on('tileload', onTileLoad);
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     // Container may have been hidden/animating on first paint.
@@ -83,7 +97,43 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
     };
   }, [containerRef]);
 
-  return { mapRef, layerRef };
+  useEffect(() => {
+    const timer = window.setTimeout(() => mapRef.current?.invalidateSize(), 80);
+    return () => window.clearTimeout(timer);
+  }, [expanded]);
+
+  function locateMe(onFound) {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const point = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      mapRef.current?.setView([point.latitude, point.longitude], Math.max(mapRef.current.getZoom(), 15));
+      if (layerRef.current) {
+        L.circleMarker([point.latitude, point.longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 })
+          .addTo(layerRef.current).bindPopup('Neenga inga irukeenga').openPopup();
+      }
+      onFound?.(point);
+    }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
+  }
+
+  return { mapRef, layerRef, tileError, expanded, setExpanded, locateMe };
+}
+
+// Wrapper: expand + locate buttons + offline-tile fallback over the map.
+function MapShell({ className, containerRef, base, label, onLocate }) {
+  return (
+    <div className={`rw-map-wrap${base.expanded ? ' is-expanded' : ''}`}>
+      <div ref={containerRef} className={`rw-map ${className}`} aria-label={label} />
+      <div className="rw-map-tools">
+        <button type="button" className="rw-map-tool" onClick={() => base.locateMe(onLocate)} title="En location">◎ Locate</button>
+        <button type="button" className="rw-map-tool" onClick={() => base.setExpanded(!base.expanded)} title="Periya map">
+          {base.expanded ? '✕ Close' : '⛶ Expand'}
+        </button>
+      </div>
+      {base.tileError && (
+        <p className="rw-map-offline" role="status">Map tiles load aagala — internet check pannunga. Pins + area details keela iruku.</p>
+      )}
+    </div>
+  );
 }
 
 function fitToPoints(map, points, maxZoom = 15) {
@@ -104,7 +154,8 @@ function fitToPoints(map, points, maxZoom = 15) {
 // ---------------------------------------------------------------------------
 export function PinPicker({ latitude, longitude, onChange }) {
   const containerRef = useRef(null);
-  const { mapRef, layerRef } = useBaseMap(containerRef);
+  const base = useBaseMap(containerRef);
+  const { mapRef, layerRef } = base;
   const [geoMessage, setGeoMessage] = useState('');
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -184,7 +235,7 @@ export function PinPicker({ latitude, longitude, onChange }) {
         Map-la click panni pin podunga. Exact pin accept pannina volunteer-ku mattum;
         adhuku munnaadi ~500 m approximate area dhaan theriyum.
       </p>
-      <div ref={containerRef} className="rw-map rw-map-picker" aria-label="Pickup pin map" />
+      <MapShell className="rw-map-picker" containerRef={containerRef} base={base} label="Pickup pin map" />
       <div className="rw-map-controls">
         <button type="button" className="rw-btn rw-btn-small" onClick={useMyLocation}>
           En location use pannu
@@ -226,7 +277,8 @@ export function PinPicker({ latitude, longitude, onChange }) {
 // ---------------------------------------------------------------------------
 export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, statusLabels = {} }) {
   const containerRef = useRef(null);
-  const { mapRef, layerRef } = useBaseMap(containerRef);
+  const base = useBaseMap(containerRef);
+  const { mapRef, layerRef } = base;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -257,6 +309,7 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
         + `${escapeHtml(pickup.quantity)} ${escapeHtml(pickup.unit)} · ${escapeHtml(pickup.areaHint)}<br>`
         + `${escapeHtml(statusLabels[pickup.status] || pickup.status)}${atRisk ? ' · <strong>At-risk</strong>' : ''}`,
       );
+      marker.bindTooltip(escapeHtml(pickup.itemName), { permanent: true, direction: 'top', offset: [0, -36], className: 'rw-pin-label' });
       marker.on('click', () => onSelectRef.current?.(pickup.id));
     }
     fitToPoints(map, pinned.map((entry) => entry.point));
@@ -266,7 +319,7 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
 
   return (
     <div className="rw-map-field">
-      <div ref={containerRef} className="rw-map rw-map-desk" aria-label="All pickups map" />
+      <MapShell className="rw-map-desk" containerRef={containerRef} base={base} label="All pickups map" />
       <div className="rw-map-legend" aria-label="Map legend">
         {Object.entries(STATUS_PIN_COLORS).map(([status, color]) => (
           <span key={status}>
@@ -294,10 +347,11 @@ export function VolunteerPickupMap({ pickup, accepted }) {
   const exact = pickupCoordinates(pickup);
   const approx = exact ? approximateCoordinates(exact.latitude, exact.longitude) : null;
   const centre = accepted ? exact : approx;
-  const { mapRef, layerRef } = useBaseMap(containerRef, {
+  const base = useBaseMap(containerRef, {
     center: centre || DEFAULT_MAP_CENTER,
     zoom: accepted ? 15 : 14,
   });
+  const { mapRef, layerRef } = base;
   const signature = `${pickup.id}:${accepted ? 'exact' : 'approx'}:${exact?.latitude ?? ''},${exact?.longitude ?? ''}`;
 
   useEffect(() => {
@@ -347,7 +401,7 @@ export function VolunteerPickupMap({ pickup, accepted }) {
 
   return (
     <div className="rw-map-field">
-      <div ref={containerRef} className="rw-map rw-map-volunteer" aria-label={accepted ? 'Exact pickup location map' : 'Approximate pickup area map'} />
+      <MapShell className="rw-map-volunteer" containerRef={containerRef} base={base} label={accepted ? 'Exact pickup location map' : 'Approximate pickup area map'} />
       <p className="rw-map-note">
         {accepted
           ? 'Exact pin — neenga accept pannina dhaan idhu theriyum. Vera yaarkittayum share pannadhinga.'
