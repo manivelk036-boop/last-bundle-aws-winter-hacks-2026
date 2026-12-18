@@ -1,5 +1,6 @@
 import React from 'react';
 import './landing.css';
+import { HERO_IMAGE } from './heroImage.js';
 
 /* Last Bundle landing — warm, human, phone-first.
    Original branding, copy and artwork. */
@@ -21,10 +22,10 @@ function HeroScene() {
       <div className="lb-blob" aria-hidden="true" />
       <figure className="lb-hero-photo">
         <img
-          src="/hero-bundle.webp"
+          src={HERO_IMAGE}
           alt="Donation box with folded green, gold and cream winter blankets, a jacket and books in warm window light"
-          width="2288"
-          height="1088"
+          width="1100"
+          height="523"
           fetchpriority="high"
         />
         <figcaption className="lb-photo-tag">

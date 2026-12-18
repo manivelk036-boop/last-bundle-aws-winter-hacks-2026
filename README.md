@@ -189,7 +189,11 @@ Upload `ui/dist` to **AWS Amplify Hosting** or an **S3 + CloudFront** distributi
 ---
 
 ## Test Evidence & Verification
-- **Backend Unit Suite (`mvn.cmd test`):** `16 / 16` passing (`PilotServiceTest`, `ShiftsTest`, `WorkflowTest`) verifying RBAC (`401`/`403`), pre-accept address redaction, `ADDRESS_REVEALED` auditing, missed check-in (`CHECKIN_MISSED`), offer expiry (`EXPIRED`), concurrent verification race (`200 COMPLETED` + `409 ALREADY_COMPLETED`), stale code (`409 STALE_CODE`), volunteer removal conflicts, workspace export/delete, and CSV/shift isolation. New `MapPrivacyTest` (coordinate validation, approximate-pin redaction, health, workspace sync) was added on a machine without JDK/Maven and is **not yet run** — verify with `mvn.cmd test` on Windows before claiming a new total.
+- **Backend Unit Suite:** `23 / 23` passing (verified 2026-12-18 with Temurin JDK 21, including `MapPrivacyTest` coordinate validation, approximate-pin redaction, health and workspace sync; RBAC `401`/`403`, pre-accept address redaction, `ADDRESS_REVEALED` auditing, stale code `409 STALE_CODE`, duplicate `409 ALREADY_COMPLETED`). Run yourself: `mvn.cmd test` (Windows) or `mvn test`.
 - **UI Tests & Build (`npm.cmd --prefix ui test && npm.cmd --prefix ui run build`):** `7 / 7` passing + Vite bundle cleanly built.
 - **Live End-to-End SAM + DynamoDB Local Walkthrough:** Verified empty workspace startup, two-volunteer phone flow (`1366×768` desktop + `390×844` mobile), genuine UTC 1-minute expiry & missed check-in transitions, CSV/receipt code secrecy, and data survival across a real SAM Local server restart. See also baseline concurrency records in [evidence/VERIFICATION.md](evidence/VERIFICATION.md).
 - **Synthetic Data Boundary:** All demo bundles (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`), shelters, and volunteer names are synthetic; no live NGO field partnerships or real recipient PII are claimed.
+
+## PWA
+
+Installable PWA: manifest + icons + theme colour, service worker caches only the app shell for offline opening (never API responses or private pickup data). Map tiles and sync still need internet.

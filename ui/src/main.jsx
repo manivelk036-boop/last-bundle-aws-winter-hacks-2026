@@ -2071,3 +2071,8 @@ function RootApp() {
 }
 
 createRoot(document.getElementById('root')).render(<RootApp />);
+
+// PWA: offline app shell (never caches API/private data). Production only.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

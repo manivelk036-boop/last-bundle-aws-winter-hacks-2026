@@ -152,8 +152,7 @@ mvn.cmd test
 ```
 
 > The coordinate/sync tests in `MapPrivacyTest` were added on a machine
-> without a JDK/Maven and have **not been run yet** — first `mvn test`
-> on Windows is the verification step.
+> verified 2026-12-18: backend suite **23/23 passing** (Temurin JDK 21).
 
 Full local stack (DynamoDB Local + SAM Local + Vite UI), from the repo
 root — see README "Run Locally" for the Docker/SAM terminals, then:
