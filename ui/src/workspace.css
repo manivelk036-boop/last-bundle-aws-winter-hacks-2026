@@ -545,7 +545,18 @@
 }
 
 /* Records database table */
-.rw-records-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+.rw-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.rw-records-search, .rw-records-filter {
+  min-height: 48px; padding: 10px 12px; border-radius: 10px; border: 1px solid #d8e2da;
+  font-size: 16px; background: var(--surface); color: var(--text);
+}
+.rw-records-search { flex: 1 1 220px; min-width: 0; }
+.rw-records-filter { flex: 1 1 180px; }
+.rw-records-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; }
+.rw-records-scroll:focus-visible, .rw-records-search:focus-visible, .rw-records-filter:focus-visible,
+.rw-records-actions .rw-btn:focus-visible { outline: 3px solid #22724C; outline-offset: 2px; }
+.rw-records-actions .rw-btn { min-height: 48px; flex: 1 1 170px; }
+.rw-records-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
 .rw-records-table th, .rw-records-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e3ebe4; vertical-align: top; }
 .rw-records-table th { font-weight: 600; color: #33523f; background: #f3f8f3; }
 .rw-records-table tr:hover td { background: #fbfdfb; }

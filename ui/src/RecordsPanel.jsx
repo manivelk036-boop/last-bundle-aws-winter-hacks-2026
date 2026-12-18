@@ -23,10 +23,8 @@ export function RecordsPanel({ state, session, onSyncRecords, syncBusy, syncMess
   const [status, setStatus] = useState('ALL');
   const [showSample, setShowSample] = useState(false);
   const records = useMemo(() => recordsFromState(state), [state]);
-  const visible = filterRecords(
-    showSample && records.length === 0 ? sampleRecords() : records,
-    { query, status },
-  );
+  const sourceRecords = showSample && records.length === 0 ? sampleRecords() : records;
+  const visible = filterRecords(sourceRecords, { query, status });
   const counts = databaseCounts(buildDatabase(state, { session }));
   const volunteers = volunteerRecordSummary(state, records);
   const queued = loadSyncQueue().length;
@@ -46,12 +44,11 @@ export function RecordsPanel({ state, session, onSyncRecords, syncBusy, syncMess
       </p>
       <div className="rw-actions">
         <input
+          type="search" className="rw-records-search"
           aria-label="Search records" placeholder="Search item, area, volunteer, donor…"
           value={query} onChange={(e) => setQuery(e.target.value)}
-          style={{ flex: '1 1 220px', padding: '10px 12px', borderRadius: 10, border: '1px solid #d8e2da' }}
         />
-        <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}
-          style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #d8e2da' }}>
+        <select className="rw-records-filter" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="ALL">All statuses</option>
           <option value="READY">Ready</option>
           <option value="AWAITING_ACCEPTANCE">Awaiting acceptance</option>
@@ -68,10 +65,16 @@ export function RecordsPanel({ state, session, onSyncRecords, syncBusy, syncMess
           </button>
         </p>
       )}
-      <div style={{ overflowX: 'auto' }}>
+      <p className="rw-muted" role="status" aria-live="polite">
+        Showing {visible.length} of {sourceRecords.length} record(s)
+        {query ? <> matching “{query}”</> : null}
+        {status !== 'ALL' ? <> with status {status.replaceAll('_', ' ').toLowerCase()}</> : null}.
+      </p>
+      <div className="rw-records-scroll" role="region" aria-label="Records table, scroll sideways on small screens" tabIndex={0}>
         <table className="rw-records-table">
+          <caption className="rw-sr-only">Order event records stored on this device, without exact addresses or pickup codes</caption>
           <thead>
-            <tr><th>Time</th><th>Event</th><th>Order</th><th>Area</th><th>Volunteer</th><th>Donor</th><th>Status</th></tr>
+            <tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Order</th><th scope="col">Area</th><th scope="col">Volunteer</th><th scope="col">Donor</th><th scope="col">Status</th></tr>
           </thead>
           <tbody>
             {visible.map((r) => (
@@ -86,7 +89,7 @@ export function RecordsPanel({ state, session, onSyncRecords, syncBusy, syncMess
               </tr>
             ))}
             {visible.length === 0 && (
-              <tr><td colSpan="7">No records match this search.</td></tr>
+              <tr><td colSpan="7">No records match this search. Try a different item, area, volunteer or donor name, or choose “All statuses”.</td></tr>
             )}
           </tbody>
         </table>
@@ -94,9 +97,10 @@ export function RecordsPanel({ state, session, onSyncRecords, syncBusy, syncMess
       {volunteers.length > 0 && (
         <>
           <h3>Volunteer records</h3>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="rw-records-scroll" role="region" aria-label="Volunteer records table, scroll sideways on small screens" tabIndex={0}>
             <table className="rw-records-table">
-              <thead><tr><th>Volunteer</th><th>Offered</th><th>Accepted</th><th>Declined</th><th>Missed</th><th>Completed</th></tr></thead>
+              <caption className="rw-sr-only">Volunteer record summary: offered, accepted, declined, missed and completed pickups</caption>
+              <thead><tr><th scope="col">Volunteer</th><th scope="col">Offered</th><th scope="col">Accepted</th><th scope="col">Declined</th><th scope="col">Missed</th><th scope="col">Completed</th></tr></thead>
               <tbody>
                 {volunteers.map((v) => (
                   <tr key={v.volunteerId}>
@@ -109,7 +113,7 @@ export function RecordsPanel({ state, session, onSyncRecords, syncBusy, syncMess
           </div>
         </>
       )}
-      <div className="rw-actions">
+      <div className="rw-actions rw-records-actions">
         <button type="button" className="rw-btn" onClick={() => downloadText('last-bundle-records.csv', recordsToCsv(records), 'text/csv')}>
           Export records CSV
         </button>

@@ -162,13 +162,13 @@ button.lb-role-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px
   border-radius:12px; background:linear-gradient(145deg,#2E8B57,#14663C); color:#fff; font-size:19px;
   box-shadow:0 10px 24px rgba(0,0,0,.28); }
 .lb-split-logo-mark.is-small { width:32px; height:32px; border-radius:9px; font-size:15px; }
-.lb-split-eyebrow { margin:36px 0 12px; color:#F5C97B; font-size:12px; font-weight:600;
+.lb-split .lb-split-brand .lb-split-eyebrow { margin:36px 0 12px; color:#F5C97B; font-size:12px; font-weight:600;
   letter-spacing:.16em; text-transform:uppercase; }
 .lb-split-headline { margin:0; max-width:560px; font-size:clamp(36px,4vw,58px); font-weight:800;
   line-height:1.08; letter-spacing:-.025em; }
 .lb-split-headline span { color:#F2B25C; font-style:italic; }
-.lb-split-sub { margin:16px 0 0; max-width:470px; font-size:16px; font-weight:400; line-height:1.65;
-  color:rgba(250,246,238,.86); }
+.lb-split .lb-split-brand .lb-split-sub { margin:16px 0 0; max-width:470px; font-size:16px; font-weight:400; line-height:1.65;
+  color:rgba(250,246,238,.92); }
 .lb-glass-list { display:grid; gap:10px; margin:26px 0 0; max-width:470px; }
 .lb-glass-card { display:flex; align-items:center; gap:12px; min-width:0; padding:12px 16px; border-radius:16px;
   background:rgba(250,246,238,.12); border:1px solid rgba(250,246,238,.28); }
