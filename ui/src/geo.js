@@ -142,6 +142,18 @@ export function googleMapsDirectionsUrl(destination) {
   return `https://www.google.com/maps/dir/?api=1&destination=${point.latitude},${point.longitude}`;
 }
 
+// Free Google Maps embed (no API key, no billing — the Google Maps
+// JavaScript API needs both, so we never load it). Callers MUST pass the
+// approximate point before a volunteer accepts and the exact point only
+// for the coordinator / after acceptance, same rule as the address.
+// Embed limits: one Google marker, no custom pins/circle/legend.
+export function googleMapsEmbedUrl(point, { zoom = 15 } = {}) {
+  const normalized = normalizeCoordinates(point);
+  if (!normalized) return null;
+  const z = Math.max(3, Math.min(19, Math.round(Number(zoom) || 15)));
+  return `https://maps.google.com/maps?q=${normalized.latitude},${normalized.longitude}&z=${z}&output=embed`;
+}
+
 // Share-safety check: true only when `text` contains none of the pickup's
 // private fields — exact address, instructions, active/revoked codes, or
 // the exact coordinates at any common precision.

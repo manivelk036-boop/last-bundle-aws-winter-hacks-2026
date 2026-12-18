@@ -62,7 +62,7 @@ scripted winter demo kept separate and clearly labelled:
 - **Volunteer Shifts**: Create packing/delivery/shelter shifts with role,
   date/time, area, and slots; assign/unassign roster volunteers and
   complete, cancel, or reopen shifts — persisted with the workspace.
-- **Map with privacy shield**: Pickups can carry a map pin; volunteers see an approximate-area circle before accepting and the exact pin (with directions) only after. The backend sync endpoints (`GET /api/health`, `POST`/`GET /api/workspace/pickups`) store the workspace list server-side and only ever return the redacted view — see [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
+- **Map with privacy shield**: Pickups can carry a map pin; volunteers see an approximate-area circle before accepting and the exact pin (with directions) only after. Map toggle: OpenStreetMap (default, free/no key) | Satellite | Google Map (free embed iframe, no API key/billing; approximate point pre-accept, exact only after; embed shows one Google marker, no custom pins/circle). The backend sync endpoints (`GET /api/health`, `POST`/`GET /api/workspace/pickups`) store the workspace list server-side and only ever return the redacted view — see [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
 - **Live deadline desk**: Countdown chips tick every 30 seconds, overdue
   and at-risk pickups highlight automatically, and accepted pickups past
   their check-in deadline surface a "Volunteer varala" prompt to mark the

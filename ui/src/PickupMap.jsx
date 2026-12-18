@@ -6,15 +6,19 @@ import {
   DEFAULT_MAP_ZOOM,
   approximateCoordinates,
   googleMapsDirectionsUrl,
+  googleMapsEmbedUrl,
   normalizeCoordinates,
   pickupCoordinates,
   validateCoordinates,
 } from './geo.js';
 import { NOMINATIM_ATTRIBUTION, searchPlaces } from './geocode.js';
 
-// Leaflet + OpenStreetMap, bundled via npm (no CDN). Tiles come from OSM
-// with attribution always visible. Markers are divIcons, so there are no
-// marker image assets to break under Vite.
+// Leaflet + OpenStreetMap default (bundled via npm, no CDN, no API key),
+// Satellite secondary, plus a free Google Maps *embed* toggle (iframe,
+// no key/billing — Google's JS API needs both, so it is never loaded).
+// Privacy: Google embed gets the approximate point before acceptance,
+// exact only for coordinator / after acceptance. Embed limit: single
+// Google marker, no custom pins/circle — OSM keeps those.
 
 export const STATUS_PIN_COLORS = {
   READY: '#E9A94E',
@@ -64,6 +68,8 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
   const layerRef = useRef(null);
   const [tileError, setTileError] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [mode, setModeState] = useState('osm'); // 'osm' | 'satellite' | 'google'
+  const tileLayersRef = useRef(null);
   const initialRef = useRef({ center, zoom });
 
   useEffect(() => {
@@ -79,7 +85,7 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
     const street = L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19, maxNativeZoom: 19 });
     const satellite = L.tileLayer(SATELLITE_TILE_URL, { attribution: SATELLITE_ATTRIBUTION, maxZoom: 18 });
     street.addTo(map);
-    L.control.layers({ 'Street map': street, Satellite: satellite }, null, { position: 'topright', collapsed: false }).addTo(map);
+    tileLayersRef.current = { street, satellite };
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
     let errors = 0;
     const onTileError = () => { errors += 1; if (errors >= 4) setTileError(true); };
@@ -101,7 +107,18 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
   useEffect(() => {
     const timer = window.setTimeout(() => mapRef.current?.invalidateSize(), 80);
     return () => window.clearTimeout(timer);
-  }, [expanded]);
+  }, [expanded, mode]);
+
+  function setMode(next) {
+    setModeState(next);
+    const map = mapRef.current;
+    const layers = tileLayersRef.current;
+    if (!map || !layers || next === 'google') return;
+    const wanted = next === 'satellite' ? layers.satellite : layers.street;
+    const other = next === 'satellite' ? layers.street : layers.satellite;
+    if (map.hasLayer(other)) map.removeLayer(other);
+    if (!map.hasLayer(wanted)) wanted.addTo(map);
+  }
 
   function locateMe(onFound) {
     if (!navigator.geolocation) return;
@@ -116,21 +133,62 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
     }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
   }
 
-  return { mapRef, layerRef, tileError, expanded, setExpanded, locateMe };
+  return { mapRef, layerRef, tileError, expanded, setExpanded, locateMe, mode, setMode };
 }
 
-// Wrapper: expand + locate buttons + offline-tile fallback over the map.
-function MapShell({ className, containerRef, base, label, onLocate }) {
+// Wrapper: OSM | Satellite | Google toggle + expand/locate + offline
+// fallback. googlePoint must already be privacy-safe (approx pre-accept).
+function MapShell({ className, containerRef, base, label, onLocate, googlePoint, googleZoom = 15, googleNote }) {
+  const googleUrl = googleMapsEmbedUrl(googlePoint, { zoom: googleZoom });
+  const isGoogle = base.mode === 'google' && googleUrl;
+  const modes = [
+    ['osm', 'OpenStreetMap'],
+    ['satellite', 'Satellite'],
+    ['google', 'Google Map'],
+  ];
   return (
     <div className={`rw-map-wrap${base.expanded ? ' is-expanded' : ''}`}>
-      <div ref={containerRef} className={`rw-map ${className}`} aria-label={label} />
-      <div className="rw-map-tools">
-        <button type="button" className="rw-map-tool" onClick={() => base.locateMe(onLocate)} title="En location">◎ Locate</button>
-        <button type="button" className="rw-map-tool" onClick={() => base.setExpanded(!base.expanded)} title="Periya map">
-          {base.expanded ? '✕ Close' : '⛶ Expand'}
-        </button>
+      <div className="rw-map-toggle" role="group" aria-label="Map type">
+        {modes.map(([value, text]) => (
+          <button
+            key={value} type="button"
+            className={`rw-map-toggle-btn${base.mode === value ? ' is-active' : ''}`}
+            aria-pressed={base.mode === value}
+            disabled={value === 'google' && !googleUrl}
+            onClick={() => base.setMode(value)}
+          >
+            {text}
+          </button>
+        ))}
       </div>
-      {base.tileError && (
+      <div
+        ref={containerRef} className={`rw-map ${className}`}
+        aria-label={label} hidden={Boolean(isGoogle)}
+      />
+      {isGoogle && (
+        <>
+          <iframe
+            className={`rw-map rw-google-frame ${className}`}
+            title={`${label} — Google Map`}
+            src={googleUrl}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+          <p className="rw-map-note rw-google-note">
+            {googleNote || 'Google Map embed (free, API key illa). Internet venum; orey oru Google pin dhaan theriyum — namma colour pins + area circle OpenStreetMap-la dhaan.'}
+          </p>
+        </>
+      )}
+      {!isGoogle && (
+        <div className="rw-map-tools">
+          <button type="button" className="rw-map-tool" onClick={() => base.locateMe(onLocate)} title="En location">◎ Locate</button>
+          <button type="button" className="rw-map-tool" onClick={() => base.setExpanded(!base.expanded)} title="Periya map">
+            {base.expanded ? '✕ Close' : '⛶ Expand'}
+          </button>
+        </div>
+      )}
+      {base.tileError && !isGoogle && (
         <p className="rw-map-offline" role="status">Map tiles load aagala — internet check pannunga. Pins + area details keela iruku.</p>
       )}
     </div>
@@ -302,7 +360,11 @@ export function PinPicker({ latitude, longitude, onChange }) {
         onChange({ latitude: place.latitude.toFixed(6), longitude: place.longitude.toFixed(6) });
         setGeoMessage(`${place.shortLabel} — pin set aayiduchu. Exact spot-ku drag pannunga.`);
       }} />
-      <MapShell className="rw-map-picker" containerRef={containerRef} base={base} label="Pickup pin map" />
+      <MapShell
+        className="rw-map-picker" containerRef={containerRef} base={base} label="Pickup pin map"
+        googlePoint={point || DEFAULT_MAP_CENTER} googleZoom={point ? 15 : DEFAULT_MAP_ZOOM}
+        googleNote="Google Map paaka mattum dhaan — pin set panna OpenStreetMap-la click pannunga. Free embed, API key illa, internet venum."
+      />
       <div className="rw-map-controls">
         <button type="button" className="rw-btn rw-btn-small" onClick={useMyLocation}>
           En location use pannu
@@ -390,7 +452,12 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
         placeholder="Map search — endha oor/place venalum type pannunga…"
         onPick={(place) => mapRef.current?.setView([place.latitude, place.longitude], 14)}
       />
-      <MapShell className="rw-map-desk" containerRef={containerRef} base={base} label="All pickups map" />
+      <MapShell
+        className="rw-map-desk" containerRef={containerRef} base={base} label="All pickups map"
+        googlePoint={(pinned.find((entry) => entry.pickup.id === selectedId) || pinned[0])?.point || DEFAULT_MAP_CENTER}
+        googleZoom={pinned.length ? 14 : DEFAULT_MAP_ZOOM}
+        googleNote="Google Map-la select panna / first pickup pin mattum dhaan theriyum (embed limit). Ella colour pins-um OpenStreetMap-la paarunga. Free embed, API key illa."
+      />
       <div className="rw-map-legend" aria-label="Map legend">
         {Object.entries(STATUS_PIN_COLORS).map(([status, color]) => (
           <span key={status}>
@@ -472,7 +539,14 @@ export function VolunteerPickupMap({ pickup, accepted }) {
 
   return (
     <div className="rw-map-field">
-      <MapShell className="rw-map-volunteer" containerRef={containerRef} base={base} label={accepted ? 'Exact pickup location map' : 'Approximate pickup area map'} />
+      <MapShell
+        className="rw-map-volunteer" containerRef={containerRef} base={base}
+        label={accepted ? 'Exact pickup location map' : 'Approximate pickup area map'}
+        googlePoint={accepted ? exact : approx} googleZoom={accepted ? 15 : 14}
+        googleNote={accepted
+          ? 'Google Map exact pin — accept pannina dhaan theriyum. Free embed, API key illa, internet venum.'
+          : 'Google Map-la approximate area pin mattum dhaan — exact pin accept pannina apram dhaan. Free embed, API key illa.'}
+      />
       <p className="rw-map-note">
         {accepted
           ? 'Exact pin — neenga accept pannina dhaan idhu theriyum. Vera yaarkittayum share pannadhinga.'

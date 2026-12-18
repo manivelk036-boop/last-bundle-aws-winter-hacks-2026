@@ -447,3 +447,15 @@
 .rw-place-results strong { font-size: 14.5px; }
 .rw-place-results span { font-size: 12.5px; color: var(--muted); }
 .rw-map-attribution { margin: 0; font-size: 11.5px; color: var(--muted); }
+
+/* Google Map embed toggle (free, no API key) */
+.rw-map-toggle { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.rw-map-toggle-btn {
+  border: 1.5px solid var(--border-strong); background: #FFFDF8; color: #14442D;
+  font: 700 13px var(--font-sans); border-radius: 999px; padding: 8px 14px; cursor: pointer;
+}
+.rw-map-toggle-btn.is-active { background: #14663C; border-color: #14663C; color: #fff; }
+.rw-map-toggle-btn:disabled { opacity: .45; cursor: not-allowed; }
+.rw-google-frame { width: 100%; border: 0; display: block; border-radius: 16px; }
+.rw-map-wrap.is-expanded .rw-google-frame { height: 75vh; min-height: 480px; }
+.rw-google-note { margin-top: 8px; }

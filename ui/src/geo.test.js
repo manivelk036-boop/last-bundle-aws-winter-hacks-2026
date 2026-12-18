@@ -5,6 +5,7 @@ import {
   approximateDistanceKm,
   formatDistance,
   googleMapsDirectionsUrl,
+  googleMapsEmbedUrl,
   hasCoordinates,
   haversineKm,
   isShareSafeText,
@@ -101,6 +102,20 @@ test('googleMapsDirectionsUrl builds exact-pin and address links only', () => {
   assert.equal(googleMapsDirectionsUrl(null), null);
   assert.equal(googleMapsDirectionsUrl(''), null);
   assert.equal(googleMapsDirectionsUrl({ latitude: 999, longitude: 0 }), null);
+});
+
+test('googleMapsEmbedUrl is the free no-key embed, invalid points rejected', () => {
+  assert.equal(
+    googleMapsEmbedUrl(CHENNAI),
+    'https://maps.google.com/maps?q=13.0827,80.2707&z=15&output=embed',
+  );
+  assert.ok(googleMapsEmbedUrl(CHENNAI, { zoom: 99 }).includes('&z=19&'));
+  assert.equal(googleMapsEmbedUrl(null), null);
+  assert.equal(googleMapsEmbedUrl({ latitude: 999, longitude: 0 }), null);
+  // Pre-accept embed must carry only the approximate point, never exact.
+  const approx = approximateCoordinates(CHENNAI.latitude, CHENNAI.longitude);
+  const url = googleMapsEmbedUrl(approx, { zoom: 14 });
+  assert.ok(!url.includes('13.0827,80.2707'));
 });
 
 test('public location + share safety never expose the exact pin or address', () => {
