@@ -747,6 +747,56 @@ main {
   color: var(--forest-text);
 }
 
+.qc-pill.tone-awaiting {
+  background: var(--amber-surface);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.qc-title-with-art,
+.panel-title-with-art {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.category-art {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+
+.risk-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+}
+
+.risk-pill.risk-high {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.risk-pill.risk-medium {
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.risk-pill.risk-low,
+.risk-pill.risk-completed {
+  background: var(--forest-bg);
+  border-color: var(--forest-border);
+  color: var(--forest-text);
+}
+
 .qc-pill.tone-active {
   background: #E8F1EB;
   border-color: #AFCFBE;
@@ -851,6 +901,11 @@ main {
   box-shadow: 0 4px 14px rgba(29, 92, 62, 0.08);
 }
 
+.status-panel.tone-awaiting {
+  border-color: var(--amber-border);
+  box-shadow: 0 4px 14px rgba(180, 83, 9, 0.08);
+}
+
 .status-panel.tone-offline,
 .status-panel.tone-danger {
   border-color: var(--danger-border);
@@ -912,6 +967,7 @@ main {
 }
 
 .status-badge.tone-noshow,
+.status-badge.tone-awaiting,
 .status-badge.tone-amber {
   background: var(--amber-bg);
   border-color: var(--amber-border);
@@ -938,10 +994,136 @@ main {
   color: var(--muted);
 }
 
+.pickup-risk-card {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pickup-risk-card.risk-high {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.pickup-risk-card.risk-medium {
+  background: var(--amber-surface);
+  border-color: var(--amber-border);
+  color: #78350F;
+}
+
+.pickup-risk-card.risk-low,
+.pickup-risk-card.risk-completed {
+  background: var(--forest-bg);
+  border-color: var(--forest-border);
+  color: var(--forest-text);
+}
+
+.risk-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.risk-badge-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.risk-scope-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.85;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.risk-reason {
+  font-size: 0.79rem;
+}
+
+.risk-next-action {
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.offer-pending-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.offer-responder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.offer-responder-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.offer-responder-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.responder-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.responder-pill.is-selected {
+  border-color: var(--forest);
+  background: var(--forest-bg);
+  color: var(--forest-text);
+  box-shadow: 0 0 0 2px rgba(29, 92, 62, 0.2);
+}
+
+.offer-action-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-decline-offer {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-decline-offer:hover:not(:disabled) {
+  background: #FDE2DF;
+}
+
 .metrics-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 9px;
 }
 
 .metric-box {
@@ -1971,6 +2153,7 @@ main {
   }
 
   .dock-dot.tone-noshow,
+  .dock-dot.tone-awaiting,
   .dock-dot.tone-amber {
     background: var(--amber-bright);
   }

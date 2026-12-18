@@ -1,5 +1,10 @@
 const allowedEvents = {
   CLAIMED: 'Claimed',
+  OFFER_CREATED: 'Backup offered',
+  OFFER_DECLINED: 'Offer declined',
+  OFFER_EXPIRED: 'Offer expired',
+  OFFER_REJECTED: 'Offer rejected',
+  OFFER_ACCEPTED: 'Offer accepted',
   REASSIGNED: 'Reassigned',
   CHECKED_IN: 'Checked in',
   COMPLETED: 'Completed',
@@ -18,6 +23,7 @@ export function createHandoffReceipt(state) {
   const itemName = state.itemName || 'Blanket Bundle';
   const quantity = state.quantity ?? state.blankets ?? 12;
   const unit = state.unit || 'blankets';
+  const neededBy = state.neededBy && state.neededBy.trim() ? state.neededBy.trim() : 'Not specified';
   const cutoff = state.defaultCutoffMinutes ?? state.cutoffRemainingMinutes ?? 14;
   const history = state.events
     .filter((event) => Object.hasOwn(allowedEvents, event.type))
@@ -33,6 +39,7 @@ export function createHandoffReceipt(state) {
       `Category: ${category}`,
       `Item: ${itemName}`,
       `Desk: ${state.pickup}`,
+      `Needed by: ${neededBy}`,
       `Quantity: ${quantity} ${unit}`,
       `Cutoff window: ${cutoff} min`,
       `Collected by: ${collector}`,

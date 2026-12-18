@@ -5,11 +5,13 @@ import { createHandoffReceipt } from './receipt.js';
 import { nextDeskAction } from './desk-action.js';
 import LandingPage from './LandingPage.jsx';
 import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
+import CategoryArtwork from './CategoryArtwork.jsx';
 import ShiftsPanel, { nextShiftAction, SHIFT_STATUS_LABELS } from './ShiftsPanel.jsx';
 
 const STATUS_LABELS = {
   OPEN: 'Ready to claim',
   CLAIMED: 'Waiting for check-in',
+  AWAITING_ACCEPTANCE: 'Awaiting acceptance',
   NO_SHOW: 'Missed check-in',
   CHECKED_IN: 'Checked in',
   COMPLETED: 'Pickup complete',
@@ -19,6 +21,14 @@ const OUTCOME_MESSAGES = {
   STATE: 'Ready',
   RESET: 'Bundle reset. Other pickups untouched.',
   CLAIMED: 'Volunteer A code issued.',
+  OFFER_CREATED: 'Offer sent to backup. A’s old code revoked; no replacement code yet.',
+  OFFER_ACCEPTED: 'Backup accepted offer. Single replacement code issued.',
+  OFFER_DECLINED: 'Backup declined offer. Pickup returned to Needs attention.',
+  OFFER_EXPIRED: 'Offer expired before response. Pickup returned to Needs attention.',
+  OFFER_VOLUNTEER_MISMATCH: 'Only the offered backup volunteer can accept or decline.',
+  OFFER_ALREADY_ACCEPTED: 'Offer already accepted. Duplicate code prevented.',
+  OFFER_ALREADY_PENDING: 'An offer is already awaiting response on this pickup.',
+  PICKUP_CUTOFF_PASSED: 'Pickup cutoff has passed. Offer cannot be accepted.',
   REASSIGNED: 'Backup volunteer assigned. A’s old code revoked.',
   CHECKED_IN: 'Backup volunteer checked in.',
   COMPLETED: 'Pickup recorded.',
@@ -34,6 +44,7 @@ const OUTCOME_MESSAGES = {
   BACKUP_UNAVAILABLE: 'Selected backup volunteer is unavailable.',
   BACKUP_CONFLICT: 'Backup volunteer is assigned to another active pickup.',
   BACKUP_CANNOT_MAKE_CUTOFF: 'Backup volunteer cannot arrive before the pickup cutoff.',
+  ROSTER_UPDATED: 'Synthetic backup availability updated.',
   WINDOW_EXTENDED: 'Pickup cutoff extended by 15 minutes.',
   CUTOFF_UPDATED: 'Demo pickup cutoff updated.',
   CREATED: 'Aid pickup added to queue.',
@@ -42,7 +53,8 @@ const OUTCOME_MESSAGES = {
   INVALID_QUANTITY: 'Quantity must be between 1 and 10,000.',
   INVALID_UNIT: 'Enter a unit (such as blankets, sealed boxes, or kits).',
   INVALID_PICKUP_LOCATION: 'Enter a pickup location.',
-  INVALID_CUTOFF_MINUTES: 'Cutoff must be between 1 and 120 minutes.',
+  INVALID_NEEDED_BY: 'Recipient group must be 80 characters or fewer.',
+  INVALID_CUTOFF_MINUTES: 'Cutoff must be between 0 and 120 minutes.',
   LOCAL_STORAGE_UNAVAILABLE: 'DynamoDB Local is not responding.',
   BUSY_RETRY: 'Concurrent update won. Refresh and retry.',
 };
@@ -151,10 +163,21 @@ async function callShiftApi(shiftId, action, body) {
   return { http: response.status, ...payload };
 }
 
+async function setBackupAvailabilityApi(backupId, available) {
+  const response = await fetch(`/api/backups/${encodeURIComponent(backupId)}/availability`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ available }),
+  });
+  const payload = await response.json();
+  return { http: response.status, ...payload };
+}
+
 function getTone({ isLoading, isOffline, status }) {
   if (isOffline) return 'offline';
   if (isLoading) return 'loading';
   if (status === 'NO_SHOW') return 'noshow';
+  if (status === 'AWAITING_ACCEPTANCE') return 'awaiting';
   if (status === 'COMPLETED') return 'completed';
   if (status === 'CLAIMED' || status === 'CHECKED_IN') return 'active';
   return 'ready';
@@ -165,8 +188,14 @@ function getStatusIcon(tone) {
   if (tone === 'loading') return 'loader';
   if (tone === 'noshow') return 'alert';
   if (tone === 'completed') return 'checkCircle';
-  if (tone === 'active') return 'clock';
+  if (tone === 'active' || tone === 'awaiting') return 'clock';
   return 'box';
+}
+
+function getRiskIcon(riskLevel) {
+  if (riskLevel === 'HIGH') return 'alert';
+  if (riskLevel === 'MEDIUM') return 'clock';
+  return 'checkCircle';
 }
 
 function formatTime(ms) {
@@ -187,7 +216,7 @@ function queueGroupFor(status) {
   return 'progress';
 }
 
-function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
+function buildTimelineSteps(state, secondsLeft, selectedBackupLabel, offerSecondsLeft = 0) {
   const status = state?.status;
   const volunteer = state?.volunteer;
   const volunteerLabel =
@@ -195,7 +224,11 @@ function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
   const events = state?.events || [];
 
   const claimA = events.find((e) => e.type === 'CLAIMED' && e.volunteer === 'A');
-  const reassignEv = events.find((e) => e.type === 'REASSIGNED');
+  const offerEv = [...events].reverse().find((e) => e.type === 'OFFER_CREATED');
+  const offerAcceptEv = events.find((e) => e.type === 'OFFER_ACCEPTED' || e.type === 'REASSIGNED');
+  const offerIssueEv = [...events]
+    .reverse()
+    .find((e) => e.type === 'OFFER_DECLINED' || e.type === 'OFFER_EXPIRED' || e.type === 'OFFER_REJECTED');
   const checkInEv = events.find((e) => e.type === 'CHECKED_IN');
   const completed = events.find((e) => e.type === 'COMPLETED');
 
@@ -204,7 +237,7 @@ function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
       {
         key: 'ready',
         title: 'Ready to claim',
-        detail: status ? 'Bundle is open for Volunteer A' : 'Waiting for local SAM API',
+        detail: status ? 'Pickup is open for Volunteer A' : 'Waiting for local SAM API',
         state: status ? 'current' : 'pending',
         time: null,
       },
@@ -216,9 +249,9 @@ function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
         time: null,
       },
       {
-        key: 'reassign',
-        title: 'Assign backup volunteer',
-        detail: 'Revokes A’s code and issues replacement',
+        key: 'offer',
+        title: 'Offer & backup acceptance',
+        detail: 'Revokes A’s code; replacement code issued on acceptance',
         state: 'pending',
         time: null,
       },
@@ -240,12 +273,14 @@ function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
   }
 
   const isBackupHolder = Boolean(volunteer && volunteer !== 'A' && volunteer !== '-');
-  const isAMissed = status === 'NO_SHOW' && volunteer === 'A';
+  const isNoShow = status === 'NO_SHOW';
   const isAClaimed = status === 'CLAIMED' && volunteer === 'A';
+  const isAwaiting = status === 'AWAITING_ACCEPTANCE';
   const isBackupClaimed = status === 'CLAIMED' && isBackupHolder;
   const isBackupCheckedIn = status === 'CHECKED_IN' && isBackupHolder;
   const isDone = status === 'COMPLETED';
-  const reassignedLabel = reassignEv?.volunteerLabel || volunteerLabel;
+  const assignedLabel = offerAcceptEv?.volunteerLabel || volunteerLabel;
+  const offerLabel = state?.offerVolunteerLabel || offerEv?.volunteerLabel || selectedBackupLabel;
 
   return [
     {
@@ -257,23 +292,47 @@ function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
     },
     {
       key: 'missed-a',
-      title: isAMissed || reassignEv ? 'Missed check-in (Volunteer A)' : 'A check-in window',
-      detail: isAMissed
-        ? '12s timer expired — assign backup'
-        : reassignEv
-          ? 'A missed deadline; reassigned to backup'
+      title: isNoShow || offerEv || offerAcceptEv ? 'Missed check-in (Volunteer A)' : 'A check-in window',
+      detail: isNoShow && !state?.offerOutcome
+        ? '12s timer expired — offer pickup to eligible backup'
+        : offerEv || offerAcceptEv
+          ? 'A missed check-in; old code revoked'
           : isAClaimed
             ? `Timer running (${secondsLeft}s remaining)`
             : 'Pending',
-      state: isAMissed ? 'exception' : reassignEv ? 'done' : isAClaimed ? 'current' : 'pending',
+      state: isNoShow && !state?.offerOutcome
+        ? 'exception'
+        : offerEv || offerAcceptEv
+          ? 'done'
+          : isAClaimed
+            ? 'current'
+            : 'pending',
       time: null,
     },
     {
-      key: 'reassign',
-      title: reassignEv ? `Reassigned to ${reassignedLabel}` : `Assign backup (${selectedBackupLabel})`,
-      detail: reassignEv ? 'A’s old code revoked · replacement active' : 'Select backup and confirm',
-      state: reassignEv ? 'done' : isAMissed ? 'current' : 'pending',
-      time: reassignEv ? formatTime(reassignEv.at) : null,
+      key: 'offer',
+      title: offerAcceptEv
+        ? `Accepted by ${assignedLabel}`
+        : isAwaiting
+          ? `Awaiting ${offerLabel}`
+          : state?.offerOutcome
+            ? `Offer ${state.offerOutcome.toLowerCase()} — re-offer needed`
+            : `Offer to backup (${selectedBackupLabel})`,
+      detail: offerAcceptEv
+        ? 'Old code revoked; single replacement code active'
+        : isAwaiting
+          ? `A’s code revoked; ${offerSecondsLeft}s left to accept or decline`
+          : state?.offerOutcomeReason
+            ? state.offerOutcomeReason
+            : 'Select eligible backup and send offer',
+      state: offerAcceptEv ? 'done' : isAwaiting ? 'current' : state?.offerOutcome ? 'exception' : 'pending',
+      time: offerAcceptEv
+        ? formatTime(offerAcceptEv.at)
+        : offerIssueEv
+          ? formatTime(offerIssueEv.at)
+          : offerEv
+            ? formatTime(offerEv.at)
+            : null,
     },
     {
       key: 'checkin',
@@ -282,7 +341,7 @@ function buildTimelineSteps(state, secondsLeft, selectedBackupLabel) {
         ? 'Check-in confirmed; ready to verify'
         : isBackupClaimed
           ? `${secondsLeft}s window active — confirm now`
-          : 'Confirm arrival before timer expires',
+          : 'Confirm arrival after acceptance',
       state: checkInEv || isDone ? 'done' : isBackupClaimed ? 'current' : 'pending',
       time: checkInEv ? formatTime(checkInEv.at) : null,
     },
@@ -412,9 +471,11 @@ function DispatchDesk({ onBackToLanding }) {
   const [newQuantity, setNewQuantity] = useState('12');
   const [newUnit, setNewUnit] = useState('kits');
   const [newPickupLocation, setNewPickupLocation] = useState('');
+  const [newNeededBy, setNewNeededBy] = useState('');
   const [newCutoff, setNewCutoff] = useState('15');
   const [createError, setCreateError] = useState(null);
   const [backupChoiceByBundle, setBackupChoiceByBundle] = useState({});
+  const [responderByBundle, setResponderByBundle] = useState({});
   const [codesByBundle, setCodesByBundle] = useState(readStoredCodes);
   const [staleByBundle, setStaleByBundle] = useState({});
   const [raceByBundle, setRaceByBundle] = useState({});
@@ -587,7 +648,14 @@ function DispatchDesk({ onBackToLanding }) {
   const status = state?.status;
   const count = state?.completionCount ?? 0;
   const secondsLeft = state?.deadline ? Math.max(0, Math.ceil((state.deadline - tick - skew) / 1000)) : 0;
-  const reassigned = Boolean(state?.events?.some((e) => e.type === 'REASSIGNED'));
+  const offerSecondsLeft = state?.offerExpiresAt
+    ? Math.max(0, Math.ceil((state.offerExpiresAt - tick - skew) / 1000))
+    : 0;
+  const reassigned = Boolean(
+    state?.events?.some(
+      (e) => e.type === 'REASSIGNED' || e.type === 'OFFER_CREATED' || e.type === 'OFFER_ACCEPTED'
+    )
+  );
   const isLoading = !state && !isOffline;
   const tone = getTone({ isLoading, isOffline, status });
   const statusText = isOffline
@@ -619,6 +687,7 @@ function DispatchDesk({ onBackToLanding }) {
         quantity: Number.parseInt(newQuantity, 10),
         unit: newUnit,
         pickup: newPickupLocation,
+        neededBy: newNeededBy,
         cutoffMinutes: Number.parseInt(newCutoff, 10),
       });
       setIsOffline(false);
@@ -630,6 +699,7 @@ function DispatchDesk({ onBackToLanding }) {
         setCategoryFilter('all');
         setNewItemName('');
         setNewPickupLocation('');
+        setNewNeededBy('');
         setShowCreateForm(false);
       } else {
         setCreateError(OUTCOME_MESSAGES[resp.outcome] || resp.outcome);
@@ -684,6 +754,27 @@ function DispatchDesk({ onBackToLanding }) {
     } finally {
       mutationInFlightRef.current = false;
       setBusy(false);
+    }
+  }
+
+  async function toggleBackupRoster(backupId, currentAvailable) {
+    mutationInFlightRef.current = true;
+    setBusy(true);
+    setApiError(null);
+    try {
+      const resp = await setBackupAvailabilityApi(backupId, !currentAvailable);
+      setIsOffline(false);
+      setResultByBundle((prev) => ({
+        ...prev,
+        [activeBundleId]: { http: resp.http, outcome: resp.outcome },
+      }));
+    } catch {
+      setIsOffline(true);
+      setApiError('Failed to update backup availability.');
+    } finally {
+      mutationInFlightRef.current = false;
+      setBusy(false);
+      await refreshAll();
     }
   }
 
@@ -743,11 +834,13 @@ function DispatchDesk({ onBackToLanding }) {
   }
 
   const isBackupHolder = Boolean(state?.volunteer && state.volunteer !== 'A' && state.volunteer !== '-');
-  const isAMissed = status === 'NO_SHOW' && state?.volunteer === 'A';
+  const isAMissed = status === 'NO_SHOW' && !isBackupHolder;
+  const isAwaitingOffer = status === 'AWAITING_ACCEPTANCE';
   const isBackupMissed = status === 'NO_SHOW' && isBackupHolder;
   const isAClaimed = status === 'CLAIMED' && state?.volunteer === 'A';
   const isBackupClaimed = status === 'CLAIMED' && isBackupHolder;
   const showCountdown = isAClaimed || isBackupClaimed;
+  const actingOfferVolunteer = responderByBundle[activeBundleId] || state?.offerVolunteer || 'B';
 
   const action = nextDeskAction({
     status,
@@ -762,7 +855,7 @@ function DispatchDesk({ onBackToLanding }) {
       !isOffline &&
       (!busy || action.id === 'receipt') &&
       (action.id !== 'receipt' || receiptReady) &&
-      (action.id !== 'reassign' || hasEligibleBackup)
+      (action.id !== 'offer' || hasEligibleBackup)
   );
 
   function takeNextAction() {
@@ -770,6 +863,10 @@ function DispatchDesk({ onBackToLanding }) {
     switch (action.id) {
       case 'claim':
         return perform(activeBundleId, 'claim', { volunteer: 'A' });
+      case 'offer':
+        return perform(activeBundleId, 'offer', { volunteer: chosenBackupId });
+      case 'offer-accept':
+        return perform(activeBundleId, 'offer-accept', { volunteer: actingOfferVolunteer });
       case 'reassign':
         return perform(activeBundleId, 'reassign', { volunteer: chosenBackupId });
       case 'extend-window':
@@ -797,7 +894,8 @@ function DispatchDesk({ onBackToLanding }) {
   const timelineSteps = buildTimelineSteps(
     state,
     secondsLeft,
-    chosenBackup?.label || `Backup ${chosenBackupId}`
+    chosenBackup?.label || `Backup ${chosenBackupId}`,
+    offerSecondsLeft
   );
 
   return (
@@ -1033,6 +1131,17 @@ function DispatchDesk({ onBackToLanding }) {
                       onChange={(e) => setNewPickupLocation(e.target.value)}
                     />
                   </label>
+                  <label>
+                    Needed by (optional recipient group)
+                    <input
+                      id="create-needed-by"
+                      type="text"
+                      maxLength="80"
+                      placeholder="e.g. Community Pantry (fictional group)"
+                      value={newNeededBy}
+                      onChange={(e) => setNewNeededBy(e.target.value)}
+                    />
+                  </label>
                   {createError && <p className="cpf-error" role="alert">{createError}</p>}
                   <div className="cpf-actions">
                     <button
@@ -1145,26 +1254,48 @@ function DispatchDesk({ onBackToLanding }) {
                                 onClick={() => setSelectedId(item.bundle)}
                               >
                                 <div className="qc-top">
-                                  <div className="qc-title-group">
-                                    <strong>{item.itemName || 'Blanket Bundle'}</strong>
-                                    <span className="qc-id">{item.bundle}</span>
+                                  <div className="qc-title-with-art">
+                                    <CategoryArtwork category={item.category || 'Winter Essentials'} size={34} />
+                                    <div className="qc-title-group">
+                                      <strong>{item.itemName || 'Blanket Bundle'}</strong>
+                                      <span className="qc-id">{item.bundle}</span>
+                                    </div>
                                   </div>
                                   <span className={`qc-pill tone-${itemTone}`}>
-                                    {item.status === 'NO_SHOW' ? 'Assign backup' : STATUS_LABELS[item.status] || item.status}
+                                    {item.status === 'NO_SHOW'
+                                      ? item.offerOutcome
+                                        ? `${item.offerOutcome === 'DECLINED' ? 'Declined' : item.offerOutcome === 'EXPIRED' ? 'Expired' : 'Re-offer'}`
+                                        : 'Offer backup'
+                                      : STATUS_LABELS[item.status] || item.status}
                                   </span>
                                 </div>
                                 <div className="qc-cat-row">
                                   <span className="qc-category">{item.category || 'Winter Essentials'}</span>
-                                  <span className="qc-cutoff">{item.defaultCutoffMinutes ?? 14}m cutoff</span>
+                                  <span className={`risk-pill risk-${(item.riskLevel || 'LOW').toLowerCase()}`}>
+                                    {item.riskLabel || 'Low risk'}
+                                  </span>
                                 </div>
                                 <div className="qc-meta">
                                   <span>{qty} {unit}</span>
                                   <span>·</span>
                                   <span>{item.pickup}</span>
+                                  <span>·</span>
+                                  <span>Needed by: {item.neededBy || 'Not specified'}</span>
                                 </div>
                                 <div className="qc-foot">
-                                  <span>{item.volunteerLabel || 'Unassigned'}</span>
+                                  <span>
+                                    {item.status === 'AWAITING_ACCEPTANCE'
+                                      ? `Offer pending: ${item.offerVolunteerLabel}`
+                                      : item.volunteerLabel || 'Unassigned'}
+                                  </span>
                                   {item.status === 'CLAIMED' && <span className="qc-timer">{itemLeft}s</span>}
+                                  {item.status === 'AWAITING_ACCEPTANCE' && (
+                                    <span className="qc-timer">
+                                      {item.offerExpiresAt
+                                        ? `${Math.max(0, Math.ceil((item.offerExpiresAt - tick - skew) / 1000))}s`
+                                        : ''}
+                                    </span>
+                                  )}
                                   {item.status === 'COMPLETED' && <span className="qc-done">1 / 1</span>}
                                 </div>
                               </button>
@@ -1227,18 +1358,18 @@ function DispatchDesk({ onBackToLanding }) {
                 <button
                   type="button"
                   className="btn-manual"
-                  disabled={busy || isOffline || status !== 'NO_SHOW' || state?.volunteer !== 'A'}
-                  onClick={() => perform(activeBundleId, 'reassign', { volunteer: 'B' })}
+                  disabled={busy || isOffline || status !== 'NO_SHOW' || isBackupHolder}
+                  onClick={() => perform(activeBundleId, 'offer', { volunteer: 'B' })}
                 >
-                  Assign Backup B
+                  Offer to Backup B
                 </button>
                 <button
                   type="button"
                   className="btn-manual"
-                  disabled={busy || isOffline || status !== 'NO_SHOW' || state?.volunteer !== 'A'}
-                  onClick={() => perform(activeBundleId, 'reassign', { volunteer: 'C' })}
+                  disabled={busy || isOffline || status !== 'NO_SHOW' || isBackupHolder}
+                  onClick={() => perform(activeBundleId, 'offer', { volunteer: 'C' })}
                 >
-                  Assign Backup C
+                  Offer to Backup C
                 </button>
                 <button
                   type="button"
@@ -1252,9 +1383,39 @@ function DispatchDesk({ onBackToLanding }) {
                   type="button"
                   className="btn-manual"
                   disabled={busy || isOffline || status === 'COMPLETED'}
+                  onClick={() => perform(activeBundleId, 'set-cutoff', { minutes: 0 })}
+                >
+                  Cutoff passed (0m)
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline || status === 'COMPLETED'}
                   onClick={() => perform(activeBundleId, 'extend-window')}
                 >
                   Confirm new window (+15m)
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline}
+                  onClick={() => {
+                    const bObj = backups.find((x) => x.id === 'B');
+                    toggleBackupRoster('B', bObj?.available !== false);
+                  }}
+                >
+                  {backups.find((x) => x.id === 'B')?.available === false ? 'Mark B available' : 'Mark B unavailable'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-manual"
+                  disabled={busy || isOffline}
+                  onClick={() => {
+                    const cObj = backups.find((x) => x.id === 'C');
+                    toggleBackupRoster('C', cObj?.available !== false);
+                  }}
+                >
+                  {backups.find((x) => x.id === 'C')?.available === false ? 'Mark C available' : 'Mark C unavailable'}
                 </button>
                 <button
                   type="button"
@@ -1294,17 +1455,20 @@ function DispatchDesk({ onBackToLanding }) {
             <section className="left-col" aria-label="Selected bundle status and controls">
               <div className={`status-panel tone-${tone}`}>
                 <div className="panel-top-row">
-                  <div>
-                    <span className="eyebrow-tag">
-                      {state?.category || 'Winter Essentials'} · {state?.pickup || 'Winter Drive Desk'}
-                    </span>
-                    <h2 className="bundle-title">
-                      {state?.itemName || 'Blanket Bundle'}{' '}
-                      <span className="bundle-id-tag">({activeBundleId})</span>
-                      <span className="bundle-count">
-                        {' '}· {state?.quantity ?? state?.blankets ?? 12} {state?.unit || 'blankets'}
+                  <div className="panel-title-with-art">
+                    <CategoryArtwork category={state?.category || 'Winter Essentials'} size={46} />
+                    <div>
+                      <span className="eyebrow-tag">
+                        {state?.category || 'Winter Essentials'} · {state?.pickup || 'Winter Drive Desk'}
                       </span>
-                    </h2>
+                      <h2 className="bundle-title">
+                        {state?.itemName || 'Blanket Bundle'}{' '}
+                        <span className="bundle-id-tag">({activeBundleId})</span>
+                        <span className="bundle-count">
+                          {' '}· {state?.quantity ?? state?.blankets ?? 12} {state?.unit || 'blankets'}
+                        </span>
+                      </h2>
+                    </div>
                   </div>
 
                   <span className={`status-badge tone-${tone}`} aria-live="polite">
@@ -1313,11 +1477,39 @@ function DispatchDesk({ onBackToLanding }) {
                   </span>
                 </div>
 
+              {state && (
+                <div
+                  className={`pickup-risk-card risk-${(state.riskLevel || 'LOW').toLowerCase()}`}
+                  data-testid="pickup-risk"
+                  role="status"
+                  aria-label="Pickup risk assessment"
+                >
+                  <div className="risk-card-head">
+                    <span className="risk-badge-label">
+                      <Icon kind={getRiskIcon(state.riskLevel)} size={15} />
+                      <strong>Pickup risk: {state.riskLabel || 'Low risk'}</strong>
+                    </span>
+                    <span className="risk-scope-tag">Applies to pickup</span>
+                  </div>
+                  <p className="risk-reason">{state.riskReason}</p>
+                  <span className="risk-next-action">Next action: {state.riskNextAction}</span>
+                </div>
+              )}
+
               <div className="metrics-row">
                 <div className="metric-box">
                   <span className="metric-label">Current volunteer</span>
                   <strong className="metric-value">
-                    {state?.volunteerLabel || 'Unassigned'}
+                    {isAwaitingOffer
+                      ? `Pending: ${state?.offerVolunteerLabel}`
+                      : state?.volunteerLabel || 'Unassigned'}
+                  </strong>
+                </div>
+
+                <div className="metric-box">
+                  <span className="metric-label">Needed by</span>
+                  <strong className="metric-value" data-testid="needed-by">
+                    {state?.neededBy || 'Not specified'}
                   </strong>
                 </div>
 
@@ -1335,6 +1527,86 @@ function DispatchDesk({ onBackToLanding }) {
                   </strong>
                 </div>
               </div>
+
+              {isAwaitingOffer && (
+                <div className="offer-pending-panel" role="region" aria-label="Pending backup offer">
+                  <div className="countdown-panel is-b" aria-live="polite">
+                    <div className="countdown-head">
+                      <span className="countdown-label">
+                        <Icon kind="clock" size={15} />
+                        Awaiting acceptance — {state?.offerVolunteerLabel}
+                      </span>
+                      <span className="countdown-sub">Server-timed offer expiry</span>
+                    </div>
+                    <div className="countdown-digits">
+                      <strong>{offerSecondsLeft}s</strong>
+                      <span>
+                        A’s old code is already revoked · Replacement code issued only upon acceptance
+                      </span>
+                    </div>
+                    <div className="countdown-track" aria-hidden="true">
+                      <div
+                        className="countdown-fill"
+                        style={{ width: `${Math.min(100, Math.max(0, (offerSecondsLeft / 12) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="offer-responder-row">
+                    <span className="offer-responder-label">Respond as demo backup</span>
+                    <div className="offer-responder-pills" role="radiogroup" aria-label="Responding synthetic volunteer">
+                      {backups.map((b) => {
+                        const selected = actingOfferVolunteer === b.id;
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            className={`responder-pill ${selected ? 'is-selected' : ''}`}
+                            onClick={() =>
+                              setResponderByBundle((prev) => ({
+                                ...prev,
+                                [activeBundleId]: b.id,
+                              }))
+                            }
+                          >
+                            {b.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="offer-action-row">
+                    <button
+                      type="button"
+                      id="decline-offer-btn"
+                      className="btn btn-decline-offer"
+                      disabled={busy || isOffline}
+                      onClick={() =>
+                        perform(activeBundleId, 'offer-decline', { volunteer: actingOfferVolunteer })
+                      }
+                    >
+                      Decline offer
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {status === 'NO_SHOW' && state?.offerOutcome && (
+                <div className="alert-panel is-danger" data-testid="offer-outcome-alert" role="status">
+                  <Icon kind="alert" size={20} />
+                  <div>
+                    <strong>
+                      Needs attention — Offer {state.offerOutcome.toLowerCase()}
+                    </strong>
+                    <p>
+                      {state.offerOutcomeReason} · No replacement code was issued and cutoff was not extended.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {showCountdown && (
                 <div className={`countdown-panel ${isBackupClaimed ? 'is-b' : 'is-a'}`} aria-live="polite">
@@ -1364,23 +1636,21 @@ function DispatchDesk({ onBackToLanding }) {
                 </div>
               )}
 
-              {isAMissed && (
-                <div className="backup-selector-panel" role="region" aria-label="Deadline-aware backup ranking">
-                  {hasEligibleBackup ? (
-                    <div className="alert-panel is-amber" role="status">
-                      <Icon kind="alert" size={20} />
-                      <div>
-                        <strong>Missed check-in — Assign backup for {activeBundleId}</strong>
-                        <p>
-                          Backups ranked by demo ETA before the{' '}
-                          {state?.cutoffRemainingMinutes ?? 14}-min closing cutoff. A’s old code
-                          will be revoked while{' '}
-                          {otherBundleIds.length ? otherBundleIds.join(' & ') : 'other pickups'} stay
-                          untouched.
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
+                  {isAMissed && (
+                    <div className="backup-selector-panel" role="region" aria-label="Deadline-aware backup ranking">
+                      {hasEligibleBackup ? (
+                        <div className="alert-panel is-amber" role="status">
+                          <Icon kind="alert" size={20} />
+                          <div>
+                            <strong>Needs attention — Send backup offer for {activeBundleId}</strong>
+                            <p>
+                              Backups ranked by demo ETA before the{' '}
+                              {state?.cutoffRemainingMinutes ?? 14}-min closing cutoff. Offering atomically
+                              revokes A’s old code; a replacement code is issued only when accepted.
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
                     <div className="alert-panel is-amber" role="status" data-testid="no-backup-alert">
                       <Icon kind="alert" size={20} />
                       <div>
@@ -1469,16 +1739,19 @@ function DispatchDesk({ onBackToLanding }) {
                 {action.id && (action.id !== 'receipt' || receiptReady) ? (
                   <button
                     type="button"
+                    id={isAwaitingOffer ? 'accept-offer-btn' : undefined}
                     className={`btn btn-hero desktop-cta ${
-                      isAMissed ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
+                      isAMissed || isAwaitingOffer ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
                     }`}
                     onClick={takeNextAction}
                     disabled={!actionReady}
                   >
                     <span>
                       {isAMissed && hasEligibleBackup
-                        ? `Assign backup — ${chosenBackup?.label || chosenBackupId}`
-                        : action.label}
+                        ? `Offer to backup — ${chosenBackup?.label || chosenBackupId}`
+                        : isAwaitingOffer
+                          ? `Accept offer (as ${backups.find((b) => b.id === actingOfferVolunteer)?.label || actingOfferVolunteer})`
+                          : action.label}
                     </span>
                     <Icon kind="arrow" size={19} />
                   </button>
@@ -1592,7 +1865,10 @@ function DispatchDesk({ onBackToLanding }) {
                         <span className="audit-dot" aria-hidden="true" />
                         <div className="audit-text">
                           <strong>{ev.type.replaceAll('_', ' ')}</strong>
-                          <span>{ev.volunteerLabel || `Volunteer ${ev.volunteer}`}</span>
+                          <span>
+                            {ev.volunteerLabel || `Volunteer ${ev.volunteer}`}
+                            {ev.detail ? ` — ${ev.detail}` : ''}
+                          </span>
                         </div>
                         <time>{formatTime(ev.at)}</time>
                       </li>
@@ -1651,16 +1927,24 @@ function DispatchDesk({ onBackToLanding }) {
             <div className="dock-info">
               <span className={`dock-dot tone-${tone}`} aria-hidden="true" />
               <div className="dock-text">
-                <strong>{showCountdown ? `${secondsLeft}s left` : statusText}</strong>
+                <strong>
+                  {showCountdown
+                    ? `${secondsLeft}s left`
+                    : isAwaitingOffer
+                      ? `${offerSecondsLeft}s offer`
+                      : statusText}
+                </strong>
                 <span>
                   {activeBundleId} ·{' '}
-                  {isBackupClaimed
-                    ? 'Confirm check-in'
-                    : isAMissed
-                      ? hasEligibleBackup
-                        ? `Backup ${chosenBackupId}`
-                        : 'No backup can make it'
-                      : state?.volunteerLabel || 'Unassigned'}
+                  {isAwaitingOffer
+                    ? `Offer to ${state?.offerVolunteerLabel}`
+                    : isBackupClaimed
+                      ? 'Confirm check-in'
+                      : isAMissed
+                        ? hasEligibleBackup
+                          ? `Offer to ${chosenBackupId}`
+                          : 'No backup can make it'
+                        : state?.volunteerLabel || 'Unassigned'}
                 </span>
               </div>
             </div>
@@ -1669,7 +1953,7 @@ function DispatchDesk({ onBackToLanding }) {
               <button
                 type="button"
                 className={`btn dock-btn ${
-                  isAMissed ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
+                  isAMissed || isAwaitingOffer ? 'is-amber' : status === 'COMPLETED' ? 'is-mint' : 'is-cyan'
                 }`}
                 onClick={takeNextAction}
                 disabled={!actionReady}

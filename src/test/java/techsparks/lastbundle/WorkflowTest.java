@@ -157,11 +157,11 @@ class WorkflowTest {
         var csvAll = w.historyCsv("all");
         assertEquals(200, csvAll.code());
         String body = csvAll.csvBody();
-        assertTrue(body.startsWith("bundle_id,category,item_name,quantity,unit,pickup_location,cutoff_min,status,assigned_volunteer,last_recorded_utc\n"));
-        assertTrue(body.contains("BLANKET-001,Winter Essentials,Blanket Bundle,12,blankets,Winter Drive Desk,"));
+        assertTrue(body.startsWith("bundle_id,category,item_name,quantity,unit,pickup_location,needed_by,cutoff_min,status,assigned_volunteer,last_recorded_utc\n"));
+        assertTrue(body.contains("BLANKET-001,Winter Essentials,Blanket Bundle,12,blankets,Winter Drive Desk,Not specified,"));
         assertTrue(body.contains(",COMPLETED,Backup C · Omar (South),2023-11-14T22:13:32Z"));
-        assertTrue(body.contains("BLANKET-002,Food Kits,Sealed Food Kit,8,sealed shelf-stable boxes,East Warming Center,"));
-        assertTrue(body.contains("BLANKET-003,Hygiene Kits,Hygiene Kit,15,kits,South Transit Hub,"));
+        assertTrue(body.contains("BLANKET-002,Food Kits,Sealed Food Kit,8,sealed shelf-stable boxes,East Warming Center,Community Pantry,"));
+        assertTrue(body.contains("BLANKET-003,Hygiene Kits,Hygiene Kit,15,kits,South Transit Hub,Harbor Youth Center,"));
         assertFalse(body.contains(code1));
         assertFalse(body.contains(code1C));
         assertFalse(body.contains(Workflow.digest(code1C)));
@@ -175,7 +175,7 @@ class WorkflowTest {
 
         var csvEmpty = w.historyCsv("2026-12-17");
         assertEquals(200, csvEmpty.code());
-        assertEquals("bundle_id,category,item_name,quantity,unit,pickup_location,cutoff_min,status,assigned_volunteer,last_recorded_utc\n", csvEmpty.csvBody());
+        assertEquals("bundle_id,category,item_name,quantity,unit,pickup_location,needed_by,cutoff_min,status,assigned_volunteer,last_recorded_utc\n", csvEmpty.csvBody());
 
         assertEquals(400, w.historyCsv("not-a-date").code());
         assertEquals("\"hello, \"\"world\"\"\"", Workflow.csvEscape("hello, \"world\""));
@@ -288,5 +288,155 @@ class WorkflowTest {
         assertEquals("Blanket Bundle", legacyView.get("itemName"));
         assertEquals(12, legacyView.get("quantity"));
         assertEquals("blankets", legacyView.get("unit"));
+        assertNull(legacyView.get("neededBy"));
+    }
+
+    @Test void backupOfferAcceptanceFlowAndConcurrency() throws Exception {
+        // Make B busy on BLANKET-001
+        w.run("claim", "BLANKET-001", "A", null);
+        clock.now += 12000;
+        String code1B = w.run("reassign", "BLANKET-001", "B", null).pickupCode();
+        assertNotNull(code1B);
+        w.run("check-in", "BLANKET-001", "B", null);
+
+        // BLANKET-002 claims A -> misses -> coordinator offers C
+        String code2A = w.run("claim", "BLANKET-002", "A", null).pickupCode();
+        clock.now += 12000;
+
+        // Offering to busy B rejected and audited
+        var busyOffer = w.run("offer", "BLANKET-002", "B", null);
+        assertEquals(409, busyOffer.code());
+        assertEquals("BACKUP_CONFLICT", busyOffer.outcome());
+
+        // Atomic offer to C: revokes A's code and issues NO new code
+        var offered = w.run("offer", "BLANKET-002", "C", null);
+        assertEquals(200, offered.code());
+        assertEquals("OFFER_CREATED", offered.outcome());
+        assertNull(offered.pickupCode());
+        assertEquals("AWAITING_ACCEPTANCE", offered.view().get("status"));
+        assertEquals("C", offered.view().get("offerVolunteer"));
+        assertEquals("MEDIUM", offered.view().get("riskLevel"));
+        assertEquals("-", offered.state().activeHash());
+
+        // A's old code already rejected with 409 STALE_CODE; wrong volunteer cannot accept
+        assertEquals("STALE_CODE", w.run("pickup", "BLANKET-002", null, code2A).outcome());
+        var wrongVolAccept = w.run("offer-accept", "BLANKET-002", "B", null);
+        assertEquals(403, wrongVolAccept.code());
+        assertEquals("OFFER_VOLUNTEER_MISMATCH", wrongVolAccept.outcome());
+
+        // Two simultaneous offer-accept requests by C: only ONE gets a replacement code
+        var pool = Executors.newFixedThreadPool(2);
+        var gate = new CountDownLatch(1);
+        Callable<Workflow.Result> acceptAttempt = () -> {
+            gate.await(5, TimeUnit.SECONDS);
+            return w.run("offer-accept", "BLANKET-002", "C", null);
+        };
+        var a1 = pool.submit(acceptAttempt);
+        var a2 = pool.submit(acceptAttempt);
+        gate.countDown();
+        var res1 = a1.get(5, TimeUnit.SECONDS);
+        var res2 = a2.get(5, TimeUnit.SECONDS);
+
+        var outcomes = Set.of(res1.outcome(), res2.outcome());
+        assertEquals(Set.of("OFFER_ACCEPTED", "OFFER_ALREADY_ACCEPTED"), outcomes);
+        String code2C = res1.pickupCode() != null ? res1.pickupCode() : res2.pickupCode();
+        assertNotNull(code2C);
+        assertNull(res1.pickupCode() != null ? res2.pickupCode() : res1.pickupCode());
+        assertEquals("STALE_CODE", w.run("pickup", "BLANKET-002", null, code2A).outcome());
+
+        // C checks in and simultaneous pickup race records exactly one completion
+        assertEquals("CHECKED_IN", w.run("check-in", "BLANKET-002", "C", null).outcome());
+        var gate2 = new CountDownLatch(1);
+        Callable<Workflow.Result> pickupAttempt = () -> {
+            gate2.await(5, TimeUnit.SECONDS);
+            return w.run("pickup", "BLANKET-002", null, code2C);
+        };
+        var p1 = pool.submit(pickupAttempt);
+        var p2 = pool.submit(pickupAttempt);
+        gate2.countDown();
+        var pr1 = p1.get(5, TimeUnit.SECONDS);
+        var pr2 = p2.get(5, TimeUnit.SECONDS);
+        pool.shutdown();
+
+        assertEquals(Set.of("COMPLETED", "ALREADY_COMPLETED"), Set.of(pr1.outcome(), pr2.outcome()));
+        var doneView = w.run("state", "BLANKET-002", null, null).view();
+        assertEquals(1L, doneView.get("completionCount"));
+        assertEquals("COMPLETED", doneView.get("riskLevel"));
+        assertEquals("Completed", doneView.get("riskLabel"));
+
+        // Audit trail logs offer creation, rejection, acceptance, completion without exposing any codes/hashes
+        String auditJson = doneView.get("events").toString();
+        assertTrue(auditJson.contains("OFFER_CREATED"));
+        assertTrue(auditJson.contains("OFFER_REJECTED"));
+        assertTrue(auditJson.contains("OFFER_ACCEPTED"));
+        assertFalse(auditJson.contains(code2A));
+        assertFalse(auditJson.contains(code2C));
+        assertFalse(auditJson.contains(Workflow.digest(code2C)));
+    }
+
+    @Test void backupOfferDeclineExpiryAndIneligibility() {
+        // 1. Decline: goes to NO_SHOW / HIGH risk with zero code and unchanged cutoff
+        w.run("claim", "BLANKET-001", "A", null);
+        clock.now += 12000;
+        var offered1 = w.run("offer", "BLANKET-001", "B", null);
+        long cutoff1 = offered1.state().cutoffAt();
+        var declined = w.run("offer-decline", "BLANKET-001", "B", null);
+        assertEquals(200, declined.code());
+        assertEquals("OFFER_DECLINED", declined.outcome());
+        assertNull(declined.pickupCode());
+        assertEquals("NO_SHOW", declined.view().get("status"));
+        assertEquals("HIGH", declined.view().get("riskLevel"));
+        assertEquals(cutoff1, declined.state().cutoffAt());
+
+        // 2. Expiry: offer expires -> OFFER_EXPIRED, NO_SHOW, HIGH risk, zero code, unchanged cutoff
+        var offered2 = w.run("offer", "BLANKET-001", "C", null);
+        long cutoff2 = offered2.state().cutoffAt();
+        clock.now += 12000;
+        var expiredAccept = w.run("offer-accept", "BLANKET-001", "C", null);
+        assertEquals(409, expiredAccept.code());
+        assertEquals("OFFER_EXPIRED", expiredAccept.outcome());
+        assertNull(expiredAccept.pickupCode());
+        assertEquals("NO_SHOW", expiredAccept.view().get("status"));
+        assertEquals("HIGH", expiredAccept.view().get("riskLevel"));
+        assertEquals(cutoff2, expiredAccept.state().cutoffAt());
+        assertEquals(1L, expiredAccept.state().events().stream().filter(e -> e.type().equals("OFFER_EXPIRED")).count());
+
+        // 3. Newly unavailable before acceptance -> 409 BACKUP_UNAVAILABLE -> NO_SHOW, HIGH risk, zero code
+        w.run("offer", "BLANKET-001", "B", null);
+        assertEquals(200, w.setBackupAvailability("B", false).code());
+        var unavailAccept = w.run("offer-accept", "BLANKET-001", "B", null);
+        assertEquals(409, unavailAccept.code());
+        assertEquals("BACKUP_UNAVAILABLE", unavailAccept.outcome());
+        assertNull(unavailAccept.pickupCode());
+        assertEquals("NO_SHOW", unavailAccept.view().get("status"));
+        assertEquals("HIGH", unavailAccept.view().get("riskLevel"));
+        w.setBackupAvailability("B", true);
+
+        // 4. Backup misses cutoff before acceptance -> 409 BACKUP_CANNOT_MAKE_CUTOFF -> NO_SHOW, HIGH risk, zero code
+        assertEquals("CLAIMED", w.run("claim", "BLANKET-002", "A", null).outcome());
+        clock.now += 12000;
+        assertEquals("OFFER_CREATED", w.run("offer", "BLANKET-002", "C", null).outcome());
+        assertEquals("CUTOFF_UPDATED", w.run("set-cutoff", "BLANKET-002", null, "4").outcome());
+        var lateAccept = w.run("offer-accept", "BLANKET-002", "C", null);
+        assertEquals(409, lateAccept.code());
+        assertEquals("BACKUP_CANNOT_MAKE_CUTOFF", lateAccept.outcome());
+        assertNull(lateAccept.pickupCode());
+        assertEquals("NO_SHOW", lateAccept.view().get("status"));
+        assertEquals("HIGH", lateAccept.view().get("riskLevel"));
+    }
+
+    @Test void neededByAndPickupRiskClassification() {
+        var created = w.createPickup("Baby Essentials", "Infant Diaper Pack", 16, "packs", "West Annex", 18, "Oakridge Family Pantry");
+        assertEquals(201, created.code());
+        assertEquals("Oakridge Family Pantry", created.view().get("neededBy"));
+        assertEquals("LOW", created.view().get("riskLevel"));
+
+        // Approaching cutoff (<= 10m threshold) -> MEDIUM risk
+        var approaching = w.run("set-cutoff", created.bundleId(), null, "8");
+        assertEquals("MEDIUM", approaching.view().get("riskLevel"));
+
+        // Cutoff passed (0m) -> HIGH risk
+        var passed = w.run("set-cutoff", created.bundleId(), null, "0");
+        assertEquals("HIGH", passed.view().get("riskLevel"));
     }
 }

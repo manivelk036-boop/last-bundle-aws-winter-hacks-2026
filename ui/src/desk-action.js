@@ -7,11 +7,14 @@ export function nextDeskAction({
 }) {
   const isBackup = Boolean(volunteer && volunteer !== 'A' && volunteer !== '-');
   if (status === 'OPEN') return { id: 'claim', label: 'Start pickup' };
-  if (status === 'NO_SHOW' && volunteer === 'A') {
+  if (status === 'NO_SHOW' && !isBackup) {
     if (!hasEligibleBackup) {
       return { id: 'extend-window', label: 'Confirm new window (+15 min)' };
     }
-    return { id: 'reassign', label: 'Assign backup' };
+    return { id: 'offer', label: 'Send offer to backup' };
+  }
+  if (status === 'AWAITING_ACCEPTANCE') {
+    return { id: 'offer-accept', label: 'Accept offer' };
   }
   if (status === 'CLAIMED' && isBackup) return { id: 'check-in', label: 'Confirm check-in' };
   if (status === 'COMPLETED') return { id: 'receipt', label: 'View receipt' };

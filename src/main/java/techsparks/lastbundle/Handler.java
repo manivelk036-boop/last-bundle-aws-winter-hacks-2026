@@ -13,14 +13,17 @@ import java.util.regex.Pattern;
 public final class Handler implements RequestStreamHandler {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = DynamoStore.JSON;
     private static final Pattern BUNDLE_ACTION_PATH =
-        Pattern.compile("^/api/bundles/([A-Za-z0-9-]+)/(state|reset|claim|check-in|reassign|pickup|extend-window|set-cutoff)$");
+        Pattern.compile("^/api/bundles/([A-Za-z0-9-]+)/(state|reset|claim|check-in|offer|offer-accept|offer-decline|reassign|pickup|extend-window|set-cutoff)$");
+    private static final Pattern BACKUP_AVAIL_PATH =
+        Pattern.compile("^/api/backups/([A-Za-z0-9-]+)/availability$");
     private static final Pattern SHIFT_ACTION_PATH =
         Pattern.compile("^/api/shifts/([A-Za-z0-9-]+)/(state|reset|claim|check-in|finish)$");
 
     private static final class Lazy {
         static final DynamoStore STORE = new DynamoStore();
-        static final Workflow APP = new Workflow(STORE, Clock.systemUTC(),
-            Math.max(2, Math.min(120, Long.parseLong(System.getenv().getOrDefault("CHECK_IN_SECONDS", "12")))));
+        static final long CHECK_IN_SEC = Math.max(2, Math.min(120, Long.parseLong(System.getenv().getOrDefault("CHECK_IN_SECONDS", "12"))));
+        static final long OFFER_SEC = Math.max(2, Math.min(120, Long.parseLong(System.getenv().getOrDefault("OFFER_SECONDS", Long.toString(CHECK_IN_SEC)))));
+        static final Workflow APP = new Workflow(STORE, Clock.systemUTC(), CHECK_IN_SEC, OFFER_SEC);
         static final Shifts SHIFTS = new Shifts(STORE, Clock.systemUTC());
     }
 
@@ -95,6 +98,28 @@ public final class Handler implements RequestStreamHandler {
             }
         }
 
+        var backupMatcher = BACKUP_AVAIL_PATH.matcher(path);
+        if (backupMatcher.matches()) {
+            if (!"POST".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+            if (body.length() > 2048) return error(413, "BODY_TOO_LARGE");
+            JsonNode args;
+            try {
+                args = JSON.readTree(body.isBlank() ? "{}" : body);
+                if (args == null || !args.isObject() || !args.has("available") || !args.path("available").isBoolean()) {
+                    return error(400, "INVALID_AVAILABILITY");
+                }
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                return error(400, "INVALID_JSON");
+            }
+            try {
+                var updated = Lazy.APP.setBackupAvailability(backupMatcher.group(1), args.path("available").asBoolean());
+                return new Reply(updated.code(), JSON.writeValueAsString(updated.body()));
+            } catch (RuntimeException | LinkageError e) {
+                System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
+                return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+            }
+        }
+
         if ("/api/bundles".equals(path)) {
             if ("GET".equals(method)) {
                 try {
@@ -124,7 +149,8 @@ public final class Handler implements RequestStreamHandler {
                         qty,
                         args.path("unit").asText(null),
                         args.path("pickup").asText(null),
-                        cutoffMins
+                        cutoffMins,
+                        args.path("neededBy").asText(null)
                     );
                     return new Reply(created.code(), JSON.writeValueAsString(created.body()));
                 } catch (RuntimeException | LinkageError e) {
@@ -158,7 +184,7 @@ public final class Handler implements RequestStreamHandler {
         if (matcher.matches()) {
             pathBundleId = matcher.group(1);
             action = matcher.group(2);
-        } else if (path.matches("^/api/(state|reset|claim|check-in|reassign|pickup|extend-window|set-cutoff)$")) {
+        } else if (path.matches("^/api/(state|reset|claim|check-in|offer|offer-accept|offer-decline|reassign|pickup|extend-window|set-cutoff)$")) {
             action = path.substring(5);
         } else {
             return error(404, "UNKNOWN_ROUTE");

@@ -14,7 +14,9 @@ import java.util.*;
 final class Workflow {
     static final String ID = "BLANKET-001";
     static final String CATALOG_KEY = "__CATALOG__";
+    static final String ROSTER_KEY = "__ROSTER__";
     static final int DEFAULT_CUTOFF_MINUTES = 14;
+    static final long APPROACHING_CUTOFF_MINUTES = 10L;
     static final long EXTEND_WINDOW_MINUTES = 15L;
 
     static final List<String> CATEGORIES = List.of(
@@ -28,13 +30,13 @@ final class Workflow {
         "Disaster Relief Kits"
     );
 
-    record BundleMeta(String id, String category, String itemName, int quantity, String unit, String pickup, int defaultCutoffMinutes) {}
+    record BundleMeta(String id, String category, String itemName, int quantity, String unit, String pickup, int defaultCutoffMinutes, String neededBy) {}
     record BackupVolunteer(String id, String label, int demoEtaMinutes, boolean available) {}
 
     static final List<BundleMeta> BUNDLES = List.of(
-        new BundleMeta("BLANKET-001", "Winter Essentials", "Blanket Bundle", 12, "blankets", "Winter Drive Desk", 14),
-        new BundleMeta("BLANKET-002", "Food Kits", "Sealed Food Kit", 8, "sealed shelf-stable boxes", "East Warming Center", 14),
-        new BundleMeta("BLANKET-003", "Hygiene Kits", "Hygiene Kit", 15, "kits", "South Transit Hub", 14)
+        new BundleMeta("BLANKET-001", "Winter Essentials", "Blanket Bundle", 12, "blankets", "Winter Drive Desk", 14, null),
+        new BundleMeta("BLANKET-002", "Food Kits", "Sealed Food Kit", 8, "sealed shelf-stable boxes", "East Warming Center", 14, "Community Pantry"),
+        new BundleMeta("BLANKET-003", "Hygiene Kits", "Hygiene Kit", 15, "kits", "South Transit Hub", 14, "Harbor Youth Center")
     );
 
     static final List<BackupVolunteer> BACKUPS = List.of(
@@ -42,8 +44,14 @@ final class Workflow {
         new BackupVolunteer("C", "Backup C · Omar (South)", 10, true)
     );
 
-    enum Status { OPEN, CLAIMED, CHECKED_IN, COMPLETED }
-    record Event(String type, String volunteer, long at) {}
+    enum Status { OPEN, CLAIMED, AWAITING_ACCEPTANCE, NO_SHOW, CHECKED_IN, COMPLETED }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Event(String type, String volunteer, long at, String detail) {
+        Event(String type, String volunteer, long at) {
+            this(type, volunteer, at, null);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record State(
@@ -61,38 +69,67 @@ final class Workflow {
         String unit,
         String pickup,
         Integer defaultCutoffMinutes,
-        List<String> catalogIds
+        List<String> catalogIds,
+        String neededBy,
+        String offerVolunteer,
+        long offerExpiresAt,
+        String offerOutcome,
+        String offerOutcomeReason,
+        List<String> unavailableBackups
     ) {
         State {
             events = events == null ? List.of() : List.copyOf(events);
             catalogIds = catalogIds == null ? List.of() : List.copyOf(catalogIds);
+            unavailableBackups = unavailableBackups == null ? List.of() : List.copyOf(unavailableBackups);
         }
         State(long revision, Status status, String volunteer, long deadline,
               String activeHash, String revokedHash, List<Event> events) {
-            this(revision, status, volunteer, deadline, activeHash, revokedHash, events, 0L, null, null, null, null, null, null, null);
+            this(revision, status, volunteer, deadline, activeHash, revokedHash, events, 0L,
+                null, null, null, null, null, null, null, null, null, 0L, null, null, null);
         }
         State(long revision, Status status, String volunteer, long deadline,
               String activeHash, String revokedHash, List<Event> events, long cutoffAt) {
-            this(revision, status, volunteer, deadline, activeHash, revokedHash, events, cutoffAt, null, null, null, null, null, null, null);
+            this(revision, status, volunteer, deadline, activeHash, revokedHash, events, cutoffAt,
+                null, null, null, null, null, null, null, null, null, 0L, null, null, null);
         }
         static State empty() {
-            return new State(0, Status.OPEN, "-", 0, "-", "-", List.of(), 0L, null, null, null, null, null, null, null);
+            return new State(0, Status.OPEN, "-", 0, "-", "-", List.of(), 0L,
+                null, null, null, null, null, null, null, null, null, 0L, null, null, null);
         }
-        State step(Status next, String holder, long expires, String codeHash, String oldHash, String event, long now, long nextCutoffAt) {
+        State transition(Status next, String holder, long expires, String codeHash, String oldHash,
+                         Event newEvent, long nextCutoffAt, String nextOfferVol, long nextOfferExpires,
+                         String nextOfferOutcome, String nextOfferReason) {
             var log = new ArrayList<>(events);
-            log.add(new Event(event, holder, now));
+            if (newEvent != null) log.add(newEvent);
             return new State(
                 revision + 1, next, holder, expires, codeHash, oldHash, log, nextCutoffAt,
-                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds
+                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds,
+                neededBy, nextOfferVol, nextOfferExpires, nextOfferOutcome, nextOfferReason, unavailableBackups
+            );
+        }
+        State step(Status next, String holder, long expires, String codeHash, String oldHash, String event, long now, long nextCutoffAt) {
+            return transition(
+                next, holder, expires, codeHash, oldHash,
+                new Event(event, holder, now, null), nextCutoffAt,
+                offerVolunteer, offerExpiresAt, offerOutcome, offerOutcomeReason
             );
         }
         State resetMetaPreserved() {
             return new State(
                 revision + 1, Status.OPEN, "-", 0, "-", "-", List.of(), 0L,
-                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds
+                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds,
+                neededBy, null, 0L, null, null, unavailableBackups
             );
         }
-        boolean missed(long now) { return status == Status.CLAIMED && now >= deadline; }
+        boolean missed(long now) {
+            return status == Status.NO_SHOW || (status == Status.CLAIMED && now >= deadline);
+        }
+        boolean hasActiveOffer(long now) {
+            return status == Status.AWAITING_ACCEPTANCE && now < offerExpiresAt;
+        }
+        boolean offerExpired(long now) {
+            return status == Status.AWAITING_ACCEPTANCE && now >= offerExpiresAt;
+        }
     }
 
     interface Store {
@@ -141,9 +178,11 @@ final class Workflow {
         String defaultUnit = builtin != null ? builtin.unit() : "blankets";
         String defaultPickup = builtin != null ? builtin.pickup() : "Winter Drive Desk";
         int defaultCutoff = builtin != null ? builtin.defaultCutoffMinutes() : DEFAULT_CUTOFF_MINUTES;
+        String defaultNeededBy = builtin != null ? builtin.neededBy() : null;
         if (s == null) {
-            return new BundleMeta(bundleId, defaultCategory, defaultItem, defaultQty, defaultUnit, defaultPickup, defaultCutoff);
+            return new BundleMeta(bundleId, defaultCategory, defaultItem, defaultQty, defaultUnit, defaultPickup, defaultCutoff, defaultNeededBy);
         }
+        String resolvedNeededBy = (s.neededBy() != null && !s.neededBy().isBlank()) ? s.neededBy() : defaultNeededBy;
         return new BundleMeta(
             bundleId,
             s.category() != null && !s.category().isBlank() ? s.category() : defaultCategory,
@@ -151,12 +190,14 @@ final class Workflow {
             s.quantity() != null && s.quantity() > 0 ? s.quantity() : defaultQty,
             s.unit() != null && !s.unit().isBlank() ? s.unit() : defaultUnit,
             s.pickup() != null && !s.pickup().isBlank() ? s.pickup() : defaultPickup,
-            s.defaultCutoffMinutes() != null && s.defaultCutoffMinutes() > 0 ? s.defaultCutoffMinutes() : defaultCutoff
+            s.defaultCutoffMinutes() != null && s.defaultCutoffMinutes() > 0 ? s.defaultCutoffMinutes() : defaultCutoff,
+            resolvedNeededBy
         );
     }
 
     static boolean isKnownOrCreated(String bundleId, State s) {
-        if (CATALOG_KEY.equals(bundleId)) return false;
+        if (CATALOG_KEY.equals(bundleId) || ROSTER_KEY.equals(bundleId)) return false;
+        if (bundleId != null && bundleId.startsWith("SHIFT-")) return false;
         if (metaFor(bundleId) != null) return true;
         return s != null && s.revision() > 0 && s.itemName() != null && !s.itemName().isBlank();
     }
@@ -196,27 +237,68 @@ final class Workflow {
         return List.copyOf(ids);
     }
 
+    private Set<String> unavailableBackupIds() {
+        var roster = store.read(ROSTER_KEY);
+        if (roster == null || roster.unavailableBackups() == null || roster.unavailableBackups().isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(roster.unavailableBackups());
+    }
+
+    private boolean isBackupAvailable(BackupVolunteer backup, Set<String> unavailableIds) {
+        return backup != null && backup.available() && !unavailableIds.contains(backup.id());
+    }
+
+    Result setBackupAvailability(String backupId, boolean available) {
+        long now = clock.millis();
+        var backup = backupFor(backupId);
+        if (backup == null) {
+            return new Result(400, "INVALID_BACKUP_VOLUNTEER", null, null, null, now, null);
+        }
+        for (int retry = 0; retry < 8; retry++) {
+            var roster = store.read(ROSTER_KEY);
+            var set = new LinkedHashSet<>(roster.unavailableBackups());
+            if (available) set.remove(backup.id());
+            else set.add(backup.id());
+            var updated = new State(
+                roster.revision() + 1, Status.OPEN, "-", 0L, "-", "-", List.of(), 0L,
+                null, null, null, null, null, null, List.of(),
+                null, null, 0L, null, null, List.copyOf(set)
+            );
+            if (store.replace(ROSTER_KEY, roster.revision(), updated)) {
+                return new Result(200, "ROSTER_UPDATED", null, updated, null, now, Map.of(
+                    "id", backup.id(),
+                    "label", backup.label(),
+                    "available", available
+                ));
+            }
+        }
+        return new Result(409, "BUSY_RETRY", null, null, null, clock.millis(), null);
+    }
+
     private String conflictingBundleId(String targetBundleId, String volunteerId, long now, Map<String, State> snapshot) {
         List<String> ids = snapshot != null ? List.copyOf(snapshot.keySet()) : allBundleIds();
         for (var id : ids) {
             if (id.equals(targetBundleId)) continue;
             var other = snapshot != null ? snapshot.get(id) : store.read(id);
-            if (other == null || !volunteerId.equals(other.volunteer())) continue;
-            boolean isActive = (other.status() == Status.CLAIMED && !other.missed(now))
-                || other.status() == Status.CHECKED_IN;
-            if (isActive) return id;
+            if (other == null) continue;
+            boolean activeAssignment = volunteerId.equals(other.volunteer())
+                && ((other.status() == Status.CLAIMED && now < other.deadline()) || other.status() == Status.CHECKED_IN);
+            boolean activeOffer = other.hasActiveOffer(now) && volunteerId.equals(other.offerVolunteer());
+            if (activeAssignment || activeOffer) return id;
         }
         return null;
     }
 
     List<BackupOption> evaluateBackups(String targetBundleId, State targetState, long now, Map<String, State> snapshot) {
         long cutoff = effectiveCutoff(targetState, now);
+        var unavailableIds = unavailableBackupIds();
         var eligibleTemp = new ArrayList<BackupOption>();
         var excludedTemp = new ArrayList<BackupOption>();
 
         for (var b : BACKUPS) {
             String etaPrefix = "Demo ETA: " + b.demoEtaMinutes() + " min";
-            if (!b.available()) {
+            if (!isBackupAvailable(b, unavailableIds)) {
                 excludedTemp.add(new BackupOption(
                     b.id(), b.label(), b.demoEtaMinutes(), false, false, null, null,
                     etaPrefix, "Marked unavailable on roster"
@@ -228,6 +310,13 @@ final class Workflow {
                 excludedTemp.add(new BackupOption(
                     b.id(), b.label(), b.demoEtaMinutes(), false, false, null, null,
                     etaPrefix, "Conflicting active pickup on " + conflictId
+                ));
+                continue;
+            }
+            if (now >= cutoff) {
+                excludedTemp.add(new BackupOption(
+                    b.id(), b.label(), b.demoEtaMinutes(), false, false, null, null,
+                    etaPrefix, "Pickup cutoff already passed"
                 ));
                 continue;
             }
@@ -261,6 +350,72 @@ final class Workflow {
         return ranked;
     }
 
+    private Map<String, String> evaluateRisk(String effectiveStatus, State state, long now, long cutoff, long remainingMinutes, boolean anyEligible) {
+        var r = new LinkedHashMap<String, String>();
+        if ("COMPLETED".equals(effectiveStatus)) {
+            r.put("riskLevel", "COMPLETED");
+            r.put("riskLabel", "Completed");
+            r.put("riskReason", "Pickup handoff completed once with verified audit record.");
+            r.put("riskNextAction", "Download code-free receipt");
+            return r;
+        }
+        boolean cutoffPassed = now >= cutoff;
+        boolean unresolvedOfferIssue = "NO_SHOW".equals(effectiveStatus)
+            && state.offerOutcome() != null
+            && List.of("DECLINED", "EXPIRED", "REJECTED").contains(state.offerOutcome());
+        if (cutoffPassed) {
+            r.put("riskLevel", "HIGH");
+            r.put("riskLabel", "High risk");
+            r.put("riskReason", "Pickup cutoff has passed (" + effectiveStatus.toLowerCase().replace('_', ' ') + ").");
+            r.put("riskNextAction", "Confirm a new pickup window (+15 min) or reset.");
+            return r;
+        }
+        if (unresolvedOfferIssue) {
+            r.put("riskLevel", "HIGH");
+            r.put("riskLabel", "High risk");
+            String reason = state.offerOutcomeReason() != null && !state.offerOutcomeReason().isBlank()
+                ? state.offerOutcomeReason()
+                : "Backup offer was declined or expired.";
+            r.put("riskReason", reason);
+            r.put("riskNextAction", anyEligible
+                ? "Select an eligible backup and send a new offer."
+                : "Confirm a new pickup window (+15 min).");
+            return r;
+        }
+        if ("NO_SHOW".equals(effectiveStatus) && !anyEligible) {
+            r.put("riskLevel", "HIGH");
+            r.put("riskLabel", "High risk");
+            r.put("riskReason", "No eligible backup can arrive before the " + remainingMinutes + "-min cutoff.");
+            r.put("riskNextAction", "Confirm a new pickup window (+15 min).");
+            return r;
+        }
+        if ("AWAITING_ACCEPTANCE".equals(effectiveStatus)) {
+            r.put("riskLevel", "MEDIUM");
+            r.put("riskLabel", "Medium risk");
+            r.put("riskReason", "Awaiting backup response before offer timer expires.");
+            r.put("riskNextAction", volunteerLabel(state.offerVolunteer()) + " must accept or decline before expiry.");
+            return r;
+        }
+        if (remainingMinutes <= APPROACHING_CUTOFF_MINUTES) {
+            r.put("riskLevel", "MEDIUM");
+            r.put("riskLabel", "Medium risk");
+            r.put("riskReason", "Pickup cutoff approaching (within " + APPROACHING_CUTOFF_MINUTES + "-min threshold, " + remainingMinutes + " min left).");
+            r.put("riskNextAction", "NO_SHOW".equals(effectiveStatus)
+                ? (anyEligible ? "Offer pickup to an eligible backup now." : "Confirm a new pickup window (+15 min).")
+                : "Complete check-in and handoff before cutoff.");
+            return r;
+        }
+        r.put("riskLevel", "LOW");
+        r.put("riskLabel", "Low risk");
+        r.put("riskReason", "NO_SHOW".equals(effectiveStatus)
+            ? "On track: eligible backup available within " + remainingMinutes + "-min cutoff."
+            : "Pickup is on track (" + remainingMinutes + " min before cutoff).");
+        r.put("riskNextAction", "NO_SHOW".equals(effectiveStatus)
+            ? "Offer pickup to recommended backup."
+            : ("OPEN".equals(effectiveStatus) ? "Start pickup claim." : "Continue active pickup flow."));
+        return r;
+    }
+
     Map<String, Object> stateView(String bundleId, State state, long now, Map<String, State> snapshot) {
         var meta = resolveMeta(bundleId, state);
         long cutoff = effectiveCutoff(state, now);
@@ -269,6 +424,9 @@ final class Workflow {
         var optionMaps = new ArrayList<Map<String, Object>>(options.size());
         for (var opt : options) optionMaps.add(opt.toMap());
         boolean anyEligible = options.stream().anyMatch(BackupOption::eligible);
+        String effectiveStatus = state.offerExpired(now) ? "NO_SHOW"
+            : (state.missed(now) ? "NO_SHOW" : state.status().name());
+        var risk = evaluateRisk(effectiveStatus, state, now, cutoff, remainingMinutes, anyEligible);
 
         var s = new LinkedHashMap<String, Object>();
         s.put("bundle", bundleId);
@@ -278,10 +436,21 @@ final class Workflow {
         s.put("blankets", meta.quantity());
         s.put("unit", meta.unit());
         s.put("pickup", meta.pickup());
+        s.put("neededBy", meta.neededBy());
         s.put("defaultCutoffMinutes", meta.defaultCutoffMinutes());
-        s.put("status", state.missed(now) ? "NO_SHOW" : state.status().name());
+        s.put("status", effectiveStatus);
         s.put("volunteer", state.volunteer());
         s.put("volunteerLabel", volunteerLabel(state.volunteer()));
+        s.put("offerVolunteer", state.offerVolunteer());
+        s.put("offerVolunteerLabel", volunteerLabel(state.offerVolunteer()));
+        s.put("offerExpiresAt", state.offerExpiresAt());
+        s.put("offerOutcome", state.offerOutcome());
+        s.put("offerOutcomeReason", state.offerOutcomeReason());
+        s.put("approachingCutoffThresholdMinutes", APPROACHING_CUTOFF_MINUTES);
+        s.put("riskLevel", risk.get("riskLevel"));
+        s.put("riskLabel", risk.get("riskLabel"));
+        s.put("riskReason", risk.get("riskReason"));
+        s.put("riskNextAction", risk.get("riskNextAction"));
         s.put("deadline", state.deadline());
         s.put("cutoffAt", cutoff);
         s.put("cutoffRemainingMinutes", remainingMinutes);
@@ -297,6 +466,7 @@ final class Workflow {
             m.put("volunteer", ev.volunteer());
             m.put("volunteerLabel", volunteerLabel(ev.volunteer()));
             m.put("at", ev.at());
+            if (ev.detail() != null && !ev.detail().isBlank()) m.put("detail", ev.detail());
             eventViews.add(m);
         }
         s.put("events", eventViews);
@@ -318,12 +488,18 @@ final class Workflow {
     private final Store store;
     private final Clock clock;
     private final long ttl;
+    private final long offerTtl;
     private final SecureRandom random = new SecureRandom();
 
     Workflow(Store store, Clock clock, long checkInSeconds) {
+        this(store, clock, checkInSeconds, checkInSeconds);
+    }
+
+    Workflow(Store store, Clock clock, long checkInSeconds, long offerSeconds) {
         this.store = store;
         this.clock = clock;
         this.ttl = Math.multiplyExact(checkInSeconds, 1000);
+        this.offerTtl = Math.multiplyExact(offerSeconds, 1000);
     }
 
     static String digest(String code) {
@@ -353,19 +529,37 @@ final class Workflow {
         return "\"" + value.replace("\"", "\"\"") + "\"";
     }
 
-    private Map<String, State> readAllStates() {
+    private State materializeExpiredOfferIfNeeded(String bundleId, State s, long now) {
+        if (s == null || !s.offerExpired(now)) return s;
+        String expiredVol = s.offerVolunteer();
+        String reason = volunteerLabel(expiredVol) + " offer expired before acceptance";
+        var expiredNext = s.transition(
+            Status.NO_SHOW, "-", 0L, "-", s.revokedHash(),
+            new Event("OFFER_EXPIRED", expiredVol == null ? "-" : expiredVol, now, reason),
+            effectiveCutoff(s, now), expiredVol, 0L, "EXPIRED", reason
+        );
+        if (store.replace(bundleId, s.revision(), expiredNext)) {
+            return expiredNext;
+        }
+        return store.read(bundleId);
+    }
+
+    private Map<String, State> readAllStates(long now) {
         var ids = allBundleIds();
         var map = new LinkedHashMap<String, State>();
         for (var id : ids) {
             var st = store.read(id);
-            if (isKnownOrCreated(id, st)) map.put(id, st);
+            if (isKnownOrCreated(id, st)) {
+                map.put(id, materializeExpiredOfferIfNeeded(id, st, now));
+            }
         }
         return map;
     }
 
     Map<String, Object> listBundles() {
         long now = clock.millis();
-        var snapshot = readAllStates();
+        var unavailableIds = unavailableBackupIds();
+        var snapshot = readAllStates(now);
         var items = new ArrayList<Map<String, Object>>(snapshot.size());
         for (var entry : snapshot.entrySet()) {
             items.add(stateView(entry.getKey(), entry.getValue(), now, snapshot));
@@ -376,7 +570,7 @@ final class Workflow {
                 "id", b.id(),
                 "label", b.label(),
                 "demoEtaMinutes", b.demoEtaMinutes(),
-                "available", b.available()
+                "available", isBackupAvailable(b, unavailableIds)
             ));
         }
         var out = new LinkedHashMap<String, Object>();
@@ -389,6 +583,10 @@ final class Workflow {
     }
 
     Result createPickup(String category, String itemName, Integer quantity, String unit, String pickupLocation, Integer cutoffMinutes) {
+        return createPickup(category, itemName, quantity, unit, pickupLocation, cutoffMinutes, null);
+    }
+
+    Result createPickup(String category, String itemName, Integer quantity, String unit, String pickupLocation, Integer cutoffMinutes, String neededBy) {
         long now = clock.millis();
         String cat = category == null ? "" : category.trim();
         if (!CATEGORIES.contains(cat)) {
@@ -409,6 +607,13 @@ final class Workflow {
         if (normPickup.isEmpty() || normPickup.length() > 80) {
             return new Result(400, "INVALID_PICKUP_LOCATION", null, null, null, now, null);
         }
+        String normNeededBy = null;
+        if (neededBy != null && !neededBy.trim().isEmpty()) {
+            normNeededBy = neededBy.trim().replaceAll("\\s+", " ");
+            if (normNeededBy.length() > 80) {
+                return new Result(400, "INVALID_NEEDED_BY", null, null, null, now, null);
+            }
+        }
         int cutoff = cutoffMinutes == null ? DEFAULT_CUTOFF_MINUTES : cutoffMinutes;
         if (cutoff < 1 || cutoff > 120) {
             return new Result(400, "INVALID_CUTOFF_MINUTES", null, null, null, now, null);
@@ -423,7 +628,8 @@ final class Workflow {
 
             var initial = new State(
                 1L, Status.OPEN, "-", 0L, "-", "-", List.of(), now + cutoff * 60_000L,
-                cat, item, quantity, normUnit, normPickup, cutoff, List.of()
+                cat, item, quantity, normUnit, normPickup, cutoff, List.of(),
+                normNeededBy, null, 0L, null, null, List.of()
             );
             if (!store.replace(bundleId, 0L, initial)) continue;
 
@@ -431,7 +637,8 @@ final class Workflow {
             nextCatalogIds.add(bundleId);
             var nextCatalog = new State(
                 catalogState.revision() + 1, Status.OPEN, "-", 0L, "-", "-", List.of(), 0L,
-                null, null, null, null, null, null, nextCatalogIds
+                null, null, null, null, null, null, nextCatalogIds,
+                null, null, 0L, null, null, List.of()
             );
             if (store.replace(CATALOG_KEY, catalogState.revision(), nextCatalog)) {
                 return new Result(201, "CREATED", bundleId, initial, null, now, stateView(bundleId, initial, now, null));
@@ -456,10 +663,11 @@ final class Workflow {
         }
         long now = clock.millis();
         var sb = new StringBuilder();
-        sb.append("bundle_id,category,item_name,quantity,unit,pickup_location,cutoff_min,status,assigned_volunteer,last_recorded_utc\n");
+        sb.append("bundle_id,category,item_name,quantity,unit,pickup_location,needed_by,cutoff_min,status,assigned_volunteer,last_recorded_utc\n");
         for (var id : allBundleIds()) {
             var s = store.read(id);
             if (!isKnownOrCreated(id, s)) continue;
+            s = materializeExpiredOfferIfNeeded(id, s, now);
             var meta = resolveMeta(id, s);
             var events = s.events();
             String lastUtc = events.isEmpty()
@@ -471,12 +679,14 @@ final class Workflow {
             long remainingCutoff = Math.max(0L, Math.round((effectiveCutoff(s, now) - now) / 60_000.0));
             String status = s.missed(now) ? "NO_SHOW" : s.status().name();
             String label = volunteerLabel(s.volunteer());
+            String neededByText = meta.neededBy() != null && !meta.neededBy().isBlank() ? meta.neededBy() : "Not specified";
             sb.append(csvEscape(meta.id())).append(',')
               .append(csvEscape(meta.category())).append(',')
               .append(csvEscape(meta.itemName())).append(',')
               .append(meta.quantity()).append(',')
               .append(csvEscape(meta.unit())).append(',')
               .append(csvEscape(meta.pickup())).append(',')
+              .append(csvEscape(neededByText)).append(',')
               .append(remainingCutoff).append(',')
               .append(csvEscape(status)).append(',')
               .append(csvEscape(label)).append(',')
@@ -502,6 +712,9 @@ final class Workflow {
                 return new Result(404, "UNKNOWN_BUNDLE", bundleId, null, null, clock.millis(), null);
             }
             long now = clock.millis();
+            if (!"offer-accept".equals(path) && !"offer-decline".equals(path)) {
+                s = materializeExpiredOfferIfNeeded(bundleId, s, now);
+            }
             State next;
             String accepted;
             String issued = null;
@@ -519,26 +732,150 @@ final class Workflow {
                         ? s.defaultCutoffMinutes()
                         : resolveMeta(bundleId, s).defaultCutoffMinutes();
                     issued = token("A");
-                    next = s.step(
-                        Status.CLAIMED, "A", now + ttl, digest(issued), "-", "CLAIMED", now,
-                        now + cutoffMins * 60_000L
+                    next = s.transition(
+                        Status.CLAIMED, "A", now + ttl, digest(issued), "-",
+                        new Event("CLAIMED", "A", now, "Volunteer A claimed pickup"),
+                        now + cutoffMins * 60_000L, null, 0L, null, null
                     );
                     accepted = "CLAIMED";
                     break;
                 }
                 case "check-in":
-                    if (s.status() != Status.CLAIMED || !s.volunteer().equals(volunteer) || s.missed(now))
+                    if (s.status() != Status.CLAIMED || !s.volunteer().equals(volunteer) || now >= s.deadline())
                         return rejected(409, "CHECK_IN_NOT_AVAILABLE", bundleId, s, now);
                     next = s.step(Status.CHECKED_IN, volunteer, 0, s.activeHash(), s.revokedHash(), "CHECKED_IN", now, effectiveCutoff(s, now));
                     accepted = "CHECKED_IN";
                     break;
+                case "offer": {
+                    var backup = backupFor(volunteer);
+                    if (backup == null) return rejected(400, "INVALID_BACKUP_VOLUNTEER", bundleId, s, now);
+                    if (s.hasActiveOffer(now)) {
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "OFFER_ALREADY_PENDING",
+                            "An offer is already awaiting response", false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    if (!s.missed(now)) {
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "NO_REASSIGNABLE_NO_SHOW",
+                            "Pickup is not in missed check-in state", false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    var unavailableIds = unavailableBackupIds();
+                    if (!isBackupAvailable(backup, unavailableIds)) {
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "BACKUP_UNAVAILABLE",
+                            backup.label() + " is unavailable on roster", false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    String conflictId = conflictingBundleId(bundleId, backup.id(), now, null);
+                    if (conflictId != null) {
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "BACKUP_CONFLICT",
+                            backup.label() + " has conflicting active pickup on " + conflictId, false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    long cutoff = effectiveCutoff(s, now);
+                    if (now >= cutoff) {
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "PICKUP_CUTOFF_PASSED",
+                            "Pickup cutoff has already passed", false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    long etaMs = backup.demoEtaMinutes() * 60_000L;
+                    if (now + etaMs > cutoff) {
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "BACKUP_CANNOT_MAKE_CUTOFF",
+                            backup.label() + " cannot arrive before pickup cutoff", false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    // Atomically create pending offer AND revoke A's old code; zero replacement code issued yet.
+                    String revokedHash = !"-".equals(s.activeHash()) ? s.activeHash() : s.revokedHash();
+                    String detail = "Offered to " + backup.label() + "; previous pickup code revoked";
+                    next = s.transition(
+                        Status.AWAITING_ACCEPTANCE, "-", 0L, "-", revokedHash,
+                        new Event("OFFER_CREATED", backup.id(), now, detail),
+                        cutoff, backup.id(), now + offerTtl, null, null
+                    );
+                    accepted = "OFFER_CREATED";
+                    break;
+                }
+                case "offer-accept": {
+                    if (s.status() == Status.COMPLETED) return rejected(409, "ALREADY_COMPLETED", bundleId, s, now);
+                    if (s.status() == Status.CLAIMED && now < s.deadline()) {
+                        return rejected(409, "OFFER_ALREADY_ACCEPTED", bundleId, s, now);
+                    }
+                    if (s.offerExpired(now)) {
+                        var expiredState = materializeExpiredOfferIfNeeded(bundleId, s, now);
+                        return rejected(409, "OFFER_EXPIRED", bundleId, expiredState, now);
+                    }
+                    if (s.status() == Status.NO_SHOW && "EXPIRED".equals(s.offerOutcome())) {
+                        return rejected(409, "OFFER_EXPIRED", bundleId, s, now);
+                    }
+                    if (s.status() != Status.AWAITING_ACCEPTANCE) {
+                        return rejected(409, "NO_ACTIVE_OFFER", bundleId, s, now);
+                    }
+                    if (volunteer == null || !volunteer.equals(s.offerVolunteer())) {
+                        String reqVol = volunteer == null || volunteer.isBlank() ? "-" : volunteer.trim();
+                        return auditRejection(bundleId, s, now, reqVol, 403, "OFFER_VOLUNTEER_MISMATCH",
+                            "Only " + volunteerLabel(s.offerVolunteer()) + " can respond to this offer",
+                            false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    var backup = backupFor(volunteer);
+                    var unavailableIds = unavailableBackupIds();
+                    if (backup == null || !isBackupAvailable(backup, unavailableIds)) {
+                        String reason = volunteerLabel(volunteer) + " became unavailable before acceptance";
+                        return auditRejection(bundleId, s, now, volunteer, 409, "BACKUP_UNAVAILABLE",
+                            reason, true, "REJECTED", reason);
+                    }
+                    String conflictId = conflictingBundleId(bundleId, backup.id(), now, null);
+                    if (conflictId != null) {
+                        String reason = backup.label() + " became busy on " + conflictId + " before acceptance";
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "BACKUP_CONFLICT",
+                            reason, true, "REJECTED", reason);
+                    }
+                    long cutoff = effectiveCutoff(s, now);
+                    if (now >= cutoff) {
+                        String reason = "Pickup cutoff passed before acceptance";
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "PICKUP_CUTOFF_PASSED",
+                            reason, true, "REJECTED", reason);
+                    }
+                    long etaMs = backup.demoEtaMinutes() * 60_000L;
+                    if (now + etaMs > cutoff) {
+                        String reason = backup.label() + " can no longer arrive before pickup cutoff";
+                        return auditRejection(bundleId, s, now, backup.id(), 409, "BACKUP_CANNOT_MAKE_CUTOFF",
+                            reason, true, "REJECTED", reason);
+                    }
+                    issued = token(backup.id());
+                    next = s.transition(
+                        Status.CLAIMED, backup.id(), now + ttl, digest(issued), s.revokedHash(),
+                        new Event("OFFER_ACCEPTED", backup.id(), now, backup.label() + " accepted; replacement code issued"),
+                        cutoff, null, 0L, null, null
+                    );
+                    accepted = "OFFER_ACCEPTED";
+                    break;
+                }
+                case "offer-decline": {
+                    if (s.offerExpired(now)) {
+                        var expiredState = materializeExpiredOfferIfNeeded(bundleId, s, now);
+                        return rejected(409, "OFFER_EXPIRED", bundleId, expiredState, now);
+                    }
+                    if (s.status() == Status.NO_SHOW && "EXPIRED".equals(s.offerOutcome())) {
+                        return rejected(409, "OFFER_EXPIRED", bundleId, s, now);
+                    }
+                    if (s.status() != Status.AWAITING_ACCEPTANCE) {
+                        return rejected(409, "NO_ACTIVE_OFFER", bundleId, s, now);
+                    }
+                    if (volunteer == null || !volunteer.equals(s.offerVolunteer())) {
+                        String reqVol = volunteer == null || volunteer.isBlank() ? "-" : volunteer.trim();
+                        return auditRejection(bundleId, s, now, reqVol, 403, "OFFER_VOLUNTEER_MISMATCH",
+                            "Only " + volunteerLabel(s.offerVolunteer()) + " can decline this offer",
+                            false, s.offerOutcome(), s.offerOutcomeReason());
+                    }
+                    String reason = volunteerLabel(volunteer) + " declined the backup offer";
+                    next = s.transition(
+                        Status.NO_SHOW, "-", 0L, "-", s.revokedHash(),
+                        new Event("OFFER_DECLINED", volunteer, now, reason),
+                        effectiveCutoff(s, now), volunteer, 0L, "DECLINED", reason
+                    );
+                    accepted = "OFFER_DECLINED";
+                    break;
+                }
                 case "reassign": {
                     var backup = backupFor(volunteer);
                     if (backup == null) return rejected(400, "INVALID_BACKUP_VOLUNTEER", bundleId, s, now);
-                    if (!backup.available()) return rejected(409, "BACKUP_UNAVAILABLE", bundleId, s, now);
+                    var unavailableIds = unavailableBackupIds();
+                    if (!isBackupAvailable(backup, unavailableIds)) return rejected(409, "BACKUP_UNAVAILABLE", bundleId, s, now);
                     if (!"A".equals(s.volunteer()) || !s.missed(now))
                         return rejected(409, "NO_REASSIGNABLE_NO_SHOW", bundleId, s, now);
-                    // Re-check conflicting active pickups and cutoff eligibility on assignment.
                     String conflictId = conflictingBundleId(bundleId, backup.id(), now, null);
                     if (conflictId != null) return rejected(409, "BACKUP_CONFLICT", bundleId, s, now);
                     long cutoff = effectiveCutoff(s, now);
@@ -564,7 +901,7 @@ final class Workflow {
                     } catch (NumberFormatException e) {
                         return rejected(400, "INVALID_CUTOFF_MINUTES", bundleId, s, now);
                     }
-                    if (minutes < 1 || minutes > 120) return rejected(400, "INVALID_CUTOFF_MINUTES", bundleId, s, now);
+                    if (minutes < 0 || minutes > 120) return rejected(400, "INVALID_CUTOFF_MINUTES", bundleId, s, now);
                     long nextCutoff = now + minutes * 60_000L;
                     next = s.step(s.status(), s.volunteer(), s.deadline(), s.activeHash(), s.revokedHash(), "CUTOFF_UPDATED", now, nextCutoff);
                     accepted = "CUTOFF_UPDATED";
@@ -589,6 +926,31 @@ final class Workflow {
         }
         var latest = store.read(bundleId);
         return rejected(409, "BUSY_RETRY", bundleId, latest, clock.millis());
+    }
+
+    private Result auditRejection(String bundleId, State s, long now, String auditVolunteer,
+                                  int httpStatus, String outcome, String reason,
+                                  boolean moveToNoShow, String nextOfferOutcome, String nextOfferReason) {
+        for (int retry = 0; retry < 4; retry++) {
+            var curr = retry == 0 ? s : store.read(bundleId);
+            Status targetStatus = moveToNoShow ? Status.NO_SHOW : curr.status();
+            String targetHolder = moveToNoShow ? "-" : curr.volunteer();
+            long targetDeadline = moveToNoShow ? 0L : curr.deadline();
+            String targetActiveHash = moveToNoShow ? "-" : curr.activeHash();
+            long targetOfferExpires = moveToNoShow ? 0L : curr.offerExpiresAt();
+            var next = curr.transition(
+                targetStatus, targetHolder, targetDeadline, targetActiveHash, curr.revokedHash(),
+                new Event("OFFER_REJECTED", auditVolunteer, now, reason),
+                effectiveCutoff(curr, now),
+                moveToNoShow ? curr.offerVolunteer() : curr.offerVolunteer(),
+                targetOfferExpires, nextOfferOutcome, nextOfferReason
+            );
+            if (store.replace(bundleId, curr.revision(), next)) {
+                return new Result(httpStatus, outcome, bundleId, next, null, now, stateView(bundleId, next, now, null));
+            }
+        }
+        var latest = store.read(bundleId);
+        return new Result(httpStatus, outcome, bundleId, latest, null, clock.millis(), stateView(bundleId, latest, clock.millis(), null));
     }
 
     private Result rejected(int status, String outcome, String bundleId, State state, long now) {
