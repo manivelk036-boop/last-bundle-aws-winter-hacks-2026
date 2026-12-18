@@ -67,8 +67,6 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const [tileError, setTileError] = useState(false);
-  const [tilesLoaded, setTilesLoaded] = useState(false);
-  const [retryCount, setRetryCount] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [mode, setModeState] = useState('osm'); // 'osm' | 'satellite' | 'google'
   const tileLayersRef = useRef(null);
@@ -91,26 +89,15 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
     let errors = 0;
     const onTileError = () => { errors += 1; if (errors >= 4) setTileError(true); };
-    const onTileLoad = () => { errors = 0; setTileError(false); setTilesLoaded(true); };
+    const onTileLoad = () => { errors = 0; setTileError(false); };
     street.on('tileerror', onTileError); satellite.on('tileerror', onTileError);
     street.on('tileload', onTileLoad); satellite.on('tileload', onTileLoad);
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
-    // Container may have been hidden/animating on first paint, or resized
-    // by the preview viewer / phone rotation. Keep Leaflet's size in sync.
-    const timers = [60, 300, 900].map((ms) => window.setTimeout(() => map.invalidateSize(), ms));
-    let observer = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => map.invalidateSize());
-      observer.observe(containerRef.current);
-    }
-    const loadTimer = window.setTimeout(() => {
-      setTilesLoaded((loaded) => { if (!loaded) setTileError(true); return loaded; });
-    }, 8000);
+    // Container may have been hidden/animating on first paint.
+    const timer = window.setTimeout(() => map.invalidateSize(), 60);
     return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
-      window.clearTimeout(loadTimer);
-      observer?.disconnect();
+      window.clearTimeout(timer);
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -133,21 +120,6 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
     if (!map.hasLayer(wanted)) wanted.addTo(map);
   }
 
-  function retryTiles() {
-    const map = mapRef.current;
-    const layers = tileLayersRef.current;
-    setTileError(false);
-    setTilesLoaded(false);
-    setRetryCount((count) => count + 1);
-    if (!map || !layers) return;
-    const active = mode === 'satellite' ? layers.satellite : layers.street;
-    if (map.hasLayer(active)) map.removeLayer(active);
-    window.setTimeout(() => { active.addTo(map); map.invalidateSize(); }, 60);
-    window.setTimeout(() => {
-      setTilesLoaded((loaded) => { if (!loaded) setTileError(true); return loaded; });
-    }, 8000);
-  }
-
   function locateMe(onFound) {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -155,32 +127,19 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
       mapRef.current?.setView([point.latitude, point.longitude], Math.max(mapRef.current.getZoom(), 15));
       if (layerRef.current) {
         L.circleMarker([point.latitude, point.longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 })
-          .addTo(layerRef.current).bindPopup('You are here').openPopup();
+          .addTo(layerRef.current).bindPopup('Neenga inga irukeenga').openPopup();
       }
       onFound?.(point);
     }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
   }
 
-  return { mapRef, layerRef, tileError, tilesLoaded, retryTiles, retryCount, expanded, setExpanded, locateMe, mode, setMode };
+  return { mapRef, layerRef, tileError, expanded, setExpanded, locateMe, mode, setMode };
 }
 
 // Wrapper: OSM | Satellite | Google toggle + expand/locate + offline
 // fallback. googlePoint must already be privacy-safe (approx pre-accept).
 function MapShell({ className, containerRef, base, label, onLocate, googlePoint, googleZoom = 15, googleNote }) {
-  const [googleLoaded, setGoogleLoaded] = useState(false);
-  const [googleTimedOut, setGoogleTimedOut] = useState(false);
-  const [googleRetry, setGoogleRetry] = useState(0);
   const googleUrl = googleMapsEmbedUrl(googlePoint, { zoom: googleZoom });
-  const fallbackPoint = normalizeCoordinates(googlePoint) || DEFAULT_MAP_CENTER;
-  const osmUrl = `https://www.openstreetmap.org/?mlat=${fallbackPoint.latitude}&mlon=${fallbackPoint.longitude}#map=${googleZoom}/${fallbackPoint.latitude}/${fallbackPoint.longitude}`;
-  const googleOpenUrl = googleMapsDirectionsUrl(fallbackPoint);
-  useEffect(() => {
-    setGoogleLoaded(false);
-    setGoogleTimedOut(false);
-    if (base.mode !== 'google') return undefined;
-    const timer = window.setTimeout(() => setGoogleTimedOut(true), 8000);
-    return () => window.clearTimeout(timer);
-  }, [base.mode, googleUrl, googleRetry]);
   const isGoogle = base.mode === 'google' && googleUrl;
   const modes = [
     ['osm', 'OpenStreetMap'],
@@ -209,53 +168,28 @@ function MapShell({ className, containerRef, base, label, onLocate, googlePoint,
       {isGoogle && (
         <>
           <iframe
-            key={`${googleUrl}-${googleRetry}`}
             className={`rw-map rw-google-frame ${className}`}
             title={`${label} — Google Map`}
             src={googleUrl}
-            loading="eager"
+            loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
             allowFullScreen
-            onLoad={() => { setGoogleLoaded(true); setGoogleTimedOut(false); }}
           />
-          {googleTimedOut && !googleLoaded && (
-            <div className="rw-map-fallback" role="status">
-              <strong>Google Map is taking too long to load.</strong>
-              <span>Your viewer or network may be blocking embedded maps. The OpenStreetMap view works without an API key.</span>
-              <span className="rw-map-fallback-actions">
-                <button type="button" onClick={() => setGoogleRetry((count) => count + 1)}>Retry Google Map</button>
-                <button type="button" onClick={() => base.setMode('osm')}>Use OpenStreetMap</button>
-                <a href={osmUrl} target="_blank" rel="noreferrer">Open in OpenStreetMap</a>
-                {googleOpenUrl && <a href={googleOpenUrl} target="_blank" rel="noreferrer">Open in Google Maps</a>}
-              </span>
-            </div>
-          )}
           <p className="rw-map-note rw-google-note">
-            {googleNote || 'Google Map embed (free, no API key). Internet is required; only one Google pin is shown — the colour pins and area circle are on OpenStreetMap.'}
+            {googleNote || 'Google Map embed (free, API key illa). Internet venum; orey oru Google pin dhaan theriyum — namma colour pins + area circle OpenStreetMap-la dhaan.'}
           </p>
         </>
       )}
       {!isGoogle && (
         <div className="rw-map-tools">
-          <button type="button" className="rw-map-tool" onClick={() => base.locateMe(onLocate)} title="My location">◎ Locate</button>
-          <button type="button" className="rw-map-tool" onClick={() => base.setExpanded(!base.expanded)} title="Larger map">
+          <button type="button" className="rw-map-tool" onClick={() => base.locateMe(onLocate)} title="En location">◎ Locate</button>
+          <button type="button" className="rw-map-tool" onClick={() => base.setExpanded(!base.expanded)} title="Periya map">
             {base.expanded ? '✕ Close' : '⛶ Expand'}
           </button>
         </div>
       )}
-      {!isGoogle && !base.tilesLoaded && !base.tileError && (
-        <p className="rw-map-loading" role="status">Loading live map…</p>
-      )}
       {base.tileError && !isGoogle && (
-        <div className="rw-map-offline" role="status">
-          <strong>Live map tiles could not load.</strong>
-          <span>Check your internet connection, or open this area in a maps app. Pin and area details are still below.</span>
-          <span className="rw-map-fallback-actions">
-            <button type="button" onClick={base.retryTiles}>Retry map</button>
-            <a href={osmUrl} target="_blank" rel="noreferrer">Open in OpenStreetMap</a>
-            {googleOpenUrl && <a href={googleOpenUrl} target="_blank" rel="noreferrer">Open in Google Maps</a>}
-          </span>
-        </div>
+        <p className="rw-map-offline" role="status">Map tiles load aagala — internet check pannunga. Pins + area details keela iruku.</p>
       )}
     </div>
   );
@@ -276,7 +210,7 @@ function fitToPoints(map, points, maxZoom = 15) {
 
 // Place search (OpenStreetMap Nominatim, free/no key). Debounced 700ms,
 // cached + rate-limited in geocode.js; failure never blocks manual pinning.
-export function PlaceSearch({ onPick, placeholder = 'Search for a place — Egmore, Madurai, London…' }) {
+export function PlaceSearch({ onPick, placeholder = 'Place search pannunga — Egmore, Madurai, London…' }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [message, setMessage] = useState('');
@@ -296,7 +230,7 @@ export function PlaceSearch({ onPick, placeholder = 'Search for a place — Egmo
       if (outcome.aborted) return;
       setResults(outcome.results);
       setMessage(outcome.ok
-        ? (outcome.results.length ? '' : 'That place was not found — check the spelling, or click the map.')
+        ? (outcome.results.length ? '' : 'Andha place kedakala — spelling check pannunga, illana map-la click pannunga.')
         : outcome.error);
     }, 700);
     return () => window.clearTimeout(timer);
@@ -313,7 +247,7 @@ export function PlaceSearch({ onPick, placeholder = 'Search for a place — Egmo
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
-      {busy && <p className="rw-map-note" role="status">Searching for the place…</p>}
+      {busy && <p className="rw-map-note" role="status">Place theduren…</p>}
       {results.length > 0 && (
         <ul className="rw-place-results">
           {results.map((result) => (
@@ -359,7 +293,7 @@ export function PinPicker({ latitude, longitude, onChange }) {
         latitude: event.latlng.lat.toFixed(6),
         longitude: event.latlng.lng.toFixed(6),
       });
-      setGeoMessage('Pin placed. Drag it to adjust.');
+      setGeoMessage('Pin set aayiduchu. Drag panni adjust pannalam.');
     };
     map.on('click', handleClick);
     return () => map.off('click', handleClick);
@@ -392,19 +326,19 @@ export function PinPicker({ latitude, longitude, onChange }) {
 
   function useMyLocation() {
     if (!navigator.geolocation) {
-      setGeoMessage('Location is not available in this browser. Click the map to place the pin.');
+      setGeoMessage('Indha browser-la location illa. Map-la click panni pin podunga.');
       return;
     }
-    setGeoMessage('Getting your location…');
+    setGeoMessage('Location edukkuren…');
     navigator.geolocation.getCurrentPosition(
       (position) => {
         onChange({
           latitude: position.coords.latitude.toFixed(6),
           longitude: position.coords.longitude.toFixed(6),
         });
-        setGeoMessage('Your location is pinned. Drag it to the pickup spot.');
+        setGeoMessage('Unga location pin aayiduchu. Pickup spot-ku drag pannunga.');
       },
-      () => setGeoMessage('Location permission was not granted. Click the map to place the pin, or type the coordinates.'),
+      () => setGeoMessage('Location permission kedakala. Map-la click panni pin podunga, illana coordinates type pannunga.'),
       { enableHighAccuracy: true, timeout: 10000 },
     );
   }
@@ -419,28 +353,28 @@ export function PinPicker({ latitude, longitude, onChange }) {
         Exact map pin (optional) — privacy shield
       </span>
       <p className="rw-map-hint">
-        Click the map to place the pin. The exact pin is shown only to the
-        volunteer who accepts; before that, only an approximate ~500 m area is visible.
+        Map-la click panni pin podunga. Exact pin accept pannina volunteer-ku mattum;
+        adhuku munnaadi ~500 m approximate area dhaan theriyum.
       </p>
       <PlaceSearch onPick={(place) => {
         onChange({ latitude: place.latitude.toFixed(6), longitude: place.longitude.toFixed(6) });
-        setGeoMessage(`${place.shortLabel} — pin placed. Drag it to the exact spot.`);
+        setGeoMessage(`${place.shortLabel} — pin set aayiduchu. Exact spot-ku drag pannunga.`);
       }} />
       <MapShell
         className="rw-map-picker" containerRef={containerRef} base={base} label="Pickup pin map"
         googlePoint={point || DEFAULT_MAP_CENTER} googleZoom={point ? 15 : DEFAULT_MAP_ZOOM}
-        googleNote="Google Map is for viewing only — click OpenStreetMap to place the pin. Free embed, no API key, internet required."
+        googleNote="Google Map paaka mattum dhaan — pin set panna OpenStreetMap-la click pannunga. Free embed, API key illa, internet venum."
       />
       <div className="rw-map-controls">
         <button type="button" className="rw-btn rw-btn-small" onClick={useMyLocation}>
-          Use my location
+          En location use pannu
         </button>
         <button
           type="button" className="rw-btn rw-btn-small rw-btn-ghost"
           disabled={!latitude && !longitude}
-          onClick={() => { onChange({ latitude: '', longitude: '' }); setGeoMessage('Pin cleared.'); }}
+          onClick={() => { onChange({ latitude: '', longitude: '' }); setGeoMessage('Pin clear aayiduchu.'); }}
         >
-          Clear pin
+          Pin clear pannu
         </button>
       </div>
       <div className="rw-form-row">
@@ -459,8 +393,8 @@ export function PinPicker({ latitude, longitude, onChange }) {
           />
         </label>
       </div>
-      {halfPin && <p className="rw-map-error">Enter both latitude and longitude, or leave both empty.</p>}
-      {invalidPin && <p className="rw-map-error">Those coordinates are invalid — latitude -90 to 90, longitude -180 to 180.</p>}
+      {halfPin && <p className="rw-map-error">Latitude + longitude rendu-me podunga, illana rendu-me empty vidunga.</p>}
+      {invalidPin && <p className="rw-map-error">Coordinates correct illa — latitude -90–90, longitude -180–180.</p>}
       {geoMessage && <p className="rw-map-note" role="status">{geoMessage}</p>}
     </div>
   );
@@ -515,14 +449,14 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
   return (
     <div className="rw-map-field">
       <PlaceSearch
-        placeholder="Map search — type any town or place…"
+        placeholder="Map search — endha oor/place venalum type pannunga…"
         onPick={(place) => mapRef.current?.setView([place.latitude, place.longitude], 14)}
       />
       <MapShell
         className="rw-map-desk" containerRef={containerRef} base={base} label="All pickups map"
         googlePoint={(pinned.find((entry) => entry.pickup.id === selectedId) || pinned[0])?.point || DEFAULT_MAP_CENTER}
         googleZoom={pinned.length ? 14 : DEFAULT_MAP_ZOOM}
-        googleNote="Google Map shows only the selected or first pickup pin (embed limit). See all colour pins on OpenStreetMap. Free embed, no API key."
+        googleNote="Google Map-la select panna / first pickup pin mattum dhaan theriyum (embed limit). Ella colour pins-um OpenStreetMap-la paarunga. Free embed, API key illa."
       />
       <div className="rw-map-legend" aria-label="Map legend">
         {Object.entries(STATUS_PIN_COLORS).map(([status, color]) => (
@@ -535,8 +469,8 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
       </div>
       <p className="rw-map-note">
         {pinned.length === 0
-          ? 'No pickups have a map pin yet — add a pin when creating a pickup and it will appear here. (Map defaults to Chennai)'
-          : `${pinned.length} / ${pickups.length} pickups are on the map. Click a pin to open that pickup.`}
+          ? 'Map pin oda pickup edhuvum innum illa — pickup create pannum podhu pin podunga, inga theriyum. (Map: Chennai default)'
+          : `${pinned.length} / ${pickups.length} pickups map-la iruku. Pin click panna andha pickup open aagum.`}
       </p>
     </div>
   );
@@ -581,7 +515,7 @@ export function VolunteerPickupMap({ pickup, accepted }) {
       }).addTo(layer);
       L.marker([approx.latitude, approx.longitude], { icon: approxIcon() })
         .addTo(layer)
-        .bindPopup('Approximate area — the exact address and pin are shown only after acceptance.');
+        .bindPopup('Approximate area — exact address + pin accept pannina dhaan theriyum.');
       map.setView([approx.latitude, approx.longitude], 14);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -592,7 +526,7 @@ export function VolunteerPickupMap({ pickup, accepted }) {
     return (
       <div className="rw-map-field">
         <p className="rw-map-note">
-          This pickup has no map pin — use the area hint{accepted ? ' and exact address' : ''}.
+          Indha pickup-ku map pin illa — area hint{accepted ? ' + exact address' : ''} vechu paarunga.
         </p>
         {directions && (
           <a className="rw-btn rw-btn-small rw-directions" href={directions} target="_blank" rel="noreferrer">
@@ -610,13 +544,13 @@ export function VolunteerPickupMap({ pickup, accepted }) {
         label={accepted ? 'Exact pickup location map' : 'Approximate pickup area map'}
         googlePoint={accepted ? exact : approx} googleZoom={accepted ? 15 : 14}
         googleNote={accepted
-          ? 'Google Map exact pin — shown only after acceptance. Free embed, no API key, internet required.'
-          : 'Google Map shows only the approximate area pin — the exact pin appears after acceptance. Free embed, no API key.'}
+          ? 'Google Map exact pin — accept pannina dhaan theriyum. Free embed, API key illa, internet venum.'
+          : 'Google Map-la approximate area pin mattum dhaan — exact pin accept pannina apram dhaan. Free embed, API key illa.'}
       />
       <p className="rw-map-note">
         {accepted
-          ? 'Exact pin — visible to you because you accepted. Do not share it with anyone else.'
-          : 'Approximate area only (~500 m). The exact pin is shown after acceptance.'}
+          ? 'Exact pin — neenga accept pannina dhaan idhu theriyum. Vera yaarkittayum share pannadhinga.'
+          : 'Approximate area mattum dhaan (~500 m). Exact pin accept pannina apram dhaan theriyum.'}
       </p>
       {accepted && (
         <a
