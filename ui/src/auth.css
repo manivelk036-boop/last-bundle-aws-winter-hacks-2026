@@ -142,3 +142,71 @@ button.lb-role-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px
 .lb-empty-guide strong { font-size: 17px; font-weight: 700; line-height: 1.35; }
 .lb-empty-guide p { font-size: 14.5px; font-weight: 400; line-height: 1.6; color: #4E5E55; margin: 0; }
 .lb-map-toggle-row { margin-top: 8px; }
+
+/* Split-screen login (brand panel + white card) */
+.lb-split { display:grid; grid-template-columns:1.05fr .95fr; min-height:100vh; font-family:"Plus Jakarta Sans","Hind Madurai",system-ui,sans-serif; color:#16261E; font-weight:400; }
+.lb-split-brand { position:relative; overflow:hidden; padding:44px 56px; color:#FAF6EE; display:flex; flex-direction:column;
+  background:radial-gradient(640px 420px at 110% -60px, rgba(245,201,123,.28), transparent 60%), radial-gradient(520px 520px at -140px 110%, rgba(46,139,87,.5), transparent 62%), linear-gradient(155deg,#0B3D2A,#0E4D33 55%,#08301F); }
+.lb-split-logo { align-self:flex-start; background:none; border:0; cursor:pointer; color:#FAF6EE; font:600 26px/1.2 "Plus Jakarta Sans",sans-serif; display:flex; align-items:center; gap:10px; padding:0; }
+.lb-split-logo em,.lb-split-cardbrand em { font-style:normal; color:#F5C97B; }
+.lb-split-logo-mark { display:inline-grid; place-items:center; width:42px; height:42px; border-radius:12px; background:linear-gradient(145deg,#2E8B57,#14663C); color:#fff; font-size:20px; box-shadow:0 10px 24px rgba(0,0,0,.28); }
+.lb-split-logo-mark.is-small { width:34px; height:34px; border-radius:10px; font-size:16px; }
+.lb-split-eyebrow { margin:64px 0 14px; color:#F5C97B; font-size:12.5px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; }
+.lb-split-headline { margin:0; font-size:clamp(42px,4.6vw,68px); font-weight:800; line-height:1.06; letter-spacing:-.025em; }
+.lb-split-headline span { color:#F2B25C; font-style:italic; }
+.lb-split-sub { margin:20px 0 0; max-width:480px; font-size:16.5px; font-weight:400; line-height:1.65; color:rgba(250,246,238,.86); }
+.lb-glass-stage { position:relative; flex:1; min-height:230px; margin-top:26px; }
+.lb-glass-card { position:absolute; display:flex; align-items:center; gap:12px; padding:13px 16px; border-radius:16px;
+  background:rgba(250,246,238,.12); border:1px solid rgba(250,246,238,.28); backdrop-filter:blur(10px);
+  box-shadow:0 18px 40px rgba(0,0,0,.28); transform:rotate(-3deg); }
+.lb-glass-card.is-a { top:6px; right:8%; }
+.lb-glass-card.is-b { top:88px; right:26%; transform:rotate(2.5deg); }
+.lb-glass-card.is-c { top:170px; right:4%; transform:rotate(-2deg); }
+.lb-glass-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:12px; font-size:21px; background:rgba(250,246,238,.18); }
+.lb-glass-text strong { display:block; font-size:14.5px; font-weight:600; line-height:1.35; }
+.lb-glass-text small { display:block; font-size:12.5px; font-weight:400; color:rgba(250,246,238,.75); }
+.lb-glass-status { font-size:11.5px; font-weight:600; border-radius:999px; padding:4px 10px; background:rgba(167,232,195,.2); color:#A7E8C3; white-space:nowrap; }
+.lb-glass-status.is-gold { background:rgba(245,201,123,.22); color:#F5C97B; }
+.lb-glass-status.is-teal { background:rgba(125,211,252,.2); color:#7DD3FC; }
+.lb-split-trust { list-style:none; display:flex; flex-wrap:wrap; gap:10px; padding:0; margin:8px 0 0; }
+.lb-split-trust li { font-size:13.5px; font-weight:500; border:1px solid rgba(250,246,238,.3); border-radius:999px; padding:7px 14px; background:rgba(250,246,238,.08); }
+.lb-split-foot { margin:26px 0 0; font-size:11.5px; font-weight:500; letter-spacing:.22em; color:rgba(250,246,238,.6); }
+.lb-split-formside { background:radial-gradient(560px 380px at 100% 0, rgba(245,201,123,.3), transparent 60%),#FAF6EE; padding:34px 44px 48px; display:flex; flex-direction:column; align-items:center; }
+.lb-split-topnote { align-self:flex-end; margin:0 0 20px; font-size:11.5px; font-weight:500; letter-spacing:.2em; color:#8A7B5C; }
+.lb-split-card { width:100%; max-width:520px; background:#FFFDF8; border:1px solid #EDE4CF; border-radius:28px; padding:36px 40px 30px; box-shadow:0 30px 70px rgba(22,38,30,.14); }
+.lb-split-cardbrand { display:flex; align-items:center; gap:10px; font-size:21px; font-weight:600; color:#0E3524; margin-bottom:20px; }
+.lb-split-card h2 { margin:0; font-size:31px; font-weight:700; letter-spacing:-.02em; line-height:1.2; color:#12261C; }
+.lb-split-cardsub { margin:7px 0 20px; font-size:15px; font-weight:400; color:#5B6B62; }
+.lb-role-tabs { display:flex; gap:8px; background:#F3EDDC; border-radius:999px; padding:5px; }
+.lb-role-tab { flex:1; border:0; background:transparent; cursor:pointer; border-radius:999px; padding:10px 6px; font:600 14px/1.35 "Plus Jakarta Sans",sans-serif; color:#5B6B62; }
+.lb-role-tab.is-active.is-green { background:#14663C; color:#fff; box-shadow:0 8px 18px rgba(20,102,60,.3); }
+.lb-role-tab.is-active.is-gold { background:#D97706; color:#fff; box-shadow:0 8px 18px rgba(217,119,6,.3); }
+.lb-role-tab.is-active.is-teal { background:#0E7490; color:#fff; box-shadow:0 8px 18px rgba(14,116,144,.3); }
+.lb-split-rolejob { margin:12px 2px 18px; font-size:14px; font-weight:400; line-height:1.55; color:#5B6B62; }
+.lb-split-card .lb-auth-form input { border-radius:14px; padding:14px 15px; background:#F4F7F2; border-color:#DCE5D8; }
+.lb-pass-row { display:flex; justify-content:space-between; align-items:center; }
+.lb-forgot { background:none; border:0; cursor:pointer; color:#14663C; font:500 13px "Plus Jakarta Sans",sans-serif; padding:0; }
+.lb-auth-notice { background:#FFFBEB; border:1px solid #F5C97B; color:#92400E; border-radius:12px; padding:11px 14px; font-size:13.5px; font-weight:400; line-height:1.55; margin:0; }
+.lb-split-submit { border-radius:14px; padding:16px 18px; font-size:16.5px; }
+.lb-split-or { display:flex; align-items:center; gap:14px; margin:22px 0 14px; color:#A79B7E; font-size:13px; }
+.lb-split-or::before,.lb-split-or::after { content:""; flex:1; height:1px; background:#E4DEC9; }
+.lb-split-switch { text-align:center; margin:0; font-size:14.5px; font-weight:400; color:#5B6B62; }
+.lb-split-switch button { background:none; border:0; cursor:pointer; color:#14663C; font:600 14.5px "Plus Jakarta Sans",sans-serif; padding:0; }
+.lb-split-demo { margin-top:18px; text-align:center; }
+.lb-split-demo p { margin:0 0 10px; font-size:13.5px; font-weight:400; color:#5B6B62; }
+.lb-split-demo-row { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+.lb-demo-chip { cursor:pointer; border:1.5px dashed #CBBFA2; background:#FFFDF8; border-radius:999px; padding:9px 14px; font:600 13px "Plus Jakarta Sans",sans-serif; color:#14442D; }
+.lb-demo-chip:hover { border-color:#14663C; background:#F2F8F0; }
+.lb-split-secure { text-align:center; margin:20px 0 0; font-size:13px; font-weight:400; color:#7A6A4A; }
+.lb-split-copy { text-align:center; margin:8px 0 0; font-size:12.5px; font-weight:400; color:#A79B7E; }
+@media (max-width:920px){
+  .lb-split{grid-template-columns:1fr}
+  .lb-split-brand{padding:30px 24px 26px}
+  .lb-split-eyebrow{margin-top:30px}
+  .lb-glass-stage{min-height:196px}
+  .lb-glass-card.is-a{right:0}.lb-glass-card.is-b{right:12%}.lb-glass-card.is-c{right:0;top:140px}
+  .lb-split-formside{padding:24px 16px 40px}
+  .lb-split-card{padding:28px 22px 24px;border-radius:24px}
+  .lb-split-topnote{display:none}
+}
+@media (prefers-reduced-motion:reduce){.lb-glass-card{transform:none}}

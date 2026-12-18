@@ -2,173 +2,160 @@ import React, { useState } from 'react';
 import './workspace.css';
 import './auth.css';
 import { DEMO_ACCOUNTS, ROLES, demoLogin, logIn, signUp } from './auth.js';
-import { RoleCards, TourCards } from './Guide.jsx';
 
-// Role login page (#login). Pick who you are, then log in or create an
-// account for that role. Demo quick-login buttons use sample accounts and
-// are clearly labelled "Demo".
+// Split-screen role login (#login), inspired by modern split login layouts:
+// left deep-green brand panel with floating glass pickup cards, right cream
+// area with a big rounded white card. Original Last Bundle branding/copy.
+
+const GLASS_CARDS = [
+  { icon: '🧶', title: 'Blanket Bundle', meta: '12 blankets · Egmore', status: 'Recovered 1/1', tone: 'green', cls: 'is-a' },
+  { icon: '🧥', title: 'Winter Jackets', meta: '8 jackets · Vepery', status: 'Backup on the way', tone: 'gold', cls: 'is-b' },
+  { icon: '🍱', title: 'Food Kits', meta: '20 kits · Central', status: 'Address private', tone: 'teal', cls: 'is-c' },
+];
 
 export default function LoginPage({ onSignedIn, onBackToLanding, initialRole = 'coordinator' }) {
   const [role, setRole] = useState(ROLES[initialRole] ? initialRole : 'coordinator');
-  const [mode, setMode] = useState('login'); // 'login' | 'signup'
-  const [form, setForm] = useState({
-    name: '', contact: '', passcode: '', workspaceName: '', workspaceCode: '', city: '',
-  });
+  const [mode, setMode] = useState('login');
+  const [form, setForm] = useState({ name: '', contact: '', passcode: '', workspaceName: '', workspaceCode: '', city: '' });
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const meta = ROLES[role];
 
-  function pickRole(next) {
-    setRole(next);
-    setError('');
-  }
-
+  function pickRole(next) { setRole(next); setError(''); }
   function handleSubmit(event) {
     event.preventDefault();
     const result = mode === 'signup' ? signUp(role, form) : logIn(role, form);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!result.ok) { setError(result.error); return; }
     onSignedIn(result.session);
   }
-
   function handleDemo(demoRole) {
     const result = demoLogin(demoRole);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!result.ok) { setError(result.error); return; }
     onSignedIn(result.session);
   }
-
   const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
 
   return (
-    <div className="lb-login-shell">
-      <header className="rw-topbar">
-        <button type="button" className="rw-brand" onClick={onBackToLanding}>← Last Bundle</button>
-        <span className="rw-mode-pill">Log in</span>
-      </header>
-
-      <main className="lb-login-main">
-        <section className="lb-login-hero">
-          <p className="lb-login-eyebrow">Welcome to Last Bundle</p>
-          <h1>Who are you?</h1>
-          <p>
-            Pick your role. Each role has its own simple home page —
-            the coordinator runs the desk, the volunteer collects pickups,
-            and the donor requests and tracks a donation.
-          </p>
-        </section>
-
-        <RoleCards selectedRole={role} onPick={pickRole} />
-
-        <div className="lb-login-grid">
-          <section className="lb-login-card" aria-label={`${meta.label} login`}>
-            <h2>{meta.icon} {meta.label} {mode === 'signup' ? '— create account' : '— log in'}</h2>
-            <p className="lb-muted">{meta.job}</p>
-            <div className="lb-auth-tabs" role="tablist" aria-label="Log in or create account">
-              <button
-                type="button" role="tab" aria-selected={mode === 'login'}
-                className={mode === 'login' ? 'is-active' : ''}
-                onClick={() => { setMode('login'); setError(''); }}
-              >
-                Log in
-              </button>
-              <button
-                type="button" role="tab" aria-selected={mode === 'signup'}
-                className={mode === 'signup' ? 'is-active' : ''}
-                onClick={() => { setMode('signup'); setError(''); }}
-              >
-                Create account
-              </button>
+    <div className="lb-split">
+      <aside className="lb-split-brand" aria-label="About Last Bundle">
+        <button type="button" className="lb-split-logo" onClick={onBackToLanding}>
+          <span className="lb-split-logo-mark" aria-hidden="true">♥</span> Last<em>Bundle</em>
+        </button>
+        <p className="lb-split-eyebrow">Winter shelter dispatch</p>
+        <h1 className="lb-split-headline">One missed pickup.<br /><span>Not one missed winter.</span></h1>
+        <p className="lb-split-sub">
+          NGOs recover winter donation pickups before shelter closing — without
+          leaking the donor's address in a group chat, and without double handoffs.
+        </p>
+        <div className="lb-glass-stage" aria-hidden="true">
+          {GLASS_CARDS.map((c) => (
+            <div key={c.title} className={`lb-glass-card ${c.cls}`}>
+              <span className={`lb-glass-icon is-${c.tone}`}>{c.icon}</span>
+              <span className="lb-glass-text"><strong>{c.title}</strong><small>{c.meta}</small></span>
+              <span className={`lb-glass-status is-${c.tone}`}>{c.status}</span>
             </div>
+          ))}
+        </div>
+        <ul className="lb-split-trust">
+          <li>✓ Unlimited volunteers</li>
+          <li>✓ Address stays private</li>
+          <li>✓ Proof for every handoff</li>
+        </ul>
+        <p className="lb-split-foot">COORDINATORS · VOLUNTEERS · DONORS</p>
+      </aside>
 
-            <form className="lb-auth-form" onSubmit={handleSubmit}>
-              <label>
-                Your name
-                <input value={form.name} onChange={set('name')} placeholder="e.g. Priya" autoComplete="name" required />
-              </label>
-              <label>
-                Phone or email
-                <input
-                  value={form.contact} onChange={set('contact')}
-                  placeholder="e.g. +91 90000 00001 or priya@example.com"
-                  autoComplete="username" required
-                />
-              </label>
-              {role === 'coordinator' ? (
-                <>
-                  <label>
-                    Organisation / workspace name
-                    <small>You are creating the workspace. Volunteers and donors will join with its code.</small>
-                    <input
-                      value={form.workspaceName} onChange={set('workspaceName')}
-                      placeholder="e.g. Warm Hands Trust" autoComplete="organization" required
-                    />
-                  </label>
-                  <label>
-                    City / area
-                    <input value={form.city} onChange={set('city')} placeholder="e.g. Chennai" autoComplete="address-level2" />
-                  </label>
-                </>
-              ) : (
-                <label>
-                  Workspace code
-                  <small>Ask your coordinator for this code. Demo code: WARM-HANDS-TRUST</small>
-                  <input
-                    value={form.workspaceCode} onChange={set('workspaceCode')}
-                    placeholder="e.g. WARM-HANDS-TRUST" autoComplete="off" required
-                  />
-                </label>
-              )}
-              <label>
-                Passcode (4–8 digits)
-                <input
-                  type="password" inputMode="numeric" value={form.passcode}
-                  onChange={(e) => setForm({ ...form, passcode: e.target.value.replace(/\D/g, '').slice(0, 8) })}
-                  placeholder="••••" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required
-                />
-              </label>
-              {error && <p className="lb-auth-error" role="alert">{error}</p>}
-              <button type="submit" className={`lb-auth-submit is-${meta.tone}`}>
-                {mode === 'signup' ? `Create ${meta.label} account →` : `Log in as ${meta.label} →`}
+      <main className="lb-split-formside">
+        <p className="lb-split-topnote">A WARMER WINTER, TOGETHER.</p>
+        <section className="lb-split-card" aria-label={`${meta.label} login`}>
+          <div className="lb-split-cardbrand">
+            <span className="lb-split-logo-mark is-small" aria-hidden="true">♥</span>
+            <span>Last<em>Bundle</em></span>
+          </div>
+          <h2>{mode === 'signup' ? 'Create your account' : 'Welcome back!'}</h2>
+          <p className="lb-split-cardsub">
+            {mode === 'signup' ? 'Join Last Bundle in one minute.' : 'Log in to continue to Last Bundle.'}
+          </p>
+
+          <div className="lb-role-tabs" role="tablist" aria-label="Choose your role">
+            {Object.values(ROLES).map((r) => (
+              <button key={r.id} type="button" role="tab" aria-selected={role === r.id}
+                className={`lb-role-tab is-${r.tone}${role === r.id ? ' is-active' : ''}`}
+                onClick={() => pickRole(r.id)}>
+                <span aria-hidden="true">{r.icon}</span> {r.label}
               </button>
-            </form>
-          </section>
+            ))}
+          </div>
+          <p className="lb-split-rolejob">{meta.job}</p>
 
-          <section className="lb-login-card" aria-label="Demo quick login">
-            <h2>Try it in one tap</h2>
-            <p className="lb-muted">
-              Sample accounts with sample pickups, so you can see exactly how
-              each role works. Nothing here is real NGO data.
-            </p>
-            <div className="lb-demo-list">
-              {Object.values(ROLES).map((demoRole) => (
-                <button
-                  key={demoRole.id} type="button" className="lb-demo-btn"
-                  onClick={() => handleDemo(demoRole.id)}
-                >
-                  <span className="lb-demo-icon" aria-hidden="true">{demoRole.icon}</span>
-                  <span>
-                    <strong>Demo {demoRole.label} — {DEMO_ACCOUNTS[demoRole.id].name}</strong>
-                    <span>{demoRole.job}</span>
-                  </span>
-                  <span className="lb-demo-badge">Demo</span>
+          <form className="lb-auth-form" onSubmit={handleSubmit}>
+            <label>Your name
+              <input value={form.name} onChange={set('name')} placeholder="e.g. Priya" autoComplete="name" required />
+            </label>
+            <label>Email or phone
+              <input value={form.contact} onChange={set('contact')}
+                placeholder="e.g. priya@example.com or +91 90000 00001" autoComplete="username" required />
+            </label>
+            {role === 'coordinator' ? (
+              <>
+                <label>Organisation / workspace name
+                  <small>You create the workspace. Volunteers and donors join with its code.</small>
+                  <input value={form.workspaceName} onChange={set('workspaceName')}
+                    placeholder="e.g. Warm Hands Trust" autoComplete="organization" required />
+                </label>
+                <label>City / area
+                  <input value={form.city} onChange={set('city')} placeholder="e.g. Chennai" autoComplete="address-level2" />
+                </label>
+              </>
+            ) : (
+              <label>Workspace code
+                <small>Ask your coordinator for this code. Demo code: WARM-HANDS-TRUST</small>
+                <input value={form.workspaceCode} onChange={set('workspaceCode')}
+                  placeholder="e.g. WARM-HANDS-TRUST" autoComplete="off" required />
+              </label>
+            )}
+            <label>
+              <span className="lb-pass-row">Passcode (4–8 digits)
+                <button type="button" className="lb-forgot"
+                  onClick={() => setNotice('Demo login on this device: use a demo account below, or create a new account. Production password reset comes with AWS Cognito.')}>
+                  Forgot passcode?
+                </button>
+              </span>
+              <input type="password" inputMode="numeric" value={form.passcode}
+                onChange={(e) => setForm({ ...form, passcode: e.target.value.replace(/\D/g, '').slice(0, 8) })}
+                placeholder="••••" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required />
+            </label>
+            {notice && <p className="lb-auth-notice">{notice}</p>}
+            {error && <p className="lb-auth-error" role="alert">{error}</p>}
+            <button type="submit" className={`lb-auth-submit lb-split-submit is-${meta.tone}`}>
+              {mode === 'signup' ? `Create ${meta.label} account` : `Log in as ${meta.label}`} <span aria-hidden="true">→</span>
+            </button>
+          </form>
+
+          <div className="lb-split-or"><span>or</span></div>
+          <p className="lb-split-switch">
+            {mode === 'login' ? (
+              <>New to Last Bundle?{' '}
+                <button type="button" onClick={() => { setMode('signup'); setError(''); }}>Create {meta.label} account</button>
+              </>
+            ) : (
+              <>Already have an account?{' '}
+                <button type="button" onClick={() => { setMode('login'); setError(''); }}>Log in</button>
+              </>
+            )}
+          </p>
+          <div className="lb-split-demo">
+            <p>Try a demo account — sample data, nothing real:</p>
+            <div className="lb-split-demo-row">
+              {Object.values(ROLES).map((r) => (
+                <button key={r.id} type="button" className={`lb-demo-chip is-${r.tone}`} onClick={() => handleDemo(r.id)}>
+                  {r.icon} Demo {r.label} · {DEMO_ACCOUNTS[r.id].name}
                 </button>
               ))}
             </div>
-            <p className="lb-honest-note">
-              Demo login on this device. Production uses AWS Cognito.
-              Your account and session are saved only in this browser for now,
-              so the same phone or computer remembers you.
-            </p>
-          </section>
-        </div>
-
-        <div style={{ marginTop: 22 }}>
-          <TourCards />
-        </div>
+          </div>
+          <p className="lb-split-secure">🔒 Demo login on this device. Production accounts use AWS Cognito.</p>
+          <p className="lb-split-copy">Last Bundle — winter pickup recovery for NGOs</p>
+        </section>
       </main>
     </div>
   );
