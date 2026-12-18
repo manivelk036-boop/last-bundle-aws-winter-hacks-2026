@@ -70,6 +70,21 @@
   border-radius: 14px; padding: 13px 15px; font-size: 14px !important; font-weight: 400; line-height: 1.6; max-width: 540px;
 }
 .rw-onboard-form { position: relative; overflow: hidden; }
+/* Onboarding/lock forms: labels stack above full-width inputs (no overlap) */
+.rw-onboard-form, .rw-lock .rw-card { display: grid; gap: 14px; align-content: start; }
+.rw-onboard-form h2, .rw-lock .rw-card h1 { margin: 0; }
+.rw-onboard-form label, .rw-lock .rw-card label {
+  display: grid; gap: 6px; font-weight: 500; font-size: 14px; line-height: 1.45; color: var(--text);
+}
+.rw-onboard-form input, .rw-lock .rw-card input {
+  border: 1.5px solid var(--border-strong); border-radius: 12px; padding: 12px 13px;
+  background: #fff; color: var(--text); font-size: 16px; font-weight: 400; line-height: 1.45;
+  width: 100%; box-sizing: border-box;
+}
+.rw-onboard-form input:focus, .rw-lock .rw-card input:focus {
+  border-color: var(--forest); box-shadow: 0 0 0 4px rgba(29, 92, 62, 0.14); outline: none;
+}
+.rw-onboard-form .rw-btn-block { margin-top: 0; }
 .rw-onboard-form::before {
   content: ""; position: absolute; inset: 0 0 auto; height: 6px;
   background: linear-gradient(90deg, #14442D, #22724C, #F5C97B);
