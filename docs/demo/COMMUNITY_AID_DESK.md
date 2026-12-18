@@ -12,6 +12,14 @@
 | 1:30–1:50 | Show a School Supplies pickup, its code-free receipt or the pickup CSV, then switch to Volunteer Shifts. | Aid Pickups supports eight categories. Volunteer Shifts has its own claim, check-in, and finish flow. It issues no pickup codes and does not appear in the pickup CSV. |
 | 1:50–2:00 | Summarize what happens when no backup can arrive in time. | The coordinator sees the blocker and can explicitly extend the window. The app does not extend it automatically. |
 
+## Before recording or submitting
+
+- [ ] **Pin the version.** Use `git rev-parse --short HEAD` in the checkout you record. The filmed app must match `3b9d4c3` or a docs-only descendant for this walkthrough. Don't label the older single-pickup video as Community Aid Desk.
+- [ ] **Warm up the real stack.** Open the dispatch desk and wait for the pickup queue to load from SAM Local. Rehearse the missed check-in and backup selection once, then reset the **demo data only** before recording.
+- [ ] **Capture the outcome, not just clicks.** Show B excluded for an active assignment, C eligible before cutoff, the old code rejected, and the audit trail showing exactly one completion after the duplicate attempt. Crop out pickup codes, local credentials, and unrelated windows.
+- [ ] **Check the submission links.** Use the public reference for the tested app, add the matching public or unlisted YouTube video once uploaded, and open both links in a signed-out window. Keep the video under three minutes and show the local SAM component.
+- [ ] **Keep the fallback intact.** Don't present Backup Acceptance or risk badges as shipped until their own live SAM run passes. If the new branch is incomplete, record this checkpoint instead.
+
 ## Verification for this checkpoint
 
 The team's Windows run reported **11/11 Maven tests**, **7/7 UI tests**, a passing production build, and passing live SAM Local walkthroughs for deadline-aware reassignment, Aid Pickups, and Volunteer Shifts. The browser run checked desktop (1366 px) and mobile (390 px), pickup and shift persistence after reload, and category metadata in the pickup receipt and CSV. The local preview in that run was `http://127.0.0.1:5176/#dispatch`, backed by SAM on port `3001`. These are local addresses on the machine running the demo.
