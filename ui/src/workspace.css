@@ -295,10 +295,11 @@
   .rw-btn:hover, .rw-pickup:hover, .rw-roster li:hover { transform: none; }
 }
 
-/* Distinctive type: Fraunces display + Hind Madurai (Tamil + Latin) body */
+/* Type: Plus Jakarta Sans (Leo choice) + Hind Madurai Tamil fallback */
 .rw-shell { font-family: var(--font-sans); }
 .rw-hero h1, .rw-card h2, .rw-atrisk h2, .rw-stats strong, .rw-proof-grid strong,
-.rw-pickup-head strong, .rw-lock h1 { font-family: var(--font-display); letter-spacing: -0.01em; }
+.rw-hero h1, .rw-card h2, .rw-stats strong, .rw-proof-grid strong { font-weight: 800; letter-spacing: -0.025em; }
+.rw-pickup-head strong, .rw-lock h1 { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; }
 .rw-btn, .rw-status, .rw-shield, .rw-countdown, .rw-tabs button { font-family: var(--font-sans); }
 
 /* Filters, shifts, backup, lock */

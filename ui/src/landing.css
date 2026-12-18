@@ -1,13 +1,13 @@
 /* Last Bundle landing — warm cream, human, premium.
-   Fraunces display + Hind Madurai body. No generic AI fonts. */
+   Plus Jakarta Sans (Leo choice, GiveLocally-style) + Hind Madurai Tamil fallback. */
 .lb-shell {
   --cream: #fff6e9; --cream-2: #fdf0da; --ink: #17352a; --muted: #5c7268;
   --green: #2e9e4f; --green-deep: #14663c; --gold: #f2b544; --card: #fffdf6; --line: #ecdcc0;
   background: var(--cream); color: var(--ink);
-  font-family: "Hind Madurai", "Segoe UI", system-ui, sans-serif; overflow-x: clip;
+  font-family: "Plus Jakarta Sans", "Hind Madurai", "Segoe UI", system-ui, sans-serif; overflow-x: clip;
 }
 .lb-shell h1, .lb-shell h2, .lb-brand, .lb-proof-grid strong, .lb-step-num {
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-family: "Plus Jakarta Sans", "Hind Madurai", system-ui, sans-serif;
 }
 .lb-shell button { font-family: inherit; cursor: pointer; }
 .lb-nav {
@@ -15,7 +15,7 @@
   padding: 14px clamp(18px, 4vw, 56px); background: rgba(255,253,248,.94);
   backdrop-filter: blur(10px); border-bottom: 1px solid #f0e2c8;
 }
-.lb-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 27px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.lb-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 27px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .lb-brand em { font-style: normal; color: var(--green); }
 .lb-brand.is-small { font-size: 21px; }
 .lb-links { display: flex; gap: clamp(14px, 2.6vw, 38px); margin-left: auto; }
@@ -36,8 +36,8 @@
     linear-gradient(180deg,#fff8ec,var(--cream));
 }
 .lb-eyebrow { display: inline-flex; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 14px; color: var(--green-deep); box-shadow: 0 4px 14px rgba(140,100,40,.08); }
-.lb-hero h1 { margin: 22px 0 0; font-size: clamp(44px,5.6vw,82px); line-height: 1.04; letter-spacing: -.025em; font-weight: 700; color: #1b2e35; }
-.lb-hero h1 .lb-accent { display: block; color: var(--green); font-style: italic; font-weight: 600; }
+.lb-hero h1 { margin: 22px 0 0; font-size: clamp(42px,5.4vw,80px); line-height: 1.08; letter-spacing: -.032em; font-weight: 800; color: #1b2e35; }
+.lb-hero h1 .lb-accent { display: block; color: var(--green); font-style: italic; font-weight: 800; letter-spacing: -.03em; }
 .lb-hero h1 u { text-decoration-color: var(--gold); text-decoration-thickness: 5px; text-underline-offset: 7px; }
 .lb-sub { margin: 24px 0 0; font-size: clamp(17px,1.45vw,20.5px); line-height: 1.55; color: #46564f; max-width: 560px; }
 .lb-trust { display: flex; flex-wrap: wrap; gap: 10px 26px; list-style: none; margin: 28px 0 0; padding: 0; font-size: 17px; font-weight: 700; color: var(--green-deep); }
@@ -61,14 +61,14 @@
 .lb-phone { position: absolute; right: -6px; bottom: -26px; width: 218px; background: #fffdf8; border: 7px solid #1b2b33; border-radius: 36px; padding: 20px 14px 12px; box-shadow: 0 30px 60px rgba(20,40,35,.35); transform: rotate(2.5deg); font-size: 12px; color: var(--ink); }
 .lb-phone-notch { position: absolute; top: 7px; left: 50%; transform: translateX(-50%); width: 64px; height: 9px; border-radius: 99px; background: #1b2b33; }
 .lb-phone-head { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.lb-phone-head strong { display: block; font-family: "Fraunces",Georgia,serif; font-size: 15px; line-height: 1; }
+.lb-phone-head strong { display: block; font-family: "Plus Jakarta Sans","Hind Madurai",sans-serif; font-size: 15px; line-height: 1; }
 .lb-phone-head span { color: var(--muted); font-size: 10.5px; font-weight: 600; }
 .lb-phone-bell { margin-left: auto; color: var(--gold); font-size: 10px; }
 .lb-phone-search { margin-top: 12px; background: #f6efe0; border: 1px solid #eadfc6; border-radius: 99px; padding: 8px 13px; color: #8a7a5c; font-weight: 600; font-size: 11px; }
 .lb-phone-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; margin-top: 11px; }
 .lb-phone-stats div { background: var(--green); color: #fff; border-radius: 13px; padding: 8px 4px; text-align: center; }
 .lb-phone-stats div.is-alert { background: #e08a1e; }
-.lb-phone-stats strong { display: block; font-family: "Fraunces",Georgia,serif; font-size: 19px; line-height: 1; }
+.lb-phone-stats strong { display: block; font-family: "Plus Jakarta Sans","Hind Madurai",sans-serif; font-size: 19px; line-height: 1; }
 .lb-phone-stats span { font-size: 9.5px; font-weight: 700; letter-spacing: .04em; }
 .lb-phone-alert { margin-top: 11px; background: #fff3df; border: 1.5px solid #f2cf96; border-radius: 15px; padding: 10px 12px; }
 .lb-phone-alert strong { display: block; color: #9a5b08; font-size: 12.5px; }

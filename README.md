@@ -75,8 +75,8 @@ scripted winter demo kept separate and clearly labelled:
   restore it later, so clearing the browser does not lose NGO data. The
   backup contains exact pickup addresses, so the app warns clearly to
   keep it private; restore validates the file and confirms overwrite.
-- **Distinctive type**: Fraunces display serif for headings/numbers and
-  Hind Madurai (Tamil + Latin) for UI text, with Georgia/system fallbacks.
+- **Type**: Plus Jakarta Sans (ExtraBold headings, green italic accent)
+  with Hind Madurai in the stack for Tamil glyphs, system fallbacks.
 - **Demo mode (`#dispatch`)** remains synthetic-only and never touches real
   workspace data. The AWS pilot desks (`#pilot`, `#volunteer`) are unchanged.
 
