@@ -65,7 +65,7 @@ scripted winter demo kept separate and clearly labelled:
 - **Map with privacy shield**: Pickups can carry a map pin; volunteers see an approximate-area circle before accepting and the exact pin (with directions) only after. Map toggle: OpenStreetMap (default, free/no key) | Satellite | Google Map (free embed iframe, no API key/billing; approximate point pre-accept, exact only after; embed shows one Google marker, no custom pins/circle). The backend sync endpoints (`GET /api/health`, `POST`/`GET /api/workspace/pickups`) store the workspace list server-side and only ever return the redacted view — see [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
 - **Live deadline desk**: Countdown chips tick every 30 seconds, overdue
   and at-risk pickups highlight automatically, and accepted pickups past
-  their check-in deadline surface a "Volunteer varala" prompt to mark the
+  their check-in deadline surface a "Volunteer didn't arrive" prompt to mark the
   miss and offer a backup (in-app only; no fake notifications).
 - **Search & filter**: Find pickups by text, status, or category, sorted
   by deadline or newest first.
@@ -76,8 +76,9 @@ scripted winter demo kept separate and clearly labelled:
   restore it later, so clearing the browser does not lose NGO data. The
   backup contains exact pickup addresses, so the app warns clearly to
   keep it private; restore validates the file and confirms overwrite.
-- **Type**: Plus Jakarta Sans (ExtraBold headings, green italic accent)
-  with Hind Madurai in the stack for Tamil glyphs, system fallbacks.
+- **Type**: Plus Jakarta Sans with a clear weight hierarchy (400 body,
+  500 labels/meta, 600 buttons/nav, 700 section headings, 800 hero headline
+  only), with Hind Madurai kept in the stack only as a fallback font.
 - **Demo mode (`#dispatch`)** remains synthetic-only and never touches real
   workspace data. The AWS pilot desks (`#pilot`, `#volunteer`) are unchanged.
 
@@ -101,7 +102,7 @@ double-claim bundles, and lose missed check-ins with no recovery or proof.
 Last Bundle answers each drawback directly: **unlimited volunteers**,
 **1-minute start**, **privacy shield** (area hint only until acceptance,
 every reveal audited), **one-tap backup recovery** with instant code
-revocation, an **at-risk deadline desk**, **Tamil + English phone-first**
+revocation, an **at-risk deadline desk**, **clean English, phone-first**
 actions, WhatsApp-ready address-free share text, and a **proof pack**
 (receipt + CSV + audit) in the core product — not a paid tier. Full
 drawback-by-drawback comparison:
