@@ -26,7 +26,7 @@ git clone https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026.
 cd last-bundle-aws-winter-hacks-2026
 ```
 
-Open this project folder in Antigravity or VS Code. Run the SAM commands from this folder, not from `ui`.
+Open the folder that contains `template.yaml` in Antigravity or VS Code. If your download extracted into two nested folders, use the inner project folder. In the SAM terminal, `Test-Path .\template.yaml` should return `True`; run SAM from there, not from `ui`.
 
 Check the prerequisites once:
 ```powershell
@@ -36,6 +36,8 @@ java -version
 mvn --version
 node --version
 ```
+
+`docker version` should show both **Client** and **Server**. If only the client appears or Windows reports `dockerDesktopLinuxEngine` is missing, open Docker Desktop and wait for the Linux engine before starting SAM.
 
 JDK **17** (set `JAVA_HOME` to it), Maven 3.9+, and Node **22.12+** are recommended. Initial setup downloads public images and packages. There is no AWS sign-in, live cloud deployment, payment, or real AWS key needed.
 
