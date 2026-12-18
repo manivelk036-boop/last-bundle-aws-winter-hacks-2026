@@ -294,3 +294,23 @@
   .rw-btn, .rw-pickup, .rw-roster li { transition: none; }
   .rw-btn:hover, .rw-pickup:hover, .rw-roster li:hover { transform: none; }
 }
+
+/* Distinctive type: Fraunces display + Hind Madurai (Tamil + Latin) body */
+.rw-shell { font-family: var(--font-sans); }
+.rw-hero h1, .rw-card h2, .rw-atrisk h2, .rw-stats strong, .rw-proof-grid strong,
+.rw-pickup-head strong, .rw-lock h1 { font-family: var(--font-display); letter-spacing: -0.01em; }
+.rw-btn, .rw-status, .rw-shield, .rw-countdown, .rw-tabs button { font-family: var(--font-sans); }
+
+/* Filters, shifts, backup, lock */
+.rw-filters { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 10px 0 14px; }
+.rw-filters input, .rw-filters select { width: 100%; }
+.rw-filter-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.rw-shift { border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 12px; background: var(--surface); }
+.rw-shift.is-completed { opacity: .75; border-left: 5px solid var(--forest); }
+.rw-shift.is-cancelled { opacity: .6; border-left: 5px solid var(--danger); }
+.rw-shift.is-scheduled { border-left: 5px solid #E9A94E; }
+.rw-warn { background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-text); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.rw-lock { max-width: 440px; margin: 64px auto; padding: 0 20px; }
+.rw-lock .rw-card { text-align: left; }
+.rw-lock input { letter-spacing: .35em; text-align: center; font-size: 22px; }
+@media (max-width: 620px) { .rw-filter-row { grid-template-columns: 1fr; } }

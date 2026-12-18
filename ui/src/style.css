@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:ital,wght@0,600;1,600&display=swap');
 
 :root {
   --bg: #FAF6EE;
@@ -26,8 +25,8 @@
   --danger-text: #912018;
   --progress-bg: #EFEAE0;
   --progress-text: #274738;
-  --font-display: 'Poppins', 'Inter', system-ui, sans-serif;
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
 }
 

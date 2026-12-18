@@ -59,6 +59,24 @@ scripted winter demo kept separate and clearly labelled:
   (`STALE_CODE`), handoff verification completes exactly once (`1 / 1`,
   duplicates blocked), and receipts/CSV stay code-free and
   exact-address-free.
+- **Volunteer Shifts**: Create packing/delivery/shelter shifts with role,
+  date/time, area, and slots; assign/unassign roster volunteers and
+  complete, cancel, or reopen shifts — persisted with the workspace.
+- **Live deadline desk**: Countdown chips tick every 30 seconds, overdue
+  and at-risk pickups highlight automatically, and accepted pickups past
+  their check-in deadline surface a "Volunteer varala" prompt to mark the
+  miss and offer a backup (in-app only; no fake notifications).
+- **Search & filter**: Find pickups by text, status, or category, sorted
+  by deadline or newest first.
+- **Passcode lock**: Optional 4–8 digit coordinator passcode, stored only
+  as a salted SHA-256 hash (WebCrypto; clearly-labelled weaker fallback if
+  unavailable). This is a device lock, not account authentication.
+- **Backup export/import**: Download a full workspace JSON backup and
+  restore it later, so clearing the browser does not lose NGO data. The
+  backup contains exact pickup addresses, so the app warns clearly to
+  keep it private; restore validates the file and confirms overwrite.
+- **Distinctive type**: Fraunces display serif for headings/numbers and
+  Hind Madurai (Tamil + Latin) for UI text, with Georgia/system fallbacks.
 - **Demo mode (`#dispatch`)** remains synthetic-only and never touches real
   workspace data. The AWS pilot desks (`#pilot`, `#volunteer`) are unchanged.
 

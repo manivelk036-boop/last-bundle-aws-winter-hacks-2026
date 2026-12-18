@@ -62,8 +62,16 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
             <p className="hero-sub">
               A night shelter is waiting for blankets before closing. When volunteer A misses
               check-in, Last Bundle keeps the donor’s street address hidden until a backup accepts,
-              revokes A’s old code, and records one verified handoff in Amazon DynamoDB.
+              revokes A’s old code, and records one verified handoff — in Tamil + English,
+              on your phone, in one minute.
             </p>
+            <ul className="hero-points">
+              <li>Unlimited volunteers — no per-seat charge for adding backups</li>
+              <li>Privacy shield: exact address only after acceptance, reveal audited</li>
+              <li>Missed check-in → one-tap backup, old code revoked</li>
+              <li>Proof pack: receipt + CSV + audit, code-free</li>
+              <li>Shifts, passcode lock, backup export — your whole desk in one place</li>
+            </ul>
             <div className="hero-actions">
               <button
                 type="button"
@@ -143,11 +151,12 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
             <span className="section-tag">Pickup proof</span>
             <h2 id="proof-heading">Single-use verification built into the dispatch desk</h2>
             <p>
-              The live desk runs on React, Java 17 Lambda via AWS SAM, and strongly consistent
-              DynamoDB Local writes—so simultaneous redemption attempts never double-count a bundle.
+              The real workspace runs today on your device; the AWS SAM + Java 17 Lambda +
+              DynamoDB conditional-write backend is in this repo for multi-device scale —
+              simultaneous redemption attempts never double-count a bundle.
             </p>
             <button type="button" className="btn-forest-outline" onClick={onOpenDesk}>
-              Test this flow live in the dispatch desk
+              Try it in demo mode (synthetic data)
             </button>
           </div>
 
@@ -190,7 +199,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
       </main>
 
       <footer className="landing-footer">
-        <span>Last Bundle · Pilot &amp; Demo Winter Aid Dispatch (Synthetic data only in demo)</span>
+        <span>Last Bundle · Real NGO workspace + demo (synthetic data only in demo) · Tamil + English</span>
         <button type="button" className="footer-link-btn" onClick={onOpenPilot}>
           Start your NGO workspace in 1 min →
         </button>

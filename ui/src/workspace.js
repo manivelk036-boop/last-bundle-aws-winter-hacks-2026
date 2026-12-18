@@ -25,10 +25,19 @@ export const PICKUP_STATUS = {
   COMPLETED: 'COMPLETED',
 };
 
+export const SHIFT_STATUS = {
+  SCHEDULED: 'SCHEDULED',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+};
+
+export const BACKUP_APP = 'last-bundle';
+export const BACKUP_VERSION = 1;
+
 const clean = (value, max = 120) => String(value ?? '').trim().slice(0, max);
 
 export function emptyWorkspaceState() {
-  return { workspace: null, volunteers: [], pickups: [] };
+  return { workspace: null, volunteers: [], pickups: [], shifts: [], workspaceLock: null };
 }
 
 export function validateOnboarding(input) {
@@ -52,6 +61,8 @@ export function createWorkspace(input, now = Date.now()) {
       workspace: { ...result.workspace, createdAt: now },
       volunteers: [],
       pickups: [],
+      shifts: [],
+      workspaceLock: null,
     },
   };
 }
@@ -70,6 +81,12 @@ export function parseStoredState(raw) {
       pickups: Array.isArray(parsed.pickups)
         ? parsed.pickups.filter((p) => p && p.id && clean(p.itemName))
         : [],
+      // Backward compatible: state saved before shifts / passcode lock
+      // existed simply has no such fields and gets the empty defaults.
+      shifts: Array.isArray(parsed.shifts)
+        ? parsed.shifts.map(normalizeShift).filter(Boolean)
+        : [],
+      workspaceLock: normalizeLockRecord(parsed.workspaceLock),
     };
   } catch {
     return emptyWorkspaceState();
@@ -445,6 +462,407 @@ export function proofPackSummary(state) {
     ),
     totalPickups: state.pickups.length,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Volunteer shifts
+// A shift is { id, title, role, date, startsAt, endsAt, locationArea,
+// location, slots, volunteerIds, status, notes, createdAt, completedAt,
+// cancelledAt }. `location` mirrors `locationArea` for display code that
+// expects the shorter name; both always hold the same area text (never an
+// exact pickup address — shifts are area-level, like volunteer offers).
+// ---------------------------------------------------------------------------
+
+function parseShiftMoment(date, time) {
+  if (time === null || time === undefined || time === '') return null;
+  if (typeof time === 'number') return Number.isFinite(time) ? time : null;
+  const text = clean(time, 60);
+  if (!text) return null;
+  // Bare clock time ("10:00" / "10:00:00") needs the shift date.
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(text)) {
+    if (!date) return null;
+    const parsed = new Date(`${date}T${text.length === 5 ? `${text}:00` : text}`).getTime();
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  const parsed = new Date(text).getTime();
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+// Accepts startsAt/endsAt (ms, Date, or ISO string) or date + start/end
+// (also startTime/endTime) where start/end may be "HH:MM" clock times.
+function parseShiftTimes(input) {
+  const date = clean(input?.date, 20) || null;
+  const startsAt = parseShiftMoment(date, input?.startsAt ?? input?.start ?? input?.startTime);
+  const endsAt = parseShiftMoment(date, input?.endsAt ?? input?.end ?? input?.endTime);
+  return { date, startsAt, endsAt };
+}
+
+function normalizeShift(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.id) return null;
+  const title = clean(raw.title, 80);
+  if (title.length < 2) return null;
+  const { date, startsAt, endsAt } = parseShiftTimes(raw);
+  if (!startsAt || !endsAt || endsAt <= startsAt) return null;
+  const slots = Number(raw.slots ?? raw.capacity ?? 1);
+  const volunteerIds = Array.isArray(raw.volunteerIds)
+    ? [...new Set(raw.volunteerIds.filter(Boolean))]
+    : (raw.volunteerId ? [raw.volunteerId] : []);
+  const locationArea = clean(raw.locationArea || raw.location || raw.areaHint || raw.area, 120);
+  return {
+    id: raw.id,
+    title,
+    role: clean(raw.role || raw.category, 60) || 'Volunteer',
+    date,
+    startsAt,
+    endsAt,
+    locationArea,
+    location: locationArea,
+    slots: Number.isInteger(slots) && slots >= 1 ? Math.min(slots, 100) : 1,
+    volunteerIds,
+    status: Object.values(SHIFT_STATUS).includes(raw.status) ? raw.status : SHIFT_STATUS.SCHEDULED,
+    notes: clean(raw.notes, 240),
+    createdAt: raw.createdAt ?? null,
+    completedAt: raw.completedAt ?? null,
+    cancelledAt: raw.cancelledAt ?? null,
+  };
+}
+
+export function validateShiftInput(state, input) {
+  const title = clean(input?.title, 80);
+  const role = clean(input?.role || input?.category, 60);
+  const locationArea = clean(input?.locationArea || input?.location || input?.areaHint || input?.area, 120);
+  const slots = Number(input?.slots ?? input?.capacity ?? 1);
+  const { date, startsAt, endsAt } = parseShiftTimes(input || {});
+  const volunteerIds = [...new Set([
+    ...(Array.isArray(input?.volunteerIds) ? input.volunteerIds : []),
+    ...(input?.volunteerId ? [input.volunteerId] : []),
+  ].filter(Boolean))];
+
+  if (title.length < 2) return { ok: false, error: 'Shift title enter pannunga (e.g. Blanket packing).' };
+  if (role.length < 2) return { ok: false, error: 'Shift role enter pannunga (e.g. Packing, Delivery).' };
+  if (!startsAt || !endsAt) {
+    return { ok: false, error: 'Shift date, start time, end time select pannunga.' };
+  }
+  if (endsAt <= startsAt) return { ok: false, error: 'End time start time-ku apram irukanum.' };
+  if (locationArea.length < 2) return { ok: false, error: 'Shift location / area enter pannunga.' };
+  if (!Number.isInteger(slots) || slots < 1 || slots > 100) {
+    return { ok: false, error: 'Slots 1 – 100 kulla irukanum.' };
+  }
+  const volunteers = state?.volunteers || [];
+  const unknown = volunteerIds.find((id) => !volunteers.some((v) => v.id === id));
+  if (unknown) return { ok: false, error: 'Select panna volunteer roster-la illa. First add pannunga.' };
+  if (volunteerIds.length > slots) {
+    return { ok: false, error: `Indha shift-la ${slots} slot dhaan iruku. Volunteers kammi pannunga.` };
+  }
+  return {
+    ok: true,
+    shift: {
+      title, role, date, startsAt, endsAt, locationArea, location: locationArea,
+      slots, volunteerIds, notes: clean(input?.notes, 240),
+    },
+  };
+}
+
+export function createShift(state, input, id, now = Date.now()) {
+  const result = validateShiftInput(state, input);
+  if (!result.ok) return result;
+  if ((state.shifts || []).some((s) => s.id === id)) {
+    return { ok: false, error: 'Indha shift already iruku.' };
+  }
+  const shift = {
+    id,
+    ...result.shift,
+    status: SHIFT_STATUS.SCHEDULED,
+    createdAt: now,
+    completedAt: null,
+    cancelledAt: null,
+  };
+  const shifts = [...(state.shifts || []), shift].sort((a, b) => a.startsAt - b.startsAt);
+  return { ok: true, shift, state: { ...state, shifts } };
+}
+
+function updateShift(state, shiftId, updater) {
+  let found = null;
+  const shifts = (state.shifts || []).map((shift) => {
+    if (shift.id !== shiftId) return shift;
+    found = updater(shift);
+    return found;
+  });
+  return { state: { ...state, shifts }, shift: found };
+}
+
+export function assignShiftVolunteer(state, shiftId, volunteerId) {
+  const shift = (state.shifts || []).find((s) => s.id === shiftId);
+  const volunteer = (state.volunteers || []).find((v) => v.id === volunteerId);
+  if (!shift) return { ok: false, error: 'Shift kedakala.' };
+  if (!volunteer) return { ok: false, error: 'Volunteer select pannunga. Roster-la first add pannunga.' };
+  if (shift.status === SHIFT_STATUS.COMPLETED) return { ok: false, error: 'Shift already completed.' };
+  if (shift.status === SHIFT_STATUS.CANCELLED) return { ok: false, error: 'Shift cancelled. First reopen pannunga.' };
+  if ((shift.volunteerIds || []).includes(volunteerId)) {
+    return { ok: false, error: `${volunteer.name} already indha shift-la irukaanga.` };
+  }
+  if ((shift.volunteerIds || []).length >= shift.slots) {
+    return { ok: false, error: `Shift full (${shift.slots} / ${shift.slots} slots).` };
+  }
+  const { state: next, shift: updated } = updateShift(state, shiftId, (s) => ({
+    ...s, volunteerIds: [...(s.volunteerIds || []), volunteerId],
+  }));
+  return { ok: true, state: next, shift: updated };
+}
+
+export function unassignShiftVolunteer(state, shiftId, volunteerId) {
+  const shift = (state.shifts || []).find((s) => s.id === shiftId);
+  if (!shift) return { ok: false, error: 'Shift kedakala.' };
+  if (shift.status === SHIFT_STATUS.COMPLETED) return { ok: false, error: 'Shift already completed.' };
+  if (!(shift.volunteerIds || []).includes(volunteerId)) {
+    return { ok: false, error: 'Indha volunteer shift-la illa.' };
+  }
+  const { state: next, shift: updated } = updateShift(state, shiftId, (s) => ({
+    ...s, volunteerIds: (s.volunteerIds || []).filter((id) => id !== volunteerId),
+  }));
+  return { ok: true, state: next, shift: updated };
+}
+
+export function setShiftStatus(state, shiftId, status, now = Date.now()) {
+  const shift = (state.shifts || []).find((s) => s.id === shiftId);
+  if (!shift) return { ok: false, error: 'Shift kedakala.' };
+  if (!Object.values(SHIFT_STATUS).includes(status)) {
+    return { ok: false, error: 'Shift status correct-ah select pannunga.' };
+  }
+  if (shift.status === status) return { ok: false, error: `Shift already ${status.toLowerCase()}.` };
+  // Completed/cancelled shifts can only reopen to SCHEDULED; they cannot
+  // jump straight to each other (proof/history stays honest).
+  if (shift.status !== SHIFT_STATUS.SCHEDULED && status !== SHIFT_STATUS.SCHEDULED) {
+    return { ok: false, error: 'First shift reopen (scheduled) pannunga, apram status mathunga.' };
+  }
+  const { state: next, shift: updated } = updateShift(state, shiftId, (s) => ({
+    ...s,
+    status,
+    completedAt: status === SHIFT_STATUS.COMPLETED ? now : null,
+    cancelledAt: status === SHIFT_STATUS.CANCELLED ? now : null,
+  }));
+  return { ok: true, state: next, shift: updated };
+}
+
+export function removeShift(state, shiftId) {
+  const shift = (state.shifts || []).find((s) => s.id === shiftId);
+  if (!shift) return { ok: false, error: 'Shift kedakala.' };
+  if (shift.status === SHIFT_STATUS.COMPLETED) {
+    return { ok: false, error: 'Completed shift delete panna mudiyadhu — proof-ku vechupom.' };
+  }
+  return {
+    ok: true,
+    state: { ...state, shifts: (state.shifts || []).filter((s) => s.id !== shiftId) },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Pickup search / filter / sort for the coordinator desk.
+// ---------------------------------------------------------------------------
+
+export function filterPickups(state, options = {}) {
+  const query = clean(options?.query, 120).toLowerCase();
+  const status = clean(options?.status, 40) || 'ALL';
+  const category = clean(options?.category, 60) || 'ALL';
+  const sort = options?.sort === 'newest' ? 'newest' : 'deadline';
+  const tokens = query.split(/\s+/).filter(Boolean);
+
+  const matches = (state?.pickups || []).filter((pickup) => {
+    if (status !== 'ALL' && pickup.status !== status) return false;
+    if (category !== 'ALL' && pickup.category !== category) return false;
+    if (!tokens.length) return true;
+    const haystack = [pickup.itemName, pickup.areaHint, pickup.category, pickup.neededBy]
+      .map((value) => String(value ?? '').toLowerCase())
+      .join(' ');
+    return tokens.every((token) => haystack.includes(token));
+  });
+
+  if (sort === 'newest') {
+    return matches.sort((a, b) => ((b.createdAt || 0) - (a.createdAt || 0))
+      || ((a.deadlineAt || Infinity) - (b.deadlineAt || Infinity)));
+  }
+  // Deadline: incomplete first (earliest deadline first), completed last.
+  return matches.sort((a, b) => {
+    const doneA = a.status === PICKUP_STATUS.COMPLETED ? 1 : 0;
+    const doneB = b.status === PICKUP_STATUS.COMPLETED ? 1 : 0;
+    return (doneA - doneB)
+      || ((a.deadlineAt || Infinity) - (b.deadlineAt || Infinity))
+      || ((b.createdAt || 0) - (a.createdAt || 0));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Backup export / import. Unlike the CSV/receipt/share exports, a backup is
+// the full workspace state, so it DOES contain exact pickup addresses (and
+// any active codes) — it must be treated like a private file.
+// ---------------------------------------------------------------------------
+
+export function exportWorkspaceBackup(state, now = Date.now()) {
+  const snapshot = JSON.parse(JSON.stringify({
+    ...state,
+    shifts: state?.shifts || [],
+    workspaceLock: state?.workspaceLock ?? null,
+  }));
+  return {
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: new Date(now).toISOString(),
+    state: snapshot,
+    containsExactAddresses: true,
+    warning: 'Warning: indha backup file-la exact pickup addresses iruku. Private-ah vechukungo, yaarukum share pannadhinga. '
+      + '(This backup contains exact pickup addresses — keep it private, do not share it.)',
+  };
+}
+
+export function validateWorkspaceBackup(raw) {
+  let parsed;
+  try {
+    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    return { ok: false, error: 'Backup file read panna mudiyala. Correct JSON file select pannunga.' };
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, error: 'Backup file empty / correct illa.' };
+  }
+  if (parsed.app !== BACKUP_APP) {
+    return { ok: false, error: 'Idhu Last Bundle backup illa.' };
+  }
+  if (parsed.version !== BACKUP_VERSION) {
+    return { ok: false, error: `Backup version ${parsed.version ?? '?'} support illa (version ${BACKUP_VERSION} dhaan).` };
+  }
+  if (!parsed.state || typeof parsed.state !== 'object' || !parsed.state.workspace) {
+    return { ok: false, error: 'Backup-la workspace details illa.' };
+  }
+  for (const field of ['volunteers', 'pickups', 'shifts']) {
+    if (parsed.state[field] !== undefined && !Array.isArray(parsed.state[field])) {
+      return { ok: false, error: `Backup-la ${field} list correct illa.` };
+    }
+  }
+  const state = parseStoredState(parsed.state);
+  if (!state.workspace) {
+    return { ok: false, error: 'Backup-la workspace details correct illa.' };
+  }
+  return {
+    ok: true,
+    state,
+    exportedAt: parsed.exportedAt ?? null,
+    summary: {
+      organisation: state.workspace.organisation,
+      pickups: state.pickups.length,
+      volunteers: state.volunteers.length,
+      shifts: state.shifts.length,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Coordinator passcode lock (device-local). Only a salted hash record
+// { algo, salt, hash } is ever stored in state.workspaceLock — never the
+// passcode itself. SHA-256 via WebCrypto when available; otherwise a
+// clearly-labelled fallback hash so the UI can warn it is weaker.
+// ---------------------------------------------------------------------------
+
+export function validatePasscode(passcode) {
+  const text = typeof passcode === 'number' ? String(passcode) : String(passcode ?? '');
+  if (!/^\d{4,8}$/.test(text)) {
+    return { ok: false, error: 'Passcode 4 – 8 digits irukanum (numbers mattum).' };
+  }
+  return { ok: true };
+}
+
+export function generateSalt(random) {
+  const bytes = new Uint8Array(16);
+  if (typeof random === 'function') {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(random() * 256) % 256;
+  } else if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fallbackHashHex(text) {
+  // 64-bit FNV-1a. NOT cryptographic — only used (and labelled) when
+  // WebCrypto is unavailable, e.g. a non-secure context.
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= BigInt(text.charCodeAt(i));
+    hash = (hash * prime) & mask;
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+
+async function computePasscodeHash(passcode, salt, forceFallback = false) {
+  const text = `${salt}:${passcode}`;
+  if (!forceFallback && globalThis.crypto?.subtle?.digest) {
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return { algo: 'SHA-256', hash };
+  }
+  return { algo: 'fallback-fnv1a', hash: `fallback-${fallbackHashHex(text)}` };
+}
+
+export async function hashPasscode(passcode, salt = generateSalt()) {
+  const check = validatePasscode(passcode);
+  if (!check.ok) throw new Error(check.error);
+  const useSalt = clean(salt, 128) || generateSalt();
+  const { algo, hash } = await computePasscodeHash(String(passcode), useSalt);
+  return { algo, salt: useSalt, hash };
+}
+
+function normalizeLockRecord(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const algo = clean(raw.algo, 40);
+  const salt = clean(raw.salt, 128);
+  const hash = clean(raw.hash, 256);
+  if (!algo || salt.length < 8 || hash.length < 8) return null;
+  return { algo, salt, hash };
+}
+
+export async function verifyPasscode(passcode, record) {
+  const lock = normalizeLockRecord(record);
+  if (!lock || !validatePasscode(passcode).ok) return false;
+  const isFallback = lock.algo.startsWith('fallback') || lock.hash.startsWith('fallback-');
+  // A SHA-256 record cannot be checked without WebCrypto; fail closed.
+  if (!isFallback && !globalThis.crypto?.subtle?.digest) return false;
+  const { hash } = await computePasscodeHash(String(passcode), lock.salt, isFallback);
+  if (hash.length !== lock.hash.length) return false;
+  let diff = 0;
+  for (let i = 0; i < hash.length; i += 1) diff |= hash.charCodeAt(i) ^ lock.hash.charCodeAt(i);
+  return diff === 0;
+}
+
+export function setWorkspaceLock(state, record) {
+  const lock = normalizeLockRecord(record);
+  if (!lock) return { ok: false, error: 'Passcode lock record correct illa.' };
+  return { ok: true, state: { ...state, workspaceLock: lock } };
+}
+
+export function clearWorkspaceLock(state) {
+  return { ok: true, state: { ...state, workspaceLock: null } };
+}
+
+// ---------------------------------------------------------------------------
+// Missed check-in due list: ACCEPTED pickups whose deadline has passed, so
+// the coordinator can chase the volunteer or mark missed check-in. Each
+// entry is the pickup plus its urgency + a ready countdown label.
+// ---------------------------------------------------------------------------
+
+export function countdownLabel(pickup, now = Date.now()) {
+  return pickupUrgency(pickup, now).label;
+}
+
+export function checkInDuePickups(state, now = Date.now()) {
+  return (state?.pickups || [])
+    .filter((p) => p.status === PICKUP_STATUS.ACCEPTED && p.deadlineAt && p.deadlineAt <= now)
+    .sort((a, b) => a.deadlineAt - b.deadlineAt)
+    .map((pickup) => {
+      const urgency = pickupUrgency(pickup, now);
+      return { ...pickup, urgency, countdownLabel: urgency.label };
+    });
 }
 
 export function generatePickupCode(random = Math.random) {

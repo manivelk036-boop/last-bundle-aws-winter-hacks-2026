@@ -1,10 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:ital,wght@0,600;1,600&display=swap');
 
 .landing-shell {
   min-height: 100vh;
   background: #FAF6EE;
   color: #16261E;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-weight: 400;
   display: flex;
   flex-direction: column;
@@ -68,7 +67,7 @@
   border: 1px solid #1D5C3E;
   background: #1D5C3E;
   color: #FFFFFF;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -120,7 +119,7 @@
 }
 
 .hero-headline {
-  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
   font-size: clamp(36px, 4.1vw, 54px);
   font-weight: 600;
   line-height: 1.15;
@@ -131,14 +130,14 @@
 .hero-accent {
   display: block;
   margin-top: 8px;
-  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
   font-weight: 600;
   font-style: italic;
   color: #1D5C3E;
 }
 
 .hero-sub {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-weight: 400;
   font-size: 17px;
   line-height: 1.55;
@@ -171,7 +170,7 @@
   border: 1px solid #C8D7CD;
   background: #FFFFFF;
   color: #1D5C3E;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
@@ -187,7 +186,7 @@
   border: 0;
   padding: 10px 8px;
   color: #46594F;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
@@ -209,7 +208,7 @@
   border: 0;
   background: #1D5C3E;
   color: #FFFFFF;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
@@ -342,7 +341,7 @@
   border: 1.5px solid #1D5C3E;
   background: transparent;
   color: #1D5C3E;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -462,7 +461,7 @@
 }
 
 .pt-mid strong {
-  font-family: system-ui, sans-serif;
+  font-family: 'Hind Madurai', system-ui, sans-serif;
   font-size: 16px;
 }
 
@@ -501,7 +500,7 @@
   border: 0;
   background: transparent;
   color: #1D5C3E;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Hind Madurai', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
@@ -573,4 +572,11 @@
     align-items: flex-start;
     padding: 16px;
   }
+}
+
+.hero-points { list-style: none; padding: 0; margin: 18px 0 4px; display: grid; gap: 8px; }
+.hero-points li { padding-left: 26px; position: relative; font-weight: 500; }
+.hero-points li::before { content: '✓'; position: absolute; left: 0; color: #E9A94E; font-weight: 700; }
+.hero-headline, .section-intro h2, .proof-preview-copy h2, .landing-logo-text, .landing-step-num {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif; letter-spacing: -0.01em;
 }

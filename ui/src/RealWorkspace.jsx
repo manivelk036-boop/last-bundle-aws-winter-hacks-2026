@@ -24,6 +24,21 @@ import {
   verifyHandoff,
   volunteerOfferView,
   workspaceStats,
+  SHIFT_STATUS,
+  assignShiftVolunteer,
+  checkInDuePickups,
+  clearWorkspaceLock,
+  createShift,
+  exportWorkspaceBackup,
+  filterPickups,
+  hashPasscode,
+  removeShift,
+  setShiftStatus,
+  setWorkspaceLock,
+  unassignShiftVolunteer,
+  validatePasscode,
+  validateWorkspaceBackup,
+  verifyPasscode,
 } from './workspace.js';
 
 const STATUS_LABELS = {
@@ -108,8 +123,8 @@ function PrivacyShield({ pickup }) {
   );
 }
 
-function CountdownChip({ pickup }) {
-  const urgency = pickupUrgency(pickup);
+function CountdownChip({ pickup, now }) {
+  const urgency = pickupUrgency(pickup, now);
   return (
     <span className={`rw-countdown is-${urgency.level}`}>
       <ClockIcon /> {urgency.label}
@@ -126,6 +141,14 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
   const [actingVolunteerId, setActingVolunteerId] = useState('');
   const [offerChoice, setOfferChoice] = useState({});
   const [codeEntry, setCodeEntry] = useState({});
+  const [now, setNow] = useState(Date.now());
+  const [unlocked, setUnlocked] = useState(false);
+  const [lockEntry, setLockEntry] = useState('');
+  const [passcodeForm, setPasscodeForm] = useState('');
+  const [filters, setFilters] = useState({ query: '', status: 'ALL', category: 'ALL', sort: 'deadline' });
+  const [shiftForm, setShiftForm] = useState({ title: '', role: 'Packing', date: '', start: '10:00', end: '13:00', locationArea: '', slots: 2, volunteerId: '' });
+  const [shiftAssign, setShiftAssign] = useState({});
+  const backupInputRef = useRef(null);
   const pickupFormRef = useRef(null);
   const itemInputRef = useRef(null);
 
@@ -145,6 +168,11 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     neededBy: '',
     deadlineAt: defaultDeadline,
   });
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     try {
@@ -284,6 +312,56 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     setNotice({ tone: 'ok', text: `Handoff complete — 1 / 1. ${pickup.itemName} receipt download panna mudiyum.` });
   }
 
+
+  async function handleUnlock(e) {
+    e.preventDefault();
+    if (await verifyPasscode(lockEntry, state.workspaceLock)) {
+      setUnlocked(true); setLockEntry(''); setNotice(null);
+    } else {
+      setNotice({ tone: 'err', text: 'Passcode wrong. Thirumba try pannunga.' });
+    }
+  }
+
+  async function handleSetPasscode(e) {
+    e.preventDefault();
+    const check = validatePasscode(passcodeForm);
+    if (!check.ok) { setNotice({ tone: 'err', text: check.error }); return; }
+    const record = await hashPasscode(passcodeForm);
+    if (apply(setWorkspaceLock(state, record),
+      record.algo === 'SHA-256'
+        ? 'Passcode lock set aayiduchu (SHA-256 hashed, device lock mattum).'
+        : 'Passcode lock set aayiduchu. Note: indha browser-la secure hash illa, weaker fallback use aayiruku.')) {
+      setPasscodeForm(''); setUnlocked(true);
+    }
+  }
+
+  function handleExportBackup() {
+    if (!window.confirm('Backup file-la exact pickup addresses iruku. Private file maadhiri vechukungo, share pannadhinga. Download pannava?')) return;
+    downloadText('last-bundle-backup.json', JSON.stringify(exportWorkspaceBackup(state), null, 2), 'application/json');
+    setNotice({ tone: 'ok', text: 'Backup download aayiduchu. Safe idathula vechukungo — address iruku.' });
+  }
+
+  async function handleImportBackup(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const result = validateWorkspaceBackup(await file.text());
+    if (!result.ok) { setNotice({ tone: 'err', text: result.error }); return; }
+    const { summary } = result;
+    if (!window.confirm(`"${summary.organisation}" backup restore pannava? ${summary.pickups} pickups, ${summary.volunteers} volunteers, ${summary.shifts} shifts. Ippo iruka workspace data overwrite aagum.`)) return;
+    setState(result.state);
+    setUnlocked(!result.state.workspaceLock);
+    setNotice({ tone: 'ok', text: 'Backup restore aayiduchu.' });
+  }
+
+  function handleCreateShift(e) {
+    e.preventDefault();
+    const result = createShift(state, shiftForm, newId('shift'));
+    if (apply(result, `Shift create aayiduchu: ${shiftForm.title.trim()}.`)) {
+      setShiftForm({ ...shiftForm, title: '', locationArea: '', volunteerId: '' });
+    }
+  }
+
   if (!state.workspace) {
     return (
       <div className="rw-shell">
@@ -345,13 +423,58 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 required
               />
             </label>
-            {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
+    
+        {checkInDue.length > 0 && tab === 'coordinator' && (
+          <section className="rw-atrisk" aria-label="Check-in due">
+            <div className="rw-atrisk-head"><h2><ClockIcon /> Check-in time mudinjiduchu</h2><span>Volunteer vandhaangala?</span></div>
+            <ul>
+              {checkInDue.map((pickup) => (
+                <li key={pickup.id}>
+                  <div className="rw-atrisk-info"><strong>{pickup.itemName}</strong>
+                    <span>{volunteerName(pickup.assignedVolunteerId)} · {pickup.countdownLabel}</span></div>
+                  <div className="rw-actions">
+                    <button type="button" className="rw-btn rw-btn-primary rw-btn-small"
+                      onClick={() => apply(markMissedCheckIn(state, pickup.id), 'Missed check-in mark aayiduchu. Old code revoke — backup offer anupunga.')}>
+                      Volunteer varala — backup ready pannu
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
             <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">
               Workspace start pannunga →
             </button>
             <button type="button" className="rw-btn rw-btn-ghost rw-btn-block" onClick={onOpenDemo}>
               First demo paakanum (synthetic data)
             </button>
+          </form>
+        </main>
+      </div>
+    );
+  }
+
+
+  if (state.workspaceLock && !unlocked) {
+    return (
+      <div className="rw-shell">
+        <header className="rw-topbar">
+          <div className="rw-brand-static"><strong>Last Bundle</strong><span>{state.workspace.organisation}</span></div>
+        </header>
+        <main className="rw-lock">
+          <form className="rw-card" onSubmit={handleUnlock}>
+            <p className="rw-eyebrow">Workspace locked · பூட்டப்பட்டுள்ளது</p>
+            <h1>Passcode podunga</h1>
+            <p className="rw-muted">Indha device lock mattum dhaan — account login illa. Coordinator passcode enter pannunga.</p>
+            <label>Passcode
+              <input type="password" inputMode="numeric" autoComplete="current-password"
+                value={lockEntry} onChange={(e) => setLockEntry(e.target.value.replace(/\D/g, '').slice(0, 8))} required />
+            </label>
+            {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
+            <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Unlock pannunga</button>
           </form>
         </main>
       </div>
@@ -368,7 +491,9 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
       (p) => p.assignedVolunteerId === actingVolunteer.id && p.status === PICKUP_STATUS.ACCEPTED,
     )
     : [];
-  const atRisk = atRiskPickups(state);
+  const atRisk = atRiskPickups(state, now);
+  const checkInDue = checkInDuePickups(state, now);
+  const visiblePickups = filterPickups(state, filters);
   const proof = proofPackSummary(state);
 
   return (
@@ -423,7 +548,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     <strong>{pickup.itemName}</strong>
                     <span>{pickup.quantity} {pickup.unit} · {pickup.areaHint}</span>
                   </div>
-                  <CountdownChip pickup={pickup} />
+                  <CountdownChip pickup={pickup} now={now} />
                   <PrivacyShield pickup={pickup} />
                   <div className="rw-actions">
                     {(pickup.status === PICKUP_STATUS.READY
@@ -492,7 +617,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   </div>
                   <p>{view.quantity} {view.unit} · {view.category}</p>
                   <p className="rw-meta"><PinIcon /> Area: {view.areaHint} <span className="rw-muted">(exact address accept pannina dhaan)</span></p>
-                  <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} /></div>
+                  <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} /></div>
                   {view.neededBy && <p>Needed by: {view.neededBy}</p>}
                   <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(view.deadlineAt)}</p>
                   <div className="rw-actions">
@@ -514,7 +639,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 </div>
                 <p>{pickup.quantity} {pickup.unit} · {pickup.category}</p>
                 <p className="rw-meta"><PinIcon /> Exact address: <strong>{pickup.pickupAddress}</strong></p>
-                <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} /></div>
+                <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} /></div>
                 {pickup.instructions && <p>Instructions: {pickup.instructions}</p>}
                 <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
                 <p className="rw-code">Pickup code: <strong>{pickup.activeCode}</strong></p>
@@ -677,6 +802,127 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 <p className="rw-unlimited">Unlimited volunteers — per-seat charge illa. Backup-ku ellaarayum add pannalam.</p>
               </section>
 
+
+              <section className="rw-card">
+                <h2>Volunteer Shifts · ஷிஃப்ட்கள்</h2>
+                <p className="rw-muted">Packing, delivery, shelter desk — shift create panni volunteer assign pannunga.</p>
+                <form className="rw-form" onSubmit={handleCreateShift}>
+                  <label>Shift title
+                    <input value={shiftForm.title} onChange={(e) => setShiftForm({ ...shiftForm, title: e.target.value })}
+                      placeholder="e.g. Blanket packing" required />
+                  </label>
+                  <div className="rw-form-row">
+                    <label>Role
+                      <input value={shiftForm.role} onChange={(e) => setShiftForm({ ...shiftForm, role: e.target.value })} required />
+                    </label>
+                    <label>Slots
+                      <input type="number" min="1" max="100" value={shiftForm.slots}
+                        onChange={(e) => setShiftForm({ ...shiftForm, slots: e.target.value })} required />
+                    </label>
+                  </div>
+                  <div className="rw-form-row">
+                    <label>Date
+                      <input type="date" value={shiftForm.date} onChange={(e) => setShiftForm({ ...shiftForm, date: e.target.value })} required />
+                    </label>
+                    <label>Start
+                      <input type="time" value={shiftForm.start} onChange={(e) => setShiftForm({ ...shiftForm, start: e.target.value })} required />
+                    </label>
+                    <label>End
+                      <input type="time" value={shiftForm.end} onChange={(e) => setShiftForm({ ...shiftForm, end: e.target.value })} required />
+                    </label>
+                  </div>
+                  <label>Location / area
+                    <input value={shiftForm.locationArea} onChange={(e) => setShiftForm({ ...shiftForm, locationArea: e.target.value })}
+                      placeholder="e.g. Community hall, North zone" required />
+                  </label>
+                  <label>Assign volunteer (optional)
+                    <select value={shiftForm.volunteerId} onChange={(e) => setShiftForm({ ...shiftForm, volunteerId: e.target.value })}>
+                      <option value="">— Apram assign pannalam —</option>
+                      {state.volunteers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                    </select>
+                  </label>
+                  <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Shift create pannunga</button>
+                </form>
+                {(state.shifts || []).length === 0
+                  ? <p className="rw-empty">Innum shift edhuvum illa. First shift create pannunga.</p>
+                  : (state.shifts || []).map((shift) => (
+                    <article key={shift.id} className={`rw-shift is-${shift.status.toLowerCase()}`}>
+                      <div className="rw-pickup-head"><strong>{shift.title}</strong>
+                        <span className="rw-status">{shift.status}</span></div>
+                      <p>{shift.role} · {shift.locationArea}</p>
+                      <p className="rw-meta"><ClockIcon /> {formatDeadline(shift.startsAt)} → {formatDeadline(shift.endsAt)}</p>
+                      <p>Volunteers: {shift.volunteerIds.length} / {shift.slots}
+                        {shift.volunteerIds.length > 0 && ` — ${shift.volunteerIds.map(volunteerName).join(', ')}`}</p>
+                      {shift.status === SHIFT_STATUS.SCHEDULED && (
+                        <div className="rw-offer-row">
+                          <select aria-label="Shift volunteer" value={shiftAssign[shift.id] || ''}
+                            onChange={(e) => setShiftAssign({ ...shiftAssign, [shift.id]: e.target.value })}>
+                            <option value="">— Volunteer select —</option>
+                            {state.volunteers.filter((v) => !shift.volunteerIds.includes(v.id))
+                              .map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                          </select>
+                          <button type="button" className="rw-btn" onClick={() => apply(
+                            assignShiftVolunteer(state, shift.id, shiftAssign[shift.id] || ''), 'Volunteer shift-la assign aayitaanga.')}>
+                            Assign
+                          </button>
+                        </div>
+                      )}
+                      <div className="rw-actions">
+                        {shift.volunteerIds.map((id) => (
+                          <button key={id} type="button" className="rw-btn rw-btn-small rw-btn-ghost"
+                            onClick={() => apply(unassignShiftVolunteer(state, shift.id, id), `${volunteerName(id)} shift-la irundhu remove aayitaanga.`)}>
+                            {volunteerName(id)} ✕
+                          </button>
+                        ))}
+                        {shift.status === SHIFT_STATUS.SCHEDULED && (
+                          <>
+                            <button type="button" className="rw-btn rw-btn-small" onClick={() => apply(
+                              setShiftStatus(state, shift.id, SHIFT_STATUS.COMPLETED), 'Shift complete aayiduchu.')}>Complete</button>
+                            <button type="button" className="rw-btn rw-btn-small rw-btn-ghost" onClick={() => apply(
+                              setShiftStatus(state, shift.id, SHIFT_STATUS.CANCELLED), 'Shift cancel aayiduchu.')}>Cancel</button>
+                          </>
+                        )}
+                        {shift.status !== SHIFT_STATUS.SCHEDULED && (
+                          <button type="button" className="rw-btn rw-btn-small" onClick={() => apply(
+                            setShiftStatus(state, shift.id, SHIFT_STATUS.SCHEDULED), 'Shift reopen aayiduchu.')}>Reopen</button>
+                        )}
+                        {shift.status !== SHIFT_STATUS.COMPLETED && (
+                          <button type="button" className="rw-btn rw-btn-small rw-btn-danger-ghost" onClick={() => apply(
+                            removeShift(state, shift.id), 'Shift delete aayiduchu.')}>Delete</button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+              </section>
+
+              <section className="rw-card">
+                <h2>Backup + Passcode lock</h2>
+                <p className="rw-warn">Backup file-la exact pickup addresses iruku — private file, share pannadhinga. Browser clear panna data pogama iruka backup vechukungo.</p>
+                <div className="rw-actions">
+                  <button type="button" className="rw-btn rw-btn-primary" onClick={handleExportBackup}>Backup download</button>
+                  <button type="button" className="rw-btn" onClick={() => backupInputRef.current?.click()}>Backup restore</button>
+                  <input ref={backupInputRef} type="file" accept="application/json,.json" hidden onChange={handleImportBackup} />
+                </div>
+                {state.workspaceLock ? (
+                  <>
+                    <p className="rw-muted">Passcode lock ON ({state.workspaceLock.algo}). Device lock mattum dhaan, account login illa.</p>
+                    <div className="rw-actions">
+                      <button type="button" className="rw-btn rw-btn-ghost" onClick={() => { setUnlocked(false); setNotice(null); }}>Ippo lock pannu</button>
+                      <button type="button" className="rw-btn rw-btn-danger-ghost" onClick={() => apply(clearWorkspaceLock(state), 'Passcode lock remove aayiduchu.')}>Lock remove pannu</button>
+                    </div>
+                  </>
+                ) : (
+                  <form className="rw-form" onSubmit={handleSetPasscode}>
+                    <label>Passcode set pannunga (4–8 digits)
+                      <input type="password" inputMode="numeric" autoComplete="new-password" value={passcodeForm}
+                        onChange={(e) => setPasscodeForm(e.target.value.replace(/\D/g, '').slice(0, 8))} required />
+                    </label>
+                    <button type="submit" className="rw-btn rw-btn-block">Lock set pannunga</button>
+                    <p className="rw-muted">Hashed-ah dhaan save aagum, passcode direct-ah save aagadhu. Device lock mattum.</p>
+                  </form>
+                )}
+              </section>
+
               <section className="rw-card rw-proof">
                 <h2><CheckIcon /> Proof pack</h2>
                 <p className="rw-muted">
@@ -709,6 +955,27 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   CSV download
                 </button>
               </div>
+              {state.pickups.length > 0 && (
+                <div className="rw-filters">
+                  <input aria-label="Pickup search" placeholder="Search: item, area, category, needed by…"
+                    value={filters.query} onChange={(e) => setFilters({ ...filters, query: e.target.value })} />
+                  <div className="rw-filter-row">
+                    <select aria-label="Status filter" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
+                      <option value="ALL">Ella status-um</option>
+                      {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                    <select aria-label="Category filter" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
+                      <option value="ALL">Ella category-um</option>
+                      {AID_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select aria-label="Sort" value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
+                      <option value="deadline">Deadline order</option>
+                      <option value="newest">Newest first</option>
+                    </select>
+                  </div>
+                  <span className="rw-muted">{visiblePickups.length} / {state.pickups.length} pickups theriyudhu</span>
+                </div>
+              )}
               {state.pickups.length === 0 ? (
                 <div className="rw-empty-state">
                   <BundleArt />
@@ -722,10 +989,12 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   </button>
                 </div>
               ) : (
-                state.pickups.map((pickup) => (
+                visiblePickups.length === 0
+                  ? <p className="rw-empty">Indha search/filter-ku pickup edhuvum illa. Filter clear pannunga.</p>
+                  : visiblePickups.map((pickup) => (
                   <article
                     key={pickup.id}
-                    className={`rw-pickup is-urgency-${pickupUrgency(pickup).level} ${pickup.status === PICKUP_STATUS.NEEDS_ATTENTION ? 'is-attention' : ''}`}
+                    className={`rw-pickup is-urgency-${pickupUrgency(pickup, now).level} ${pickup.status === PICKUP_STATUS.NEEDS_ATTENTION ? 'is-attention' : ''}`}
                   >
                     <div className="rw-pickup-head">
                       <strong>{pickup.itemName}</strong>
@@ -735,7 +1004,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     </div>
                     <p>{pickup.quantity} {pickup.unit} · {pickup.category}</p>
                     <p className="rw-meta"><PinIcon /> Area: {pickup.areaHint}</p>
-                    <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} /></div>
+                    <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} /></div>
                     {pickup.neededBy && <p>Needed by: {pickup.neededBy}</p>}
                     <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
                     {pickup.status === PICKUP_STATUS.AWAITING_ACCEPTANCE && (
