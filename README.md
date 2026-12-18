@@ -38,6 +38,50 @@ Winter mutual-aid drives fail most often in the final hour before shelter closin
 
 ---
 
+## Real-World Use (Phase 1 — Working App, Not Just a Demo)
+
+Last Bundle now opens as a **real working workspace** for an NGO, with the
+scripted winter demo kept separate and clearly labelled:
+
+- **NGO onboarding (`#app`)**: Create a workspace with organisation name,
+  coordinator name, and city/area in about a minute. Returning coordinators
+  on the same device go straight to their desk; the workspace can be reset
+  or deleted from the desk footer.
+- **Real pickup creation**: Create pickups across the 8 aid categories with
+  items, quantity, an area hint volunteers see first, the exact pickup
+  address kept private, optional instructions, who it is needed by, and a
+  deadline. An empty desk shows a clear first-pickup call to action.
+- **Volunteer roster & invites**: Add/remove volunteers (phone optional) and
+  copy a WhatsApp-ready invite message naming your organisation.
+- **Same safety rules as the pilot**: exact address and instructions stay
+  hidden until a volunteer accepts, every reveal is written to the audit
+  trail (`ADDRESS_REVEALED`), a missed check-in revokes the old code
+  (`STALE_CODE`), handoff verification completes exactly once (`1 / 1`,
+  duplicates blocked), and receipts/CSV stay code-free and
+  exact-address-free.
+- **Demo mode (`#dispatch`)** remains synthetic-only and never touches real
+  workspace data. The AWS pilot desks (`#pilot`, `#volunteer`) are unchanged.
+
+**Honest boundary:** Phase 1 persists workspace data in the browser's
+`localStorage` on one device, so it works today with no account and no
+server. It is **not** yet a live multi-device deployment and no real NGO
+partnership is claimed. The next phase — AWS deployment (with the owner's
+approval), Amazon Cognito logins with per-NGO workspaces, and
+EventBridge/SNS notifications — is documented in
+[docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md) and reuses
+the existing Lambda + DynamoDB conditional-write design.
+
+Preview the real workspace locally (no backend needed):
+
+```bash
+cd ui
+npm ci
+npm run dev -- --port 5178
+# open http://127.0.0.1:5178/#app
+```
+
+---
+
 ## AWS Architecture (Free Tier Ready)
 - **Frontend Hosting**: **AWS Amplify Hosting or Amazon S3 + CloudFront** serving the React 19 + Vite build over HTTPS.
 - **API & Compute**: **Amazon API Gateway** (`/api/*`) + **AWS Lambda (Java 17)** running `Handler::handleRequest`.

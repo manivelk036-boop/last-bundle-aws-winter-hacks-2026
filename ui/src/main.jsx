@@ -6,6 +6,8 @@ import { nextDeskAction } from './desk-action.js';
 import LandingPage from './LandingPage.jsx';
 import PilotCoordinatorDesk from './PilotCoordinatorDesk.jsx';
 import VolunteerPhoneDesk from './VolunteerPhoneDesk.jsx';
+import RealWorkspace from './RealWorkspace.jsx';
+import { WORKSPACE_STORAGE_KEY, parseStoredState } from './workspace.js';
 import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
 import CategoryArtwork from './CategoryArtwork.jsx';
 import ShiftsPanel, { nextShiftAction, SHIFT_STATUS_LABELS } from './ShiftsPanel.jsx';
@@ -1982,10 +1984,22 @@ function DispatchDesk({ onBackToLanding, onOpenPilot, onOpenVolunteer }) {
   );
 }
 
+function hasRealWorkspace() {
+  try {
+    return Boolean(parseStoredState(window.localStorage.getItem(WORKSPACE_STORAGE_KEY)).workspace);
+  } catch {
+    return false;
+  }
+}
+
 function hashToView(hash) {
   if (hash === '#dispatch') return 'dispatch';
   if (hash === '#pilot') return 'pilot';
   if (hash === '#volunteer') return 'volunteer';
+  if (hash === '#app' || hash === '#workspace') return 'app';
+  // Returning NGO goes straight to their real desk; first-time visitors
+  // see the landing page and onboard from there.
+  if (!hash && hasRealWorkspace()) return 'app';
   return 'landing';
 }
 
@@ -2010,6 +2024,14 @@ function RootApp() {
     window.scrollTo(0, 0);
   }
 
+  if (view === 'app') {
+    return (
+      <RealWorkspace
+        onBackToLanding={() => navigate('landing')}
+        onOpenDemo={() => navigate('dispatch')}
+      />
+    );
+  }
   if (view === 'pilot') {
     return (
       <PilotCoordinatorDesk
@@ -2041,7 +2063,7 @@ function RootApp() {
   }
   return (
     <LandingPage
-      onOpenPilot={() => navigate('pilot')}
+      onOpenPilot={() => navigate('app')}
       onOpenVolunteer={() => navigate('volunteer')}
       onOpenDesk={() => navigate('dispatch')}
     />

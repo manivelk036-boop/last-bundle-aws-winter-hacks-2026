@@ -46,7 +46,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
             Volunteer phone
           </button>
           <button type="button" className="nav-cta" onClick={onOpenPilot}>
-            Open pilot workspace
+            Open your workspace
           </button>
         </nav>
       </header>
@@ -71,7 +71,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
                 className="btn-forest-primary"
                 onClick={onOpenPilot}
               >
-                <span>Open pilot workspace</span>
+                <span>Open your workspace</span>
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M5 12h14" />
                   <path d="M13 6l6 6-6 6" />
@@ -91,7 +91,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
                 className="btn-text-subtle"
                 onClick={onOpenDesk}
               >
-                Open scripted demo
+                Demo mode (synthetic data)
               </button>
             </div>
           </div>
@@ -192,7 +192,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
       <footer className="landing-footer">
         <span>Last Bundle · Pilot &amp; Demo Winter Aid Dispatch (Synthetic data only in demo)</span>
         <button type="button" className="footer-link-btn" onClick={onOpenPilot}>
-          Start NGO Pilot in 1 min →
+          Start your NGO workspace in 1 min →
         </button>
       </footer>
     </div>
