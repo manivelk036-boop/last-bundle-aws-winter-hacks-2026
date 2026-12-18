@@ -1,207 +1,282 @@
-# Last Bundle — Winter Aid Dispatch & Verifiable Single-Handoff Platform
+# Last Bundle — Recover Missed Winter Pickups, Privately
 
 **Tech Sparks · WeMakeDevs Winter Hacks 2026 (AWS Builder Center)**
 
-> **One winter moment:** A night shelter is waiting for blankets before closing tonight. When an assigned volunteer misses check-in, most volunteer hubs scramble in group chats—leaking donor street addresses to everyone and risking duplicate handoffs when two responders act on old and replacement pickup codes. **Last Bundle** stops address leaks before acceptance, finds a cutoff-eligible backup, and proves one handoff in Amazon DynamoDB.
+### ▶ Live app: https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/
+
+Open it on any phone or laptop — landing page, role OTP login, coordinator
+desk, volunteer and donor homes, records database, and live maps all work
+today. The hackathon submission **is** this real working app, not a
+separate demo build.
+
+> **One winter moment:** A night shelter is waiting for blankets before
+> closing tonight. When an assigned volunteer misses check-in, most
+> volunteer hubs scramble in group chats — leaking the donor's street
+> address to everyone and risking duplicate handoffs when two responders
+> act on old and replacement pickup codes. **Last Bundle** stops address
+> leaks before acceptance, finds a backup in one tap, and proves exactly
+> one handoff.
 
 ---
 
-## Problem
-Winter mutual-aid drives fail most often in the final hour before shelter closing:
-- **Stranded supplies at cutoff:** If Volunteer A misses check-in (`CHECKIN_MISSED`), coordinators need to see immediately which backup can still reach the donor before closing.
-- **Address privacy leak:** Sharing pickup street addresses and codes in group chats exposes donors' locations to uninvolved volunteers.
-- **Double-completion race conditions:** Once a pickup is reassigned, stale codes and duplicate completion requests can double-count or misroute a single bundle.
+## The problem
 
-## Solution & Target Users
-- **NGO Coordinators (`#pilot`)**: Start from a clean empty workspace (`0` volunteers, `0` pickups, `0` shifts), onboard/remove volunteers, create pickups across 8 categories with hidden donor addresses and handoff instructions, view backups ranked against cutoff, audit every `ADDRESS_REVEALED` and `COMPLETED` transition, export CSV/JSON, and verify completion once (`1 / 1`).
-- **Field Volunteers (`#volunteer`)**: Sign in on mobile (`390px`), manage availability, inspect zone hints (`areaHint`) on pending offers without seeing street addresses, unlock exact pickup address/instructions and a single-use code (`P-...`) only after accepting, check in, and track community shifts.
-- **Hackathon Evaluators (`#dispatch`)**: Test an isolated **Demo Mode** pre-loaded with synthetic winter items (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`) and `12s` check-in/offer replay controls without affecting any Pilot data.
+Winter mutual-aid drives fail most often in the final hour before shelter
+closing:
 
----
+- **Stranded supplies at cutoff** — if a volunteer misses check-in,
+  coordinators need to know immediately who can still reach the donor.
+- **Address privacy leak** — pickup street addresses and codes shared in
+  group chats expose donors to uninvolved volunteers.
+- **Double-completion** — once a pickup is reassigned, stale codes and
+  duplicate completions can double-count a single bundle.
+- **No records** — orders, missed check-ins, and completions vanish into
+  chat history, so nobody can prove what happened.
 
-## Key Features
-1. **Need-to-Know Address + Map Pin Redaction & Reveal Auditing**
-   - Unassigned and pending offers return `addressVisible: false` and `pickupAddress: null` from the Lambda API. The exact map pin is gated identically: `latitude`/`longitude` are `null` pre-accept, and the map instead gets an `approximate` area (point snapped to a ~0.005° grid + `radiusMeters: 500`, `coordinatesApproximate: true`) to draw as a circle.
-   - Accepting an offer (`POST /api/pilot/volunteer/pickups/{id}/accept`) reveals the address, exact pin, and instructions only to the assigned volunteer and writes an immutable `ADDRESS_REVEALED` event to the DynamoDB audit log. Completed or missed pickups clear volunteer address/pin visibility again. Exact coordinates never appear in CSV, share text, or receipts. See [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
-2. **Atomic Single-Handoff Verification (`200` vs `409`)**
-   - Every transition uses a DynamoDB conditional `PutItem` (`attribute_not_exists(id)` or `rev = :prior`).
-   - Re-offering a missed pickup atomically stores a revoked hash (`409 STALE_CODE`). Racing the active code twice writes exactly **one `200 COMPLETED`** (`1 / 1`) and rejects the duplicate with **`409 ALREADY_COMPLETED`**.
-   - Single-use pickup codes (`P-...`) are hashed via `SHA-256` and never exposed in coordinator GETs, CSV exports, JSON exports, receipts, or audit logs.
-3. **Deadline-Aware Backup Ranking & Risk Signals**
-   - Excludes busy or late backups against cutoff time and active assignment conflicts.
-   - Separates pickup workflow status (`Ready`, `Awaiting acceptance`, `Needs attention`, `Completed`) from pickup risk (`High risk`, `Medium risk`, `Low risk`).
-4. **8 Aid Categories + Volunteer Shifts**
-   - Categories: `Winter Essentials`, `Food Kits`, `Hygiene Kits`, `School Supplies`, `Clothing Kits`, `Household Essentials`, `Baby Essentials`, `Disaster Relief Kits`.
-   - Separate **Volunteer Shifts** (`Tutoring`, `Elderly Visits`, `Community Clean-up`) never issue pickup codes and never appear in pickup CSV exports.
-5. **Privacy, Export & Workspace Deletion Controls**
-   - Coordinator-authenticated history CSV (`/api/pilot/history.csv`), secret-free workspace JSON export (`/api/pilot/export`), volunteer removal, and passcode-confirmed workspace deletion (`/api/pilot/workspace/delete`). See [docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md).
+## What the app does today
 
----
+### Landing page (`/`)
+Warm, phone-first landing in clean English (Plus Jakarta Sans, proper
+weight hierarchy): the winter story, how it works in 3 steps, the 8 aid
+categories, a privacy-shield explainer, the proof pack, FAQ, and one-tap
+entry to login or the workspace. No install, no per-seat charge.
 
-## Real-World Use (Phase 1 — Working App, Not Just a Demo)
+### Role login with OTP (`#login`)
+Three roles, each with its own login and home:
 
-Last Bundle now opens as a **real working workspace** for an NGO, with the
-scripted winter demo kept separate and clearly labelled:
+| Role | What they do | Home |
+| --- | --- | --- |
+| **Coordinator** | Runs the NGO desk: pickups, roster, shifts, records | `#app` |
+| **Volunteer** | Sees offers near them, accepts, completes handoffs | `#my-pickups` |
+| **Donor** | Requests a donation pickup and tracks it | `#my-donations` |
 
-- **NGO onboarding (`#app`)**: Create a workspace with organisation name,
-  coordinator name, and city/area in about a minute. Returning coordinators
-  on the same device go straight to their desk; the workspace can be reset
-  or deleted from the desk footer.
-- **Real pickup creation**: Create pickups across the 8 aid categories with
-  items, quantity, an area hint volunteers see first, the exact pickup
-  address kept private, optional instructions, who it is needed by, and a
-  deadline. An empty desk shows a clear first-pickup call to action.
-- **Volunteer roster & invites**: Add/remove volunteers (phone optional) and
-  copy a WhatsApp-ready invite message naming your organisation.
-- **Same safety rules as the pilot**: exact address and instructions stay
-  hidden until a volunteer accepts, every reveal is written to the audit
-  trail (`ADDRESS_REVEALED`), a missed check-in revokes the old code
-  (`STALE_CODE`), handoff verification completes exactly once (`1 / 1`,
-  duplicates blocked), and receipts/CSV stay code-free and
-  exact-address-free.
-- **Volunteer Shifts**: Create packing/delivery/shelter shifts with role,
-  date/time, area, and slots; assign/unassign roster volunteers and
-  complete, cancel, or reopen shifts — persisted with the workspace.
-- **Map with privacy shield**: Pickups can carry a map pin; volunteers see an approximate-area circle before accepting and the exact pin (with directions) only after. Map toggle: OpenStreetMap (default, free/no key) | Satellite | Google Map (free embed iframe, no API key/billing; approximate point pre-accept, exact only after; embed shows one Google marker, no custom pins/circle). The backend sync endpoints (`GET /api/health`, `POST`/`GET /api/workspace/pickups`) store the workspace list server-side and only ever return the redacted view — see [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
-- **Live deadline desk**: Countdown chips tick every 30 seconds, overdue
-  and at-risk pickups highlight automatically, and accepted pickups past
-  their check-in deadline surface a "Volunteer didn't arrive" prompt to mark the
-  miss and offer a backup (in-app only; no fake notifications).
-- **Search & filter**: Find pickups by text, status, or category, sorted
-  by deadline or newest first.
-- **Passcode lock**: Optional 4–8 digit coordinator passcode, stored only
-  as a salted SHA-256 hash (WebCrypto; clearly-labelled weaker fallback if
-  unavailable). This is a device lock, not account authentication.
-- **Backup export/import**: Download a full workspace JSON backup and
-  restore it later, so clearing the browser does not lose NGO data. The
-  backup contains exact pickup addresses, so the app warns clearly to
-  keep it private; restore validates the file and confirms overwrite.
-- **Type**: Plus Jakarta Sans with a clear weight hierarchy (400 body,
-  500 labels/meta, 600 buttons/nav, 700 section headings, 800 hero headline
-  only), with Hind Madurai kept in the stack only as a fallback font.
-- **Role login (`#login`)** is OTP-first and neat: Coordinator / Volunteer /
-  Donor tabs, email or phone, **Send OTP**, six code boxes with a 30-second
-  resend timer, then the role home; passcode login is a secondary option and
-  labelled demo accounts remain one tap away. Demo honesty: no real email/SMS
-  is sent before deployment, so the demo code shows in a labelled banner;
-  production sends it via Amazon SES/SNS from the backend `OtpService`
-  (salted SHA-256 hash storage, 5-minute expiry, attempt limit, single use).
-- **Demo mode (`#dispatch`)** remains synthetic-only and never touches real
-  workspace data. The AWS pilot desks (`#pilot`, `#volunteer`) are unchanged.
+Login is **OTP-first, Gmail style**: pick a role, enter email or phone,
+tap **Send OTP**, enter the 6-digit code (auto-advance boxes, paste
+support, 30-second resend timer). Passcode login is a secondary option,
+and clearly labelled demo accounts (Meena / Priya / Arun) are one tap
+away for evaluators. New contacts finish a one-screen profile (name +
+workspace); volunteers and donors join with a workspace code.
 
-**Honest boundary:** Phase 1 persists workspace data in the browser's
-`localStorage` on one device, so it works today with no account and no
-server. The workspace-sync API now exists on the backend, but it has no
-per-NGO identity yet (optional shared `WORKSPACE_SYNC_TOKEN` stopgap), so
-this is **not** yet a live multi-device deployment, nothing is deployed
-to AWS, and no real NGO partnership is claimed. The next phase — AWS deployment (with the owner's
-approval), Amazon Cognito logins with per-NGO workspaces, and
-EventBridge/SNS notifications — is documented in
-[docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md) and reuses
-the existing Lambda + DynamoDB conditional-write design.
+> **Demo honesty:** no real email/SMS is sent before AWS deployment, so
+> the demo OTP appears in a clearly labelled banner on screen. In
+> production the backend `OtpService` sends it via Amazon SES/SNS —
+> codes are stored only as salted SHA-256 hashes, expire in 5 minutes,
+> allow 5 attempts, resend after 30 seconds, and are single-use.
 
-### Why Last Bundle (vs existing tools)
+### Coordinator desk (`#app`)
+- **1-minute onboarding** — organisation name, coordinator name, city.
+  Returning coordinators go straight to their desk.
+- **Real pickup creation** across 8 aid categories (Winter Essentials,
+  Food Kits, Hygiene Kits, School Supplies, Clothing Kits, Household
+  Essentials, Baby Essentials, Disaster Relief Kits): items, quantity,
+  area hint, private exact address, instructions, needed-by, deadline,
+  and an optional map pin.
+- **Live deadline desk** — countdown chips tick every 30 seconds,
+  overdue/at-risk pickups highlight automatically, and a passed check-in
+  deadline surfaces a "Volunteer didn't arrive" prompt with one-tap
+  backup offer and instant old-code revocation (`STALE_CODE`).
+- **Unlimited volunteer roster** with WhatsApp-ready, address-free
+  invite and pickup-share text.
+- **Volunteer Shifts** — packing/delivery/shelter shifts with role,
+  date/time, area, slots; assign/unassign, complete, cancel, reopen.
+- **Search & filter** by text, status, category; sort by deadline.
+- **Passcode lock** (optional, salted SHA-256 hash — a device lock, not
+  account authentication) and **backup export/import** with a clear
+  exact-address warning.
+
+### Volunteer home (`#my-pickups`)
+Offers show only the area hint and an **approximate map circle** — no
+exact pin, no street address. Accepting unlocks the exact pin, address,
+instructions, and a single-use handoff code, and writes an
+`ADDRESS_REVEALED` audit event. Completion verifies exactly once
+(`1 / 1`); duplicates and stale codes are rejected. **My order history**
+lists every offer, acceptance, miss, and completion.
+
+### Donor home (`#my-donations`)
+Request a donation pickup and track it through 4 steps, with full
+donation history. Donors never see handoff codes or other donors' data.
+
+### Records database + Records page
+Every order event is stored as a **permanent record**: created, offered,
+accepted, declined, missed check-in, address revealed (audit), completed
+`1/1`, donation requested, shift events — each with timestamps and
+status history. A backup volunteer completing a pickup never erases the
+first volunteer's missed history.
+
+- **Storage:** structured **IndexedDB** database in the browser
+  (collections: users, workspaces, orders, volunteers, donations,
+  shifts, audit, receipts, records; localStorage fallback).
+- **Records page** on the coordinator desk: all order records in a
+  searchable, filterable table, volunteer-wise summary
+  (offered/accepted/declined/missed/completed), CSV export, database
+  JSON export, and print. Sample records are labelled as sample.
+- **Privacy:** records never contain exact addresses or pickup codes —
+  verified by tests.
+- **Sync-ready:** records queue offline and sync to the backend
+  (`POST`/`GET /api/workspace/records`, append-only, deduped by id,
+  role-filtered, fail-closed) when an API is configured. See
+  [docs/ROLES_AND_DATABASE.md](docs/ROLES_AND_DATABASE.md) and
+  [docs/API.md](docs/API.md).
+
+### Live maps with a privacy shield
+- **OpenStreetMap** (default, free, no API key) with place search
+  (Nominatim), **Satellite** toggle, and **Google Map** free-embed
+  toggle (no API key/billing) plus Google Maps directions links.
+- Pin picker with click/drag, "My location" geolocation, and manual
+  coordinates; map desk with status-coloured pins, at-risk pulse,
+  legend, locate, and expand.
+- **Privacy first:** before acceptance a volunteer sees only an
+  approximate area circle (~500–700 m) — exact coordinates are
+  structurally `null` in the API response and never appear in share
+  text, CSV, receipts, or records. After acceptance: exact pin +
+  directions + audit. Details: [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
+
+### Proof pack
+Every handoff produces proof in the core product, not a paid tier:
+code-free receipt, CSV export, audit trail (including every
+`ADDRESS_REVEALED`), and the permanent records database.
+
+### PWA
+Installable on phones (manifest, icons, theme colour). The service
+worker caches only the app shell for offline opening — never API
+responses or private pickup data. Map tiles and sync need internet.
+
+### Demo mode (`#dispatch`) and AWS pilot desks (`#pilot`, `#volunteer`)
+A clearly labelled synthetic winter demo (Blanket Bundle, Insulated
+Winter Jackets, Cold-Weather Winter Kit) for evaluators, kept fully
+separate from real workspace data. The pilot desks exercise the same
+safety rules against the Java backend API.
+
+## Why Last Bundle (vs existing tools)
 
 Volunteer platforms punish adding volunteers with per-seat pricing, gate
 reporting/automation behind tiers, and need configuration-heavy setup;
 signup tools and WhatsApp groups leak exact donor addresses into chats,
-double-claim bundles, and lose missed check-ins with no recovery or proof.
-Last Bundle answers each drawback directly: **unlimited volunteers**,
-**1-minute start**, **privacy shield** (area hint only until acceptance,
-every reveal audited), **one-tap backup recovery** with instant code
-revocation, an **at-risk deadline desk**, **clean English, phone-first**
-actions, WhatsApp-ready address-free share text, and a **proof pack**
-(receipt + CSV + audit) in the core product — not a paid tier. Full
-drawback-by-drawback comparison:
+double-claim bundles, and lose missed check-ins with no recovery or
+proof. Last Bundle answers each drawback directly: **unlimited
+volunteers**, **1-minute start**, **privacy shield** (area hint only
+until acceptance, every reveal audited), **one-tap backup recovery**
+with instant code revocation, an **at-risk deadline desk**, **role OTP
+login**, a **records database**, **clean English, phone-first** actions,
+WhatsApp-ready address-free share text, and a **proof pack** in the
+core product. Full drawback-by-drawback comparison:
 [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md).
 
-Preview the real workspace locally (no backend needed):
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Device["Phone / Laptop (live today)"]
+    UI["React 19 + Vite PWA<br/>landing · OTP login · desk · maps"]
+    IDB["IndexedDB records database<br/>users · orders · audit · receipts"]
+    UI <--> IDB
+  end
+  UI -->|"HTTPS /api/* (when configured)"| APIGW["Amazon API Gateway"]
+  APIGW --> Lambda["AWS Lambda (Java 17)<br/>Handler · PilotService · OtpService · Roles"]
+  Lambda -->|"Conditional writes rev = :prior"| DDB["Amazon DynamoDB<br/>single-table, PAY_PER_REQUEST"]
+  Lambda --> Logs["CloudWatch Logs + 5XX alarm"]
+  Cognito["Amazon Cognito (production auth)"] -.-> APIGW
+  SES["Amazon SES / SNS (real OTP)"] -.-> Lambda
+```
+
+- **Frontend:** React 19 + Vite, Leaflet/OpenStreetMap maps, Plus Jakarta
+  Sans, hash routing (`#login`, `#app`, `#my-pickups`, `#my-donations`,
+  `#dispatch`). Hosted free on GitHub Pages today; the same build can go
+  to S3 + CloudFront or Amplify.
+- **Backend:** Java 17 Lambda behind API Gateway (`/api/{proxy+}`),
+  defined in [template.yaml](template.yaml) (AWS SAM): pilot
+  coordinator/volunteer routes, `GET /api/health`, workspace sync
+  (`/api/workspace/pickups`), records sync (`/api/workspace/records`),
+  OTP service, and role access control (coordinator full; volunteer
+  assigned-only, exact address only after accept; donor own donations
+  only; cross-workspace always denied).
+- **Database:** DynamoDB single-table design
+  (`WS#` / `MEMBER#` / `PICKUP#` / `SHIFT#` / `AUDIT#` keys, 3 GSIs),
+  conditional writes so racing completions write exactly one
+  `200 COMPLETED` and reject duplicates with `409 ALREADY_COMPLETED`;
+  stale codes get `409 STALE_CODE`. Encryption at rest and
+  Point-in-Time Recovery are enabled in the template. Design:
+  [docs/ROLES_AND_DATABASE.md](docs/ROLES_AND_DATABASE.md),
+  [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md).
+
+## Tests
+
+Verified 2026-12-18:
+
+- **UI tests: 70 / 70 pass** (`npm --prefix ui test`) — workspace logic,
+  geo/privacy fuzzing, geocode, API client, auth, OTP, records database,
+  receipts; plus a clean Vite production build.
+- **Backend tests: 41 / 41 pass** (`mvn test`, Temurin JDK 21) — pilot
+  workflow, map privacy, role access, OTP service, records sync,
+  stale-code and duplicate-completion rejection.
+
+## Run locally (no AWS account needed)
+
+Frontend only (full app, device database):
 
 ```bash
 cd ui
 npm ci
 npm run dev -- --port 5178
-# open http://127.0.0.1:5178/#app
+# open http://127.0.0.1:5178/  →  #login  →  demo login, or #app
 ```
 
----
+Full stack with the Java backend (Windows PowerShell; needs Docker,
+AWS SAM CLI, JDK 17+, Maven, Node 22+):
 
-## AWS Architecture (Free Tier Ready)
-- **Frontend Hosting**: **AWS Amplify Hosting or Amazon S3 + CloudFront** serving the React 19 + Vite build over HTTPS.
-- **API & Compute**: **Amazon API Gateway** (`/api/{proxy+}`) + **AWS Lambda (Java 17)** running `Handler::handleRequest` — pilot/coordinator/volunteer routes, demo routes, `GET /api/health`, and workspace sync (`/api/workspace/pickups`). Route reference: [docs/API.md](docs/API.md); map privacy + sync contract: [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
-- **Map privacy**: `Coordinates` snaps pre-accept pins to a ~0.005° approximate grid (circle, not a pin); exact coordinates share the exact-address gate and the `ADDRESS_REVEALED` audit. Workspace sync stores exact details via the same DynamoDB raw-row conditional-write pattern (`WORKSPACE#PICKUPS`) and only returns redacted views.
-- **Database**: **Amazon DynamoDB (`PAY_PER_REQUEST`)** with strongly consistent reads, conditional puts (`rev = :prior`), encryption at rest (`SSESpecification`), and Point-in-Time Recovery (`PointInTimeRecoveryEnabled: true`).
-- **Observability & Alerts**: CloudWatch Logs (30-day retention) + optional SNS/CloudWatch 5XX error alarm in [template.yaml](template.yaml).
-- **Production Scaling Roadmap**: Multi-NGO tenant isolation with **Amazon Cognito** (`ngo-admin`, `coordinator`, `volunteer`) and **EventBridge + SNS/SES** alerts documented in [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md).
-
-```mermaid
-flowchart LR
-  Coord["Coordinator Browser (#pilot)"] --> CF["Amplify / S3 + CloudFront UI"]
-  Vol["Volunteer Phone (#volunteer)"] --> CF
-  CF -->|"/api/* HTTPS"| APIGW["Amazon API Gateway"]
-  APIGW --> Lambda["AWS Lambda (Java 17 · Handler / PilotService)"]
-  Lambda -->|"Consistent Read & Conditional Put (rev = :prior)"| DDB["Amazon DynamoDB (LastBundleTable)"]
-  Lambda --> Logs["CloudWatch Logs (30d) + 5XX Alarm -> SNS"]
-  Local["Local Dev: Vite + SAM Local + DynamoDB Local"] -.->|"Identical template.yaml"| APIGW
-```
-
----
-
-## Run Locally (Windows PowerShell — No AWS Account Needed)
-Copy [.env.example](.env.example) and [ui/.env.example](ui/.env.example) if customizing ports or endpoints. Never store real passcodes, keys, or AWS secrets in `.env*` files.
-
-### Prerequisites
-- Docker Desktop (Linux containers running)
-- AWS SAM CLI, JDK 17+ (`JAVA_HOME`), Maven 3.9+, Node.js 22+
-
-### Terminal 1: DynamoDB Local & SAM Local API
 ```powershell
 docker network create last-bundle-net
 docker run --rm -d --name last-bundle-ddb --network last-bundle-net -p 127.0.0.1:8000:8000 amazon/dynamodb-local:1.25.1 -jar DynamoDBLocal.jar -inMemory -sharedDb
-
 sam validate --region us-east-1
 sam build
 sam local start-api --host 127.0.0.1 --port 3003 --region us-east-1 --docker-network last-bundle-net --env-vars env.local.json --warm-containers LAZY
+# second terminal:
+cd ui; npm.cmd ci; $env:VITE_API_TARGET = "http://127.0.0.1:3003"; npm.cmd run dev -- --port 5178
 ```
 
-### Terminal 2: React UI
-```powershell
-cd ui
-npm.cmd ci
-$env:VITE_API_TARGET = "http://127.0.0.1:3003"
-npm.cmd run dev -- --port 5178
-```
+## Deploy to AWS (free tier, at submission time)
 
-Open:
-- Landing & 1-min NGO Onboarding: `http://127.0.0.1:5178/`
-- Pilot Coordinator Desk (empty start): `http://127.0.0.1:5178/#pilot`
-- Volunteer Phone (`390px` mobile-first): `http://127.0.0.1:5178/#volunteer`
-- Winter Scripted Demo Mode: `http://127.0.0.1:5178/#dispatch`
+The stack is designed to run inside the AWS Free Tier at pilot scale:
+Lambda (1M requests/month free), DynamoDB on-demand (25 GB free),
+Cognito (thousands of monthly users free), API Gateway (1M calls free
+in the first year), SES for OTP email. Expected cost at hackathon/pilot
+usage: **~₹0/month**.
 
----
+Safe deploy order (owner approval required — not yet deployed):
 
-## Deploy to AWS (When Ready — Manual Approval Required)
-[template.yaml](template.yaml) deploys the serverless backend and managed DynamoDB table (`DdbEndpoint=""`):
+1. **Budget alarm first** — create an AWS Budget (e.g. ₹100 / $2) with
+   email alerts before creating any resource.
+2. `sam validate && sam build && sam deploy --guided` with
+   `DdbEndpoint=""`, a production table name, alarm email, and the
+   workspace sync token secret.
+3. Create the Cognito user pool and pass its ARN
+   (`CognitoUserPoolArn` parameter) so role logins become real accounts.
+4. Verify the SES sender identity so OTP codes reach real Gmail inboxes.
+5. Point the frontend API base URL at the stack's `ApiEndpoint` output;
+   records and pickups then sync to DynamoDB and every phone sees the
+   same data.
 
-```powershell
-sam validate --region us-east-1
-sam build
-sam deploy --guided --parameter-overrides DdbEndpoint="" DdbTableName="LastBundleProd" AlarmEmail="ops@example.org"
-```
-Then build and host `ui/dist` cleanly:
-```powershell
-npm.cmd --prefix ui run build
-```
-Upload `ui/dist` to **AWS Amplify Hosting** or an **S3 + CloudFront** distribution with `/api/*` routed to the `ApiEndpoint` stack output. Set a monthly `$2` Free-Tier budget alarm using [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md).
+## Honest boundaries
 
----
+- **Live today:** the full frontend app on GitHub Pages with a real
+  on-device IndexedDB records database. Data lives on that device;
+  clearing browser data without a backup export loses it.
+- **Not yet deployed:** the AWS backend (Lambda/API Gateway/DynamoDB/
+  Cognito/SES) is built and tested but **not deployed** — deployment
+  happens at submission time with the owner's approval. Until then
+  there is no cross-phone sync and OTP codes are demo-shown on screen,
+  not emailed.
+- **No fake claims:** demo bundles, shelters, sample volunteers, and
+  sample records are synthetic and labelled. No real NGO partnership,
+  field validation, or public adoption is claimed yet. The next real
+  step after the hackathon is a pilot with one NGO/mutual-aid group.
 
-## Test Evidence & Verification
-- **Backend Unit Suite:** `23 / 23` passing (verified 2026-12-18 with Temurin JDK 21, including `MapPrivacyTest` coordinate validation, approximate-pin redaction, health and workspace sync; RBAC `401`/`403`, pre-accept address redaction, `ADDRESS_REVEALED` auditing, stale code `409 STALE_CODE`, duplicate `409 ALREADY_COMPLETED`). Run yourself: `mvn.cmd test` (Windows) or `mvn test`.
-- **UI Tests & Build (`npm.cmd --prefix ui test && npm.cmd --prefix ui run build`):** `7 / 7` passing + Vite bundle cleanly built.
-- **Live End-to-End SAM + DynamoDB Local Walkthrough:** Verified empty workspace startup, two-volunteer phone flow (`1366×768` desktop + `390×844` mobile), genuine UTC 1-minute expiry & missed check-in transitions, CSV/receipt code secrecy, and data survival across a real SAM Local server restart. See also baseline concurrency records in [evidence/VERIFICATION.md](evidence/VERIFICATION.md).
-- **Synthetic Data Boundary:** All demo bundles (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`), shelters, and volunteer names are synthetic; no live NGO field partnerships or real recipient PII are claimed.
+## Docs
 
-## PWA
-
-Installable PWA: manifest + icons + theme colour, service worker caches only the app shell for offline opening (never API responses or private pickup data). Map tiles and sync still need internet.
+- [SUBMISSION.md](SUBMISSION.md) — hackathon writeup + 2:30 demo script
+- [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md)
+- [docs/ROLES_AND_DATABASE.md](docs/ROLES_AND_DATABASE.md) — roles, DynamoDB design, OTP, deploy steps
+- [docs/MAP_AND_API.md](docs/MAP_AND_API.md) — map privacy model + sync contract
+- [docs/API.md](docs/API.md) — API route reference
+- [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)
+- [docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md)

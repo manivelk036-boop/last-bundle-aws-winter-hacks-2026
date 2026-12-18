@@ -1,51 +1,60 @@
 # Last Bundle — WeMakeDevs Winter Hacks 2026 Submission & Demo Script
 
-> **Hackathon Track:** WeMakeDevs Winter Hacks (AWS Builder Center · Winter / Festive Theme)  
-> **Canonical Branches:** `feature/real-world-app` (real working app) & `main` ([last-bundle-aws-winter-hacks-2026](https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026))  
-> **Synthetic Data Disclosure:** Demo bundles, shelter labels, and sample volunteers are synthetic for hackathon demonstration. No real nonprofits, partner deployments, or personal records are claimed.
+> **Hackathon:** WeMakeDevs Winter Hacks (AWS Builder Center · Winter / Festive Theme)
+> **Live app:** https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/
+> **Repo:** https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026 (real app on `feature/real-world-app`)
+> **Synthetic data disclosure:** Demo bundles, shelter labels, sample volunteers, and sample records are synthetic and labelled. No real nonprofits, partner deployments, or personal records are claimed.
 
 ---
 
-## Hackathon Writeup
+## Hackathon writeup
 
-### The Winter Moment We Solve
-Tonight, a winter shelter is waiting for thermal blankets and coats before closing. Volunteer A claims the donation pickup, then misses the check-in deadline. In most community drives, coordinators scramble in a messaging thread—leaking the donor's street address to an entire volunteer chat and risking duplicate pickup completions if Volunteer A shows up late with an old code while a backup arrives with a new one.
+### The winter moment we solve
+Tonight, a winter shelter is waiting for thermal blankets and coats before closing. Volunteer A claims the donation pickup, then misses the check-in deadline. In most community drives, coordinators scramble in a messaging thread — leaking the donor's street address to an entire volunteer chat, risking duplicate completions if Volunteer A shows up late with an old code while a backup arrives with a new one, and losing every record of what happened into chat history.
 
-### What Last Bundle Does
-The submission is the real working app, not a separate demo build:
-1. **Real NGO Workspace (`#app`)**: 1-minute onboarding (organisation, coordinator, city), unlimited volunteer roster with WhatsApp invites, real pickup creation across 8 aid categories, privacy shield (area hint + approximate map circle only until acceptance; exact address and exact pin unlock on accept, every reveal audited as `ADDRESS_REVEALED`), live countdown/at-risk desk, missed check-in prompt with one-tap backup and instant old-code revocation (`STALE_CODE`), single handoff verification (`1 / 1`, duplicates blocked), proof pack (receipt + CSV + audit), volunteer shifts, search/filter, optional hashed passcode device lock, and backup export/import with a clear exact-address warning. Clean English interface, phone-first.
-2. **AWS Pilot Mode (`#pilot` + `#volunteer`)**: The same safety rules enforced server-side on AWS SAM Java 17 Lambda + API Gateway + DynamoDB conditional writes.
-3. **Instant Winter Demo Mode (`#dispatch`)**: Synthetic-only showcase of missed check-in recovery; never touches real workspace data.
+### What Last Bundle does — the submission is the real app
+The live link above is the actual product, not a demo build:
 
-### Why It Beats Existing Tools
-Volunteer platforms charge per seat (punishing adding backups), gate reporting behind tiers, and need configuration-heavy setup; WhatsApp groups leak exact addresses, double-claim, and lose missed check-ins. Last Bundle answers each drawback: unlimited volunteers, 1-minute start, privacy shield, one-tap backup, proof pack in the core, and a clean English interface. Full comparison: [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md).
+1. **Role OTP login (`#login`)** — Coordinator, Volunteer, and Donor each get their own login and home. Gmail-style OTP: email/phone → Send OTP → 6-digit code. Demo mode shows the code in a labelled banner; production sends it via Amazon SES/SNS from the backend `OtpService` (hashed storage, 5-minute expiry, attempt limit, single use).
+2. **Coordinator desk (`#app`)** — 1-minute NGO onboarding, unlimited volunteer roster with WhatsApp invites, real pickup creation across 8 aid categories, live countdown/at-risk desk, missed check-in prompt with one-tap backup and instant old-code revocation (`STALE_CODE`), volunteer shifts, search/filter, passcode device lock, backup export/import.
+3. **Privacy shield + live maps** — volunteers see only an area hint and an approximate circle on OpenStreetMap (Satellite and Google Map toggles included) until they accept; exact pin, address, and one-time code unlock on accept, and every reveal is audited (`ADDRESS_REVEALED`). Exact coordinates never appear in share text, CSV, receipts, or records.
+4. **Volunteer & donor homes** — volunteers manage offers and see their full order history; donors request pickups and track them in 4 steps. Role access is enforced in the backend: coordinator full, volunteer assigned-only, donor own donations only, cross-workspace always denied.
+5. **Records database** — every order event (created, offered, accepted, declined, missed, revealed, completed `1/1`) is a permanent record in a structured IndexedDB database today, with a coordinator Records page (search, filter, volunteer-wise summary, CSV/JSON export) and append-only backend sync to DynamoDB on deployment. A backup completing a pickup never erases the first volunteer's missed history.
+6. **Proof pack** — code-free receipt, CSV, and audit trail in the core product. Single handoff verification completes exactly once; duplicates are blocked.
 
-### Why AWS Fits Cleanly
-Every pickup state transition is enforced on the backend via **AWS Lambda (Java 17)** + **Amazon API Gateway** + **Amazon DynamoDB conditional writes** (`attribute_not_exists(id)` or `rev = :prior`). Re-offering revokes old hashes atomically in one write, concurrent verifications cannot double-complete (`1 / 1`), active pickup codes (`SHA-256`) never leave volunteer scope until handoff, and the CloudFormation SAM template enables DynamoDB encryption, Point-in-Time Recovery, and CloudWatch monitoring within AWS Free Tier.
+### Why it beats existing tools
+Volunteer platforms charge per seat (punishing adding backups), gate reporting behind tiers, and need configuration-heavy setup; WhatsApp groups leak exact addresses, double-claim, and lose missed check-ins with no records. Last Bundle answers each drawback: unlimited volunteers, 1-minute start, privacy shield, one-tap backup, role OTP login, records database, proof pack in the core, clean English phone-first UI. Full comparison: [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md).
 
-### Real-World Readiness & Next Steps
-- **Included now:** Real workspace (onboarding, pickups, roster, shifts, lock, backup, filters), RBAC (`401`/`403`) on the pilot API, `ADDRESS_REVEALED` audit trail, volunteer deactivation/removal, secret-free CSV exports, and draft Privacy Policy / Terms ([docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md)).
-- **Honest boundary:** The real workspace persists on one device (`localStorage`) today, with backend workspace-sync + health endpoints ready (`/api/workspace/pickups`, `/api/health`) but no per-NGO identity yet; it is not yet a live multi-device deployment, nothing is deployed to AWS, and no real NGO partnership is claimed. AWS deployment needs the owner's approval.
-- **Next on AWS ([docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)):** Multi-NGO tenant isolation via Amazon Cognito + event-driven offer/expiry alerts via Amazon EventBridge + SNS/SES.
+### Why AWS fits cleanly
+Every pickup state transition is enforced server-side via **AWS Lambda (Java 17)** + **Amazon API Gateway** + **Amazon DynamoDB conditional writes** (`attribute_not_exists(id)` or `rev = :prior`): re-offering revokes old code hashes atomically, concurrent verifications cannot double-complete, and pickup codes (SHA-256) never leave volunteer scope until handoff. The SAM template enables DynamoDB encryption, Point-in-Time Recovery, and CloudWatch monitoring, and the whole stack fits the **AWS Free Tier** at pilot scale (Lambda 1M requests/month, DynamoDB 25 GB, Cognito thousands of users, API Gateway 1M calls in year one) — expected cost ~₹0/month, with a budget alarm set before deploy.
+
+### Verification
+- **UI tests 70/70 pass**, production build clean.
+- **Backend tests 41/41 pass** (pilot workflow, map privacy, role access, OTP, records sync, stale/duplicate rejection).
+
+### Honest boundary & next steps
+Live today: the full frontend on GitHub Pages with an on-device IndexedDB records database. The AWS backend is built and tested but **not yet deployed** — deployment (with budget alarm first) happens at submission time with the owner's approval, turning on DynamoDB sync across phones, Cognito accounts, and real OTP email via SES. No real NGO partnership is claimed; the post-hackathon step is a pilot with one NGO/mutual-aid group. Production design: [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md), [docs/ROLES_AND_DATABASE.md](docs/ROLES_AND_DATABASE.md).
 
 ---
 
-## Timed Demo Pitch Script (2:30 — Under 3 Minutes)
+## Timed demo script (2:30 — under 3 minutes)
 
-- **0:00 – 0:20 · Winter Problem (Landing `/`)**
-  > "A shelter waits for blankets before closing; the volunteer misses check-in. Coordinators drop the donor's address into a group chat — leaking it to everyone and risking duplicate handoffs. Last Bundle is the real app that fixes both."
+Record on the live link. Use demo logins (labelled) and synthetic sample data only; keep real passcodes off screen.
 
-- **0:20 – 0:50 · 1-Minute Onboarding + Pickup (`#app`)**
-  > "Create your NGO workspace in one minute — no per-seat charge, unlimited volunteers. Add two volunteers, create a Blanket Bundle pickup: area hint public, exact address behind the privacy shield."
+- **0:00 – 0:20 · Winter problem (landing `/`)**
+  > "A shelter waits for blankets before closing; the volunteer misses check-in. Coordinators drop the donor's address into a group chat — leaking it to everyone, risking duplicate handoffs, and losing every record. Last Bundle is the real app that fixes all three. This is the live product."
 
-- **0:50 – 1:20 · Privacy Shield + Map + Accept (Volunteer view)**
-  > "The volunteer sees only the area hint and an approximate circle on the map — no exact pin, no address. On accept, the pin, address and one-time code unlock, and ADDRESS_REVEALED is written to the audit trail."
+- **0:20 – 0:45 · Role OTP login (`#login`)**
+  > "Three roles, three logins. Coordinator, Volunteer, Donor — Gmail-style OTP: email, Send OTP, six-digit code. Demo mode shows the code here; in production Amazon SES emails it. Logging in as the coordinator."
 
-- **1:20 – 1:55 · Missed Check-In → One-Tap Backup**
-  > "Deadline passes, the desk prompts 'Volunteer didn\'t arrive'. One tap offers the backup and revokes the old code instantly. The old code now fails: STALE_CODE."
+- **0:45 – 1:10 · Desk + pickup + map privacy (`#app`)**
+  > "One-minute workspace, unlimited volunteers, no per-seat charge. Create a Blanket Bundle pickup with a map pin — area hint public, exact address and pin behind the privacy shield. The volunteer sees only this approximate circle on the live map."
 
-- **1:55 – 2:15 · Proof Pack + Shifts/Backup**
-  > "Backup completes the handoff exactly once — 1/1, duplicates blocked. Proof pack: receipt, CSV, audit. Shifts, passcode lock, and private backup export keep the NGO running daily."
+- **1:10 – 1:40 · Accept, reveal, missed check-in → backup**
+  > "On accept, the exact pin, address and one-time code unlock, and ADDRESS_REVEALED is audited. But this volunteer misses check-in — the desk prompts me, one tap offers the backup and revokes the old code instantly. The old code now fails: STALE_CODE."
 
-- **2:15 – 2:30 · AWS + Close**
-  > "Server-side, AWS SAM, API Gateway, Java Lambda and DynamoDB conditional writes enforce the same rules atomically. Privacy tonight, scale tomorrow. Thank you!"
+- **1:40 – 2:05 · Single handoff + records + proof**
+  > "The backup completes exactly once — 1/1, duplicates blocked. And nothing is lost: the Records database keeps every event — offered, missed, revealed, completed — per volunteer, exportable to CSV. Receipt and audit complete the proof pack."
+
+- **2:05 – 2:30 · AWS + close**
+  > "Server-side, AWS SAM, API Gateway, Java Lambda and DynamoDB conditional writes enforce the same rules atomically — inside the Free Tier, with Cognito and SES ready at deploy. Privacy tonight, records forever, scale tomorrow. Thank you!"
