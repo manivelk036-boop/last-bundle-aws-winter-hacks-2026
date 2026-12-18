@@ -45,7 +45,7 @@ import {
 const DeskMap = lazy(() => import('./PickupMap.jsx').then((m) => ({ default: m.DeskMap })));
 const PinPicker = lazy(() => import('./PickupMap.jsx').then((m) => ({ default: m.PinPicker })));
 const VolunteerPickupMap = lazy(() => import('./PickupMap.jsx').then((m) => ({ default: m.VolunteerPickupMap })));
-const MapFallback = () => <p className="rw-map-note">Map load aagudhu…</p>;
+const MapFallback = () => <p className="rw-map-note">Loading map…</p>;
 import {
   approximateDistanceKm,
   formatDistance,
@@ -62,7 +62,7 @@ import {
 } from './api.js';
 
 const STATUS_LABELS = {
-  READY: 'Ready · Volunteer thevai',
+  READY: 'Ready · Volunteer needed',
   AWAITING_ACCEPTANCE: 'Awaiting acceptance',
   ACCEPTED: 'Accepted · Address revealed',
   NEEDS_ATTENTION: 'Needs attention',
@@ -123,7 +123,7 @@ function BundleArt() {
       <rect x="54" y="24" width="112" height="32" rx="12" fill="#E9DFC8" />
       <path d="M54 40h112M42 67h136M30 95h160" stroke="rgba(20,68,45,.25)" strokeWidth="3" />
       <rect x="150" y="14" width="34" height="44" rx="5" fill="#FFFDF8" stroke="#CBBFA2" transform="rotate(10 167 36)" />
-      <text x="167" y="36" textAnchor="middle" fontSize="15" fontWeight="700" fill="#14442D" transform="rotate(10 167 36)">12</text>
+      <text x="167" y="36" textAnchor="middle" fontSize="15" fontWeight="600" fill="#14442D" transform="rotate(10 167 36)">12</text>
       <text x="167" y="49" textAnchor="middle" fontSize="7" letterSpacing="1" fill="#4E5E55" transform="rotate(10 167 36)">BLANKETS</text>
       <circle cx="34" cy="26" r="3" fill="#F5C97B" />
       <circle cx="196" cy="84" r="3" fill="#F5C97B" />
@@ -239,24 +239,24 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
       return;
     }
     setState(result.state);
-    setNotice({ tone: 'ok', text: `Workspace ready, ${result.state.workspace.coordinator}! First volunteer add pannunga, apram pickup create pannunga.` });
+    setNotice({ tone: 'ok', text: `Workspace ready, ${result.state.workspace.coordinator}! Add your first volunteer, then create a pickup.` });
   }
 
   function resetWorkspace() {
     const org = state.workspace?.organisation || 'workspace';
-    if (!window.confirm(`"${org}" workspace, pickups, volunteers ellame indha device-la irundhu delete aagum. Confirm pannava?`)) return;
+    if (!window.confirm(`The "${org}" workspace, its pickups, and its volunteers will all be deleted from this device. Continue?`)) return;
     try {
       window.localStorage.removeItem(WORKSPACE_STORAGE_KEY);
     } catch { /* ignore */ }
     setState(emptyWorkspaceState());
     setTab('coordinator');
-    setNotice({ tone: 'ok', text: 'Workspace reset aayiduchu. Pudhu workspace create pannalam.' });
+    setNotice({ tone: 'ok', text: 'Workspace reset. You can create a new workspace.' });
   }
 
   function handleAddVolunteer(e) {
     e.preventDefault();
     const result = addVolunteer(state, volunteerForm, newId('vol'));
-    if (apply(result, `${volunteerForm.name.trim()} roster-la add aayitaanga.`)) {
+    if (apply(result, `${volunteerForm.name.trim()} has been added to the roster.`)) {
       setVolunteerForm({ name: '', phone: '' });
     }
   }
@@ -265,9 +265,9 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     const text = inviteMessage(state.workspace, volunteer?.name, `${window.location.origin}${window.location.pathname}#app`);
     try {
       await navigator.clipboard.writeText(text);
-      setNotice({ tone: 'ok', text: 'Invite message copy aayiduchu — WhatsApp-la paste pannunga.' });
+      setNotice({ tone: 'ok', text: 'Invite message copied — paste it into WhatsApp.' });
     } catch {
-      window.prompt('Invite message copy pannunga:', text);
+      window.prompt('Copy the invite message:', text);
     }
   }
 
@@ -277,9 +277,9 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     );
     try {
       await navigator.clipboard.writeText(text);
-      setNotice({ tone: 'ok', text: 'WhatsApp share text copy aayiduchu — exact address adhulaye illa, safe.' });
+      setNotice({ tone: 'ok', text: 'WhatsApp share text copied — it contains no exact address, so it is safe to share.' });
     } catch {
-      window.prompt('Share text copy pannunga:', text);
+      window.prompt('Copy the share text:', text);
     }
   }
 
@@ -293,19 +293,19 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
         && !busyIds.has(v.id),
     );
     if (!candidate) {
-      setNotice({ tone: 'err', text: 'Backup-ku free volunteer illa. Roster-la oruthar add pannunga — unlimited volunteers, per-seat charge illa.' });
+      setNotice({ tone: 'err', text: 'No volunteer is free for backup. Add someone to the roster — volunteers are unlimited, with no per-seat charge.' });
       return;
     }
     apply(
       offerPickup(state, pickup.id, candidate.id),
-      `Backup offer ${candidate.name}-ku anupiyaachu. Accept pannina dhaan exact address theriyum.`,
+      `Backup offer sent to ${candidate.name}. The exact address is shown only if they accept.`,
     );
   }
 
   function handleCreatePickup(e) {
     e.preventDefault();
     const result = createPickup(state, pickupForm, newId('pickup'));
-    if (apply(result, `Pickup create aayiduchu: ${pickupForm.itemName.trim()}. Exact address private-ah irukum, accept pannina volunteer-ku mattum theriyum.`)) {
+    if (apply(result, `Pickup created: ${pickupForm.itemName.trim()}. The exact address stays private and is shown only to the volunteer who accepts.`)) {
       setPickupForm((form) => ({
         ...form, itemName: '', areaHint: '', pickupAddress: '', instructions: '', neededBy: '',
         latitude: '', longitude: '',
@@ -320,21 +320,21 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
 
   function requestMyLocation() {
     if (!navigator.geolocation) {
-      setLocationMessage('Indha browser-la location illa — distance kaata mudiyaadhu, map area paarunga.');
+      setLocationMessage('Location is not available in this browser, so distance cannot be shown. Use the map area instead.');
       return;
     }
-    setLocationMessage('Location edukkuren…');
+    setLocationMessage('Getting your location…');
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setMyLocation({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         });
-        setLocationMessage('Location ready — distance approximate area-ku dhaan (privacy).');
+        setLocationMessage('Location ready — distance is measured to the approximate area only (privacy).');
       },
       () => {
         setMyLocation(null);
-        setLocationMessage('Location permission kedakala — distance hide panniten. Map-la area paarunga.');
+        setLocationMessage('Location permission was not granted, so distance is hidden. Use the map area instead.');
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );
@@ -351,7 +351,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
   function handleOffer(pickup) {
     const volunteerId = offerChoice[pickup.id] || '';
     const result = offerPickup(state, pickup.id, volunteerId);
-    apply(result, `Offer ${volunteerName(volunteerId)}-ku anupiyaachu. Avanga accept pannina dhaan exact address theriyum.`);
+    apply(result, `Offer sent to ${volunteerName(volunteerId)}. The exact address is shown only if they accept.`);
   }
 
   function handleRespond(pickup, accept) {
@@ -360,8 +360,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     apply(
       result,
       accept
-        ? `Accept panniyaachu. Exact address keezha theriyum; pickup code: ${code}. Coordinator kitta handoff apo indha code sollunga.`
-        : 'Offer decline panniyaachu. Coordinator vera backup-ku offer pannuvaanga.',
+        ? `Accepted. The exact address is shown below; your pickup code is ${code}. Give this code to the coordinator at handoff.`
+        : 'Offer declined. The coordinator can offer it to another backup.',
     );
   }
 
@@ -373,7 +373,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     }
     setState(result.state);
     setCodeEntry((entry) => ({ ...entry, [pickup.id]: '' }));
-    setNotice({ tone: 'ok', text: `Handoff complete — 1 / 1. ${pickup.itemName} receipt download panna mudiyum.` });
+    setNotice({ tone: 'ok', text: `Handoff complete — 1 / 1. The ${pickup.itemName} receipt is ready to download.` });
   }
 
 
@@ -382,7 +382,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     if (await verifyPasscode(lockEntry, state.workspaceLock)) {
       setUnlocked(true); setLockEntry(''); setNotice(null);
     } else {
-      setNotice({ tone: 'err', text: 'Passcode wrong. Thirumba try pannunga.' });
+      setNotice({ tone: 'err', text: 'Incorrect passcode. Please try again.' });
     }
   }
 
@@ -393,16 +393,16 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     const record = await hashPasscode(passcodeForm);
     if (apply(setWorkspaceLock(state, record),
       record.algo === 'SHA-256'
-        ? 'Passcode lock set aayiduchu (SHA-256 hashed, device lock mattum).'
-        : 'Passcode lock set aayiduchu. Note: indha browser-la secure hash illa, weaker fallback use aayiruku.')) {
+        ? 'Passcode lock set (SHA-256 hashed; device lock only).'
+        : 'Passcode lock set. Note: this browser has no secure hash available, so a weaker fallback was used.')) {
       setPasscodeForm(''); setUnlocked(true);
     }
   }
 
   function handleExportBackup() {
-    if (!window.confirm('Backup file-la exact pickup addresses iruku. Private file maadhiri vechukungo, share pannadhinga. Download pannava?')) return;
+    if (!window.confirm('The backup file contains exact pickup addresses. Treat it as a private file and do not share it. Download it now?')) return;
     downloadText('last-bundle-backup.json', JSON.stringify(exportWorkspaceBackup(state), null, 2), 'application/json');
-    setNotice({ tone: 'ok', text: 'Backup download aayiduchu. Safe idathula vechukungo — address iruku.' });
+    setNotice({ tone: 'ok', text: 'Backup downloaded. Keep it somewhere safe — it contains addresses.' });
   }
 
   async function handleImportBackup(e) {
@@ -412,16 +412,16 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     const result = validateWorkspaceBackup(await file.text());
     if (!result.ok) { setNotice({ tone: 'err', text: result.error }); return; }
     const { summary } = result;
-    if (!window.confirm(`"${summary.organisation}" backup restore pannava? ${summary.pickups} pickups, ${summary.volunteers} volunteers, ${summary.shifts} shifts. Ippo iruka workspace data overwrite aagum.`)) return;
+    if (!window.confirm(`Restore the "${summary.organisation}" backup? ${summary.pickups} pickups, ${summary.volunteers} volunteers, ${summary.shifts} shifts. The current workspace data will be overwritten.`)) return;
     setState(result.state);
     setUnlocked(!result.state.workspaceLock);
-    setNotice({ tone: 'ok', text: 'Backup restore aayiduchu.' });
+    setNotice({ tone: 'ok', text: 'Backup restored.' });
   }
 
   function handleCreateShift(e) {
     e.preventDefault();
     const result = createShift(state, shiftForm, newId('shift'));
-    if (apply(result, `Shift create aayiduchu: ${shiftForm.title.trim()}.`)) {
+    if (apply(result, `Shift created: ${shiftForm.title.trim()}.`)) {
       setShiftForm({ ...shiftForm, title: '', locationArea: '', volunteerId: '' });
     }
   }
@@ -441,8 +441,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     if (!saved) return;
     setApiStatus(saved.baseUrl ? API_STATUS.CONFIGURED : API_STATUS.LOCAL);
     setApiMessage(saved.baseUrl
-      ? 'API URL save aayiduchu. Test connection panni confirm pannunga.'
-      : 'API URL clear aayiduchu — local mode. Data indha device-laye irukum.');
+      ? 'API URL saved. Test the connection to confirm it.'
+      : 'API URL cleared — local mode. Data stays on this device.');
   }
 
   async function handleTestApi() {
@@ -450,7 +450,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     if (!saved) return;
     if (!saved.baseUrl) {
       setApiStatus(API_STATUS.LOCAL);
-      setApiMessage('API URL podunga first — illana local mode dhaan.');
+      setApiMessage('Enter an API URL first — otherwise the workspace stays in local mode.');
       return;
     }
     setApiBusy(true);
@@ -459,7 +459,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     setApiBusy(false);
     setApiStatus(result.status);
     setApiMessage(result.ok
-      ? `Backend connected${result.service ? ` (${result.service})` : ''}. Sync panna ready.`
+      ? `Backend connected${result.service ? ` (${result.service})` : ''}. Ready to sync.`
       : result.error);
   }
 
@@ -468,12 +468,12 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     if (!saved) return;
     if (!saved.baseUrl) {
       setApiStatus(API_STATUS.LOCAL);
-      setApiMessage('API URL podunga first — illana local mode dhaan.');
+      setApiMessage('Enter an API URL first — otherwise the workspace stays in local mode.');
       return;
     }
     if (!window.confirm(
-      `${state.pickups.length} pickups unga backend-ku (${saved.baseUrl}) sync aagum. `
-      + 'Exact address + exact map pin-um pogum — idhu unga sondha backend dhaan-nu confirm pannunga.',
+      `${state.pickups.length} pickups will sync to your backend (${saved.baseUrl}). `
+      + 'Exact addresses and exact map pins will be sent too — please confirm this is your own backend.',
     )) return;
     setApiBusy(true);
     setApiStatus(API_STATUS.CHECKING);
@@ -482,7 +482,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     setApiStatus(result.status);
     if (result.ok) {
       setLastSyncAt(result.syncedAt);
-      setApiMessage(`${result.syncedCount} pickups sync aayiduchu. Server redacted view dhaan thirumba anupum (exact address illa).`);
+      setApiMessage(`${result.syncedCount} pickups synced. The server returns only the redacted view (no exact addresses).`);
     } else {
       setApiMessage(result.error);
     }
@@ -493,11 +493,11 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
       <div className="rw-shell">
         <header className="rw-topbar">
           <button type="button" className="rw-brand" onClick={onBackToLanding}>← Last Bundle</button>
-          <button type="button" className="rw-btn rw-btn-ghost" onClick={onOpenDemo}>Demo mode paakalam</button>
+          <button type="button" className="rw-btn rw-btn-ghost" onClick={onOpenDemo}>See demo mode</button>
         </header>
         <main className="rw-onboard">
           <section className="rw-onboard-copy">
-            <p className="rw-eyebrow">Real workspace · Unga NGO-ku · 1-minute start</p>
+            <p className="rw-eyebrow">Real workspace · For your NGO · 1-minute start</p>
             <h1>One handoff.<br />Missed pickup, recovered.</h1>
             <p>
               Create your NGO workspace in one minute — no setup project, no
@@ -507,18 +507,18 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
             </p>
             <BundleArt />
             <ul className="rw-onboard-points">
-              <li><ShieldIcon /> Exact address accept pannina volunteer-ku mattum — chat-la leak aagadhu</li>
-              <li><BoltIcon /> Missed check-in-na one-tap backup, old code automatic-ah revoke</li>
-              <li><CheckIcon /> Proof pack: receipt + CSV + audit, code illama</li>
-              <li><BoltIcon /> Unlimited volunteers — per-seat charge illa, ellaarayum add pannalam</li>
+              <li><ShieldIcon /> Exact address only for the volunteer who accepts — never leaked in chat</li>
+              <li><BoltIcon /> One-tap backup for a missed check-in; the old code is revoked automatically</li>
+              <li><CheckIcon /> Proof pack: receipt + CSV + audit, with no codes</li>
+              <li><BoltIcon /> Unlimited volunteers — no per-seat charge, so add everyone</li>
             </ul>
             <p className="rw-honest">
-              Indha phase-la data indha device-laye save aagum (localStorage). Multi-device
-              login (AWS + Cognito) next phase — demo data vera, unga real data vera.
+              In this phase, data is saved on this device (localStorage). Multi-device
+              login (AWS + Cognito) is the next phase — demo data and your real data stay separate.
             </p>
           </section>
           <form className="rw-card rw-onboard-form" onSubmit={handleOnboard}>
-            <h2>Workspace create pannunga</h2>
+            <h2>Create your workspace</h2>
             <label>
               Organisation / NGO name
               <input
@@ -530,7 +530,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
               />
             </label>
             <label>
-              Coordinator name (unga peru)
+              Coordinator name (your name)
               <input
                 value={onboard.coordinator}
                 onChange={(e) => setOnboard({ ...onboard, coordinator: e.target.value })}
@@ -552,10 +552,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
 
         {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
             <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">
-              Workspace start pannunga →
+              Start workspace →
             </button>
             <button type="button" className="rw-btn rw-btn-ghost rw-btn-block" onClick={onOpenDemo}>
-              First demo paakanum (synthetic data)
+              See the demo first (synthetic data)
             </button>
           </form>
         </main>
@@ -572,15 +572,15 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
         </header>
         <main className="rw-lock">
           <form className="rw-card" onSubmit={handleUnlock}>
-            <p className="rw-eyebrow">Workspace locked · பூட்டப்பட்டுள்ளது</p>
-            <h1>Passcode podunga</h1>
-            <p className="rw-muted">Indha device lock mattum dhaan — account login illa. Coordinator passcode enter pannunga.</p>
+            <p className="rw-eyebrow">Workspace locked</p>
+            <h1>Enter passcode</h1>
+            <p className="rw-muted">This is a device lock only, not an account login. Enter the coordinator passcode.</p>
             <label>Passcode
               <input type="password" inputMode="numeric" autoComplete="current-password"
                 value={lockEntry} onChange={(e) => setLockEntry(e.target.value.replace(/\D/g, '').slice(0, 8))} required />
             </label>
             {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
-            <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Unlock pannunga</button>
+            <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Unlock</button>
           </form>
         </main>
       </div>
@@ -623,11 +623,11 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
         <section className="rw-hero">
           <div className="rw-hero-copy">
             <p className="rw-hero-eyebrow">{state.workspace.organisation} · {state.workspace.city} · Winter desk</p>
-            <h1>Vanakkam, {state.workspace.coordinator}.</h1>
+            <h1>Hello, {state.workspace.coordinator}.</h1>
             <p>
               {atRisk.length > 0
-                ? `${atRisk.length} pickup${atRisk.length > 1 ? 's' : ''} attention thevai — keezha at-risk list-la one-tap backup ready.`
-                : 'Ellame control-la iruku. Pudhu pickup vandha create pannunga, backup eppovum ready.'}
+                ? `${atRisk.length} pickup${atRisk.length > 1 ? 's' : ''} need${atRisk.length > 1 ? '' : 's'} attention — one-tap backup is ready in the at-risk list below.`
+                : 'Everything is under control. Create a pickup when a new one arrives; a backup is always ready.'}
             </p>
             <div className="rw-hero-badges">
               <span><ShieldIcon /> Privacy shield on</span>
@@ -647,8 +647,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
         {atRisk.length > 0 && tab === 'coordinator' && (
           <section className="rw-atrisk" aria-label="At-risk pickups">
             <div className="rw-atrisk-head">
-              <h2><BoltIcon /> At-risk · Mudhal-la idha paarunga</h2>
-              <span>Deadline order-la sorted</span>
+              <h2><BoltIcon /> At-risk · Look at these first</h2>
+              <span>Sorted by deadline</span>
             </div>
             <ul>
               {atRisk.slice(0, 4).map((pickup) => (
@@ -679,7 +679,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
 
         {checkInDue.length > 0 && tab === 'coordinator' && (
           <section className="rw-atrisk" aria-label="Check-in due">
-            <div className="rw-atrisk-head"><h2><ClockIcon /> Check-in time mudinjiduchu</h2><span>Volunteer vandhaangala?</span></div>
+            <div className="rw-atrisk-head"><h2><ClockIcon /> Check-in time has passed</h2><span>Did the volunteer arrive?</span></div>
             <ul>
               {checkInDue.map((pickup) => (
                 <li key={pickup.id}>
@@ -687,8 +687,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     <span>{volunteerName(pickup.assignedVolunteerId)} · {pickup.countdownLabel}</span></div>
                   <div className="rw-actions">
                     <button type="button" className="rw-btn rw-btn-primary rw-btn-small"
-                      onClick={() => apply(markMissedCheckIn(state, pickup.id), 'Missed check-in mark aayiduchu. Old code revoke — backup offer anupunga.')}>
-                      Volunteer varala — backup ready pannu
+                      onClick={() => apply(markMissedCheckIn(state, pickup.id), 'Missed check-in marked. The old code is revoked — send a backup offer.')}>
+                      Volunteer didn't arrive — ready a backup
                     </button>
                   </div>
                 </li>
@@ -720,29 +720,29 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
           <section className="rw-card">
             <h2>Volunteer view</h2>
             <p className="rw-muted">
-              Neenga yaaru-nu select pannunga. Offer-la area mattum dhaan theriyum;
-              accept pannina apram dhaan exact address + pickup code theriyum.
+              Select who you are. An offer shows only the area; the exact
+              address and pickup code appear only after you accept.
             </p>
             <label className="rw-field">
-              Naan dhaan (I am)
+              I am
               <select value={actingVolunteerId} onChange={(e) => setActingVolunteerId(e.target.value)}>
-                <option value="">— Volunteer select pannunga —</option>
+                <option value="">— Select a volunteer —</option>
                 {state.volunteers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
             {state.volunteers.length === 0 && (
-              <p className="rw-empty">Roster empty. Coordinator desk-la first volunteer add pannunga.</p>
+              <p className="rw-empty">The roster is empty. Add the first volunteer from the coordinator desk.</p>
             )}
             {actingVolunteer && (
               <div className="rw-actions">
                 <button type="button" className="rw-btn rw-btn-small" onClick={requestMyLocation}>
-                  <PinIcon /> En location-la irundhu distance paaka
+                  <PinIcon /> Show distance from my location
                 </button>
                 {locationMessage && <span className="rw-muted">{locationMessage}</span>}
               </div>
             )}
             {actingVolunteer && myOffers.length === 0 && myAccepted.length === 0 && (
-              <p className="rw-empty">{actingVolunteer.name}-ku ippo offer edhuvum illa. Coordinator offer anupina inga theriyum.</p>
+              <p className="rw-empty">There are no offers for {actingVolunteer.name} right now. When the coordinator sends one, it will appear here.</p>
             )}
             {myOffers.map((pickup) => {
               const view = volunteerOfferView(pickup);
@@ -750,23 +750,23 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 <article key={pickup.id} className="rw-pickup">
                   <div className="rw-pickup-head">
                     <strong>{view.itemName}</strong>
-                    <span className="rw-status is-awaiting">Offer vandhiruku</span>
+                    <span className="rw-status is-awaiting">Offer received</span>
                   </div>
                   <p>{view.quantity} {view.unit} · {view.category}</p>
-                  <p className="rw-meta"><PinIcon /> Area: {view.areaHint} <span className="rw-muted">(exact address accept pannina dhaan)</span></p>
+                  <p className="rw-meta"><PinIcon /> Area: {view.areaHint} <span className="rw-muted">(exact address shown only after acceptance)</span></p>
                   <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} /></div>
                   {view.neededBy && <p>Needed by: {view.neededBy}</p>}
                   <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(view.deadlineAt)}</p>
                   {myLocation && approximateDistanceKm(myLocation, pickup) !== null && (
-                    <p><span className="rw-distance"><PinIcon /> Unga idathula irundhu {formatDistance(approximateDistanceKm(myLocation, pickup), { approximate: true })} (approx area)</span></p>
+                    <p><span className="rw-distance"><PinIcon /> From your location: {formatDistance(approximateDistanceKm(myLocation, pickup), { approximate: true })} (approximate area)</span></p>
                   )}
                   <Suspense fallback={<MapFallback />}><VolunteerPickupMap pickup={pickup} accepted={false} /></Suspense>
                   <div className="rw-actions">
                     <button type="button" className="rw-btn rw-btn-primary" onClick={() => handleRespond(pickup, true)}>
-                      Accept pannuren
+                      Accept
                     </button>
                     <button type="button" className="rw-btn rw-btn-ghost" onClick={() => handleRespond(pickup, false)}>
-                      Mudiyaadhu (Decline)
+                      Decline
                     </button>
                   </div>
                 </article>
@@ -784,11 +784,11 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 {pickup.instructions && <p>Instructions: {pickup.instructions}</p>}
                 <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
                 {myLocation && pickupCoordinates(pickup) && (
-                  <p><span className="rw-distance"><PinIcon /> Unga idathula irundhu {formatDistance(haversineKm(myLocation, pickupCoordinates(pickup)), { approximate: true })}</span></p>
+                  <p><span className="rw-distance"><PinIcon /> From your location: {formatDistance(haversineKm(myLocation, pickupCoordinates(pickup)), { approximate: true })}</span></p>
                 )}
                 <Suspense fallback={<MapFallback />}><VolunteerPickupMap pickup={pickup} accepted /></Suspense>
                 <p className="rw-code">Pickup code: <strong>{pickup.activeCode}</strong></p>
-                <p className="rw-muted">Handoff apo coordinator kitta indha code sollunga. Vera yaarkittayum share pannadhinga.</p>
+                <p className="rw-muted">Give this code to the coordinator at handoff. Do not share it with anyone else.</p>
               </article>
             ))}
           </section>
@@ -798,13 +798,13 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
             <div className="rw-section-head">
               <h2><PinIcon /> Pickup map</h2>
               <button type="button" className="rw-btn rw-btn-small" onClick={() => setShowDeskMap(!showDeskMap)}>
-                {showDeskMap ? 'Map hide pannu' : 'Map kaatu'}
+                {showDeskMap ? 'Hide map' : 'Show map'}
               </button>
             </div>
             <p className="rw-muted">
-              Ella pickups-um status colour-la. At-risk pin-ku red ring. Pin click panna
-              andha pickup card open aagum. Exact pin coordinator-ku mattum — volunteer-ku
-              accept pannina dhaan.
+              All pickups are colour-coded by status, and at-risk pins have a red ring.
+              Click a pin to open that pickup card. Exact pins are for the coordinator
+              only — a volunteer sees one only after accepting.
             </p>
             {showDeskMap && (
               <Suspense fallback={<MapFallback />}>
@@ -821,8 +821,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
           <div className="rw-grid">
             <div className="rw-col">
               <section className="rw-card" ref={pickupFormRef}>
-                <h2>Pickup create pannunga</h2>
-                <p className="rw-muted">Exact address private. Area hint mattum dhaan offer-la theriyum.</p>
+                <h2>Create a pickup</h2>
+                <p className="rw-muted">The exact address stays private. An offer shows only the area hint.</p>
                 <form className="rw-form" onSubmit={handleCreatePickup}>
                   <label>
                     Category
@@ -834,7 +834,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     </select>
                   </label>
                   <label>
-                    Items (enna collect pannanum?)
+                    Items (what should be collected?)
                     <input
                       ref={itemInputRef}
                       value={pickupForm.itemName}
@@ -863,7 +863,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     </label>
                   </div>
                   <label>
-                    Area hint (volunteer-ku first theriyum)
+                    Area hint (shown to volunteers first)
                     <input
                       value={pickupForm.areaHint}
                       onChange={(e) => setPickupForm({ ...pickupForm, areaHint: e.target.value })}
@@ -872,7 +872,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     />
                   </label>
                   <label>
-                    Exact pickup address — privacy shield (accept pannina dhaan theriyum)
+                    Exact pickup address — privacy shield (shown only after acceptance)
                     <input
                       value={pickupForm.pickupAddress}
                       onChange={(e) => setPickupForm({ ...pickupForm, pickupAddress: e.target.value })}
@@ -892,12 +892,12 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     <input
                       value={pickupForm.instructions}
                       onChange={(e) => setPickupForm({ ...pickupForm, instructions: e.target.value })}
-                      placeholder="e.g. Gate-la call pannunga"
+                      placeholder="e.g. Call at the gate"
                     />
                   </label>
                   <div className="rw-form-row">
                     <label>
-                      Needed by (yaarukku?)
+                      Needed by (who is it for?)
                       <input
                         value={pickupForm.neededBy}
                         onChange={(e) => setPickupForm({ ...pickupForm, neededBy: e.target.value })}
@@ -915,13 +915,13 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     </label>
                   </div>
                   <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">
-                    Pickup add pannunga
+                    Add pickup
                   </button>
                 </form>
               </section>
 
               <section className="rw-card">
-                <h2>Volunteers · தன்னார்வலர்கள்</h2>
+                <h2>Volunteers</h2>
                 <form className="rw-form" onSubmit={handleAddVolunteer}>
                   <div className="rw-form-row">
                     <label>
@@ -943,10 +943,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                       />
                     </label>
                   </div>
-                  <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Volunteer add pannunga</button>
+                  <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Add volunteer</button>
                 </form>
                 {state.volunteers.length === 0 ? (
-                  <p className="rw-empty">Innum volunteer yaarum illa. First volunteer add pannunga, apram pickup offer anupalam.</p>
+                  <p className="rw-empty">No volunteers yet. Add the first volunteer, then you can send pickup offers.</p>
                 ) : (
                   <ul className="rw-roster">
                     {state.volunteers.map((v) => (
@@ -964,7 +964,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                           </button>
                           <button
                             type="button" className="rw-btn rw-btn-small rw-btn-danger-ghost"
-                            onClick={() => apply(removeVolunteer(state, v.id), `${v.name} roster-la irundhu remove aayitaanga.`)}
+                            onClick={() => apply(removeVolunteer(state, v.id), `${v.name} has been removed from the roster.`)}
                           >
                             Remove
                           </button>
@@ -974,15 +974,15 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   </ul>
                 )}
                 <button type="button" className="rw-btn rw-btn-ghost rw-btn-block" onClick={() => copyInvite(null)}>
-                  WhatsApp invite message copy pannunga
+                  Copy WhatsApp invite message
                 </button>
-                <p className="rw-unlimited">Unlimited volunteers — per-seat charge illa. Backup-ku ellaarayum add pannalam.</p>
+                <p className="rw-unlimited">Unlimited volunteers — no per-seat charge. Add everyone as a backup.</p>
               </section>
 
 
               <section className="rw-card">
-                <h2>Volunteer Shifts · ஷிஃப்ட்கள்</h2>
-                <p className="rw-muted">Packing, delivery, shelter desk — shift create panni volunteer assign pannunga.</p>
+                <h2>Volunteer Shifts</h2>
+                <p className="rw-muted">Packing, delivery, shelter desk — create a shift and assign volunteers.</p>
                 <form className="rw-form" onSubmit={handleCreateShift}>
                   <label>Shift title
                     <input value={shiftForm.title} onChange={(e) => setShiftForm({ ...shiftForm, title: e.target.value })}
@@ -1014,14 +1014,14 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   </label>
                   <label>Assign volunteer (optional)
                     <select value={shiftForm.volunteerId} onChange={(e) => setShiftForm({ ...shiftForm, volunteerId: e.target.value })}>
-                      <option value="">— Apram assign pannalam —</option>
+                      <option value="">— Assign later —</option>
                       {state.volunteers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                     </select>
                   </label>
-                  <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Shift create pannunga</button>
+                  <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Create shift</button>
                 </form>
                 {(state.shifts || []).length === 0
-                  ? <p className="rw-empty">Innum shift edhuvum illa. First shift create pannunga.</p>
+                  ? <p className="rw-empty">No shifts yet. Create the first shift.</p>
                   : (state.shifts || []).map((shift) => (
                     <article key={shift.id} className={`rw-shift is-${shift.status.toLowerCase()}`}>
                       <div className="rw-pickup-head"><strong>{shift.title}</strong>
@@ -1039,7 +1039,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                               .map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                           </select>
                           <button type="button" className="rw-btn" onClick={() => apply(
-                            assignShiftVolunteer(state, shift.id, shiftAssign[shift.id] || ''), 'Volunteer shift-la assign aayitaanga.')}>
+                            assignShiftVolunteer(state, shift.id, shiftAssign[shift.id] || ''), 'Volunteer assigned to the shift.')}>
                             Assign
                           </button>
                         </div>
@@ -1047,25 +1047,25 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                       <div className="rw-actions">
                         {shift.volunteerIds.map((id) => (
                           <button key={id} type="button" className="rw-btn rw-btn-small rw-btn-ghost"
-                            onClick={() => apply(unassignShiftVolunteer(state, shift.id, id), `${volunteerName(id)} shift-la irundhu remove aayitaanga.`)}>
+                            onClick={() => apply(unassignShiftVolunteer(state, shift.id, id), `${volunteerName(id)} has been removed from the shift.`)}>
                             {volunteerName(id)} ✕
                           </button>
                         ))}
                         {shift.status === SHIFT_STATUS.SCHEDULED && (
                           <>
                             <button type="button" className="rw-btn rw-btn-small" onClick={() => apply(
-                              setShiftStatus(state, shift.id, SHIFT_STATUS.COMPLETED), 'Shift complete aayiduchu.')}>Complete</button>
+                              setShiftStatus(state, shift.id, SHIFT_STATUS.COMPLETED), 'Shift completed.')}>Complete</button>
                             <button type="button" className="rw-btn rw-btn-small rw-btn-ghost" onClick={() => apply(
-                              setShiftStatus(state, shift.id, SHIFT_STATUS.CANCELLED), 'Shift cancel aayiduchu.')}>Cancel</button>
+                              setShiftStatus(state, shift.id, SHIFT_STATUS.CANCELLED), 'Shift cancelled.')}>Cancel</button>
                           </>
                         )}
                         {shift.status !== SHIFT_STATUS.SCHEDULED && (
                           <button type="button" className="rw-btn rw-btn-small" onClick={() => apply(
-                            setShiftStatus(state, shift.id, SHIFT_STATUS.SCHEDULED), 'Shift reopen aayiduchu.')}>Reopen</button>
+                            setShiftStatus(state, shift.id, SHIFT_STATUS.SCHEDULED), 'Shift reopened.')}>Reopen</button>
                         )}
                         {shift.status !== SHIFT_STATUS.COMPLETED && (
                           <button type="button" className="rw-btn rw-btn-small rw-btn-danger-ghost" onClick={() => apply(
-                            removeShift(state, shift.id), 'Shift delete aayiduchu.')}>Delete</button>
+                            removeShift(state, shift.id), 'Shift deleted.')}>Delete</button>
                         )}
                       </div>
                     </article>
@@ -1074,7 +1074,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
 
               <section className="rw-card">
                 <h2>Backup + Passcode lock</h2>
-                <p className="rw-warn">Backup file-la exact pickup addresses iruku — private file, share pannadhinga. Browser clear panna data pogama iruka backup vechukungo.</p>
+                <p className="rw-warn">The backup file contains exact pickup addresses — keep it private and do not share it. Keep a backup so clearing the browser does not lose your data.</p>
                 <div className="rw-actions">
                   <button type="button" className="rw-btn rw-btn-primary" onClick={handleExportBackup}>Backup download</button>
                   <button type="button" className="rw-btn" onClick={() => backupInputRef.current?.click()}>Backup restore</button>
@@ -1082,20 +1082,20 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 </div>
                 {state.workspaceLock ? (
                   <>
-                    <p className="rw-muted">Passcode lock ON ({state.workspaceLock.algo}). Device lock mattum dhaan, account login illa.</p>
+                    <p className="rw-muted">Passcode lock is on ({state.workspaceLock.algo}). This is a device lock only, not an account login.</p>
                     <div className="rw-actions">
-                      <button type="button" className="rw-btn rw-btn-ghost" onClick={() => { setUnlocked(false); setNotice(null); }}>Ippo lock pannu</button>
-                      <button type="button" className="rw-btn rw-btn-danger-ghost" onClick={() => apply(clearWorkspaceLock(state), 'Passcode lock remove aayiduchu.')}>Lock remove pannu</button>
+                      <button type="button" className="rw-btn rw-btn-ghost" onClick={() => { setUnlocked(false); setNotice(null); }}>Lock now</button>
+                      <button type="button" className="rw-btn rw-btn-danger-ghost" onClick={() => apply(clearWorkspaceLock(state), 'Passcode lock removed.')}>Remove lock</button>
                     </div>
                   </>
                 ) : (
                   <form className="rw-form" onSubmit={handleSetPasscode}>
-                    <label>Passcode set pannunga (4–8 digits)
+                    <label>Set a passcode (4–8 digits)
                       <input type="password" inputMode="numeric" autoComplete="new-password" value={passcodeForm}
                         onChange={(e) => setPasscodeForm(e.target.value.replace(/\D/g, '').slice(0, 8))} required />
                     </label>
-                    <button type="submit" className="rw-btn rw-btn-block">Lock set pannunga</button>
-                    <p className="rw-muted">Hashed-ah dhaan save aagum, passcode direct-ah save aagadhu. Device lock mattum.</p>
+                    <button type="submit" className="rw-btn rw-btn-block">Set lock</button>
+                    <p className="rw-muted">Only a hash is saved; the passcode itself is never stored. Device lock only.</p>
                   </form>
                 )}
               </section>
@@ -1103,8 +1103,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
               <section className="rw-card">
                 <h2>Backend sync (optional)</h2>
                 <p className="rw-muted">
-                  Default local mode — data indha device-laye. Unga backend ready-na API URL
-                  podunga, pickups sync pannalam. Status: {' '}
+                  Local mode is the default — data stays on this device. When your backend
+                  is ready, enter its API URL to sync pickups. Status: {' '}
                   <span className={`rw-api-chip is-${apiStatus}`}>
                     {describeApiStatus(apiStatus, apiForm.baseUrl).label}
                   </span>
@@ -1121,7 +1121,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     />
                   </label>
                   <label>
-                    Sync token (backend-la set pannirundha mattum)
+                    Sync token (only if set on the backend)
                     <input
                       type="password" value={apiForm.token}
                       onChange={(e) => setApiForm({ ...apiForm, token: e.target.value })}
@@ -1131,7 +1131,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 </div>
                 <div className="rw-actions">
                   <button type="button" className="rw-btn" disabled={apiBusy} onClick={handleSaveApiConfig}>
-                    Save pannu
+                    Save
                   </button>
                   <button type="button" className="rw-btn" disabled={apiBusy} onClick={handleTestApi}>
                     Test connection
@@ -1149,16 +1149,16 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   <p className="rw-map-note">Last sync: {formatDeadline(lastSyncAt)}</p>
                 )}
                 <p className="rw-map-note">
-                  Sync panna exact address + pin unga backend-ku pogum; server thirumba
-                  anupuradhu redacted view dhaan. Backend illanaalum ellaame local-la work aagum.
+                  Syncing sends exact addresses and pins to your backend; the server returns
+                  only the redacted view. Everything also works locally with no backend.
                 </p>
               </section>
 
               <section className="rw-card rw-proof">
                 <h2><CheckIcon /> Proof pack</h2>
                 <p className="rw-muted">
-                  Donor / shelter / auditor-ku kaata ready: receipt, CSV, audit —
-                  ellaame code-free, exact-address-free.
+                  Ready to show a donor, shelter, or auditor: receipt, CSV, and audit —
+                  all code-free and free of exact addresses.
                 </p>
                 <div className="rw-proof-grid">
                   <div><strong>{proof.receiptsReady}</strong><span>Receipts ready</span></div>
@@ -1170,7 +1170,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   disabled={state.pickups.length === 0}
                   onClick={() => downloadText('last-bundle-pickups.csv', pickupsToCsv(state), 'text/csv')}
                 >
-                  Proof CSV download pannunga
+                  Download proof CSV
                 </button>
               </section>
             </div>
@@ -1192,11 +1192,11 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     value={filters.query} onChange={(e) => setFilters({ ...filters, query: e.target.value })} />
                   <div className="rw-filter-row">
                     <select aria-label="Status filter" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
-                      <option value="ALL">Ella status-um</option>
+                      <option value="ALL">All statuses</option>
                       {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                     <select aria-label="Category filter" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
-                      <option value="ALL">Ella category-um</option>
+                      <option value="ALL">All categories</option>
                       {AID_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                     <select aria-label="Sort" value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
@@ -1204,24 +1204,24 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                       <option value="newest">Newest first</option>
                     </select>
                   </div>
-                  <span className="rw-muted">{visiblePickups.length} / {state.pickups.length} pickups theriyudhu</span>
+                  <span className="rw-muted">Showing {visiblePickups.length} / {state.pickups.length} pickups</span>
                 </div>
               )}
               {state.pickups.length === 0 ? (
                 <div className="rw-empty-state">
                   <BundleArt />
-                  <p><strong>Innum pickup edhuvum illa.</strong></p>
-                  <p>First real pickup create pannunga — blankets, jackets, food kits, edhuva irundhalum.</p>
+                  <p><strong>No pickups yet.</strong></p>
+                  <p>Create your first real pickup — blankets, jackets, food kits, or anything else.</p>
                   <button type="button" className="rw-btn rw-btn-primary" onClick={focusPickupForm}>
-                    First pickup create pannunga →
+                    Create the first pickup →
                   </button>
                   <button type="button" className="rw-btn rw-btn-ghost" onClick={onOpenDemo}>
-                    Illa, demo mode paakalam
+                    Or see demo mode
                   </button>
                 </div>
               ) : (
                 visiblePickups.length === 0
-                  ? <p className="rw-empty">Indha search/filter-ku pickup edhuvum illa. Filter clear pannunga.</p>
+                  ? <p className="rw-empty">No pickups match this search or filter. Clear the filter.</p>
                   : visiblePickups.map((pickup) => (
                   <article
                     key={pickup.id}
@@ -1239,16 +1239,16 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     <div className="rw-chip-row">
                       <PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} />
                       {pickupCoordinates(pickup) && (
-                        <span className="rw-distance"><PinIcon /> Map pin set · volunteer-ku approx area dhaan</span>
+                        <span className="rw-distance"><PinIcon /> Map pin set · volunteers see the approximate area only</span>
                       )}
                     </div>
                     {pickup.neededBy && <p>Needed by: {pickup.neededBy}</p>}
                     <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
                     {pickup.status === PICKUP_STATUS.AWAITING_ACCEPTANCE && (
-                      <p>Offer sent to <strong>{volunteerName(pickup.offeredVolunteerId)}</strong> — address innum hidden.</p>
+                      <p>Offer sent to <strong>{volunteerName(pickup.offeredVolunteerId)}</strong> — the address is still hidden.</p>
                     )}
                     {pickup.status === PICKUP_STATUS.ACCEPTED && (
-                      <p>Accepted by <strong>{volunteerName(pickup.assignedVolunteerId)}</strong> — address revealed (audit-la record aayiduchu).</p>
+                      <p>Accepted by <strong>{volunteerName(pickup.assignedVolunteerId)}</strong> — address revealed (recorded in the audit trail).</p>
                     )}
                     {pickup.status === PICKUP_STATUS.COMPLETED && (
                       <p>Collected by <strong>{volunteerName(pickup.assignedVolunteerId)}</strong> · Completions: 1 / 1</p>
@@ -1269,7 +1269,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                             .map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                         </select>
                         <button type="button" className="rw-btn rw-btn-primary" onClick={() => handleOffer(pickup)}>
-                          Offer anupunga
+                          Send offer
                         </button>
                       </div>
                     )}
@@ -1291,10 +1291,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                           type="button" className="rw-btn rw-btn-ghost"
                           onClick={() => apply(
                             markMissedCheckIn(state, pickup.id),
-                            'Missed check-in mark aayiduchu. Old code revoke aayiduchu — backup-ku offer anupunga.',
+                            'Missed check-in marked. The old code has been revoked — offer it to a backup.',
                           )}
                         >
-                          Volunteer varala (Missed check-in)
+                          Volunteer didn't arrive (missed check-in)
                         </button>
                       </>
                     )}
@@ -1305,7 +1305,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                           aria-label="Old pickup code test"
                           value={codeEntry[pickup.id] || ''}
                           onChange={(e) => setCodeEntry({ ...codeEntry, [pickup.id]: e.target.value })}
-                          placeholder="Old code try pannunga (reject aagum)"
+                          placeholder="Try the old code (it will be rejected)"
                         />
                         <button type="button" className="rw-btn" onClick={() => handleVerify(pickup)}>
                           Verify
@@ -1325,7 +1325,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                           Receipt download
                         </button>
                         <button type="button" className="rw-btn rw-btn-ghost" onClick={() => handleVerify(pickup)}>
-                          Duplicate try pannunga (block aagum)
+                          Try a duplicate (it will be blocked)
                         </button>
                       </div>
                     )}
@@ -1358,9 +1358,9 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
 
         <footer className="rw-footer">
           <p>
-            Data indha device-laye save aagudhu; backend sync configure pannina pickups
-            unga API-kum pogum. Multi-device login (Cognito) next phase. Demo mode synthetic
-            data mattum — unga real pickups touch aagadhu.
+            Data is saved on this device; if backend sync is configured, pickups also go
+            to your API. Multi-device login (Cognito) is the next phase. Demo mode uses
+            synthetic data only and never touches your real pickups.
           </p>
           <button type="button" className="rw-btn rw-btn-danger-ghost" onClick={resetWorkspace}>
             Workspace reset / delete

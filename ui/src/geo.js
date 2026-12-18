@@ -33,13 +33,13 @@ export function validateCoordinates(latitude, longitude) {
   const lat = toNumber(latitude);
   const lng = toNumber(longitude);
   if (lat === null || lng === null) {
-    return { ok: false, error: 'Map pin-ku latitude + longitude rendu-me thevai.' };
+    return { ok: false, error: 'A map pin needs both latitude and longitude.' };
   }
   if (lat < -90 || lat > 90) {
-    return { ok: false, error: 'Latitude -90 – 90 kulla irukanum.' };
+    return { ok: false, error: 'Latitude must be between -90 and 90.' };
   }
   if (lng < -180 || lng > 180) {
-    return { ok: false, error: 'Longitude -180 – 180 kulla irukanum.' };
+    return { ok: false, error: 'Longitude must be between -180 and 180.' };
   }
   return { ok: true, latitude: round(lat, 6), longitude: round(lng, 6) };
 }

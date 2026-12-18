@@ -55,7 +55,7 @@ function HeroScene() {
           <span>Address hidden · backup ready</span>
           <em>One-tap backup →</em>
         </div>
-        <p className="lb-phone-label">Enna pickup iruku?</p>
+        <p className="lb-phone-label">What needs picking up?</p>
         <div className="lb-phone-tiles">
           <span className="t-green">🧣<small>Blankets</small></span>
           <span className="t-blue">🧥<small>Jackets</small></span>
@@ -64,7 +64,7 @@ function HeroScene() {
           <span className="t-rose">🧸<small>Toys</small></span>
           <span className="t-teal">💊<small>Medicine</small></span>
         </div>
-        <div className="lb-phone-shield">🛡 Privacy shield on — exact address accept pannina dhaan theriyum</div>
+        <div className="lb-phone-shield">🛡 Privacy shield on — exact address shown only after acceptance</div>
         <div className="lb-phone-nav"><span>⌂<small>Desk</small></span><span>👥<small>Team</small></span><b>＋</b><span>🧾<small>Proof</small></span><span>◐<small>Shifts</small></span></div>
       </div>
     </div>
@@ -83,11 +83,11 @@ const CATEGORIES = [
 ];
 
 const FAQS = [
-  ['Volunteer varalana enna aagum?', 'Check-in time kadandha pickup “Needs attention” aagum. One tap-la backup volunteer-ku offer pogum, pazhaya code revoke aagum. Shelter closing-ku munnadiye recover pannalam.'],
-  ['Exact address yaarukum theriyuma?', 'Illa. Accept panna volunteer-ku mattum dhaan exact address theriyum, andha reveal audit-la record aagum. WhatsApp group-la address leak aagadhu.'],
-  ['Evlo volunteers add pannalam?', 'Unlimited. Per-seat charge illa — ella backup volunteers-ayum add pannalam, adhaan missed pickup recovery-ku mukkiyam.'],
-  ['Proof eppadi kedaikum?', 'Ovvoru handoff-kum code-free receipt, audit trail, CSV export. Double completion system-e block pannum — 1 / 1 dhaan.'],
-  ['App install pannanuma?', 'Illa. Browser-laye open pannalam, phone-la work aagum. 1 minute-la workspace start pannalam.'],
+  ["If the volunteer doesn't arrive, what happens?", 'Once the check-in time passes, the pickup moves to “Needs attention”. One tap sends the offer to a backup volunteer and revokes the old code, so the pickup can still be recovered before the shelter closes.'],
+  ['Can everyone see the exact address?', 'No. Only the volunteer who accepts can see the exact address, and that reveal is recorded in the audit trail. The address never leaks into a WhatsApp group.'],
+  ['How many volunteers can we add?', 'Unlimited. There is no per-seat charge, so every backup volunteer can be added — that is what makes missed-pickup recovery possible.'],
+  ['How do we get proof?', 'Every handoff gets a code-free receipt, an audit trail, and a CSV export. The system blocks double completion — exactly 1 / 1.'],
+  ['Do we need to install an app?', 'No. It opens in the browser and works on a phone. You can start a workspace in one minute.'],
 ];
 
 export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }) {
@@ -120,7 +120,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
       <main id="top">
         <section className="lb-hero" aria-labelledby="lb-hero-headline">
           <div className="lb-hero-copy">
-            <span className="lb-eyebrow">❄ Winter shelter dispatch · Tamil + English</span>
+            <span className="lb-eyebrow">❄ Winter shelter dispatch · Clean English interface</span>
             <h1 id="lb-hero-headline">
               One missed pickup.
               <span className="lb-accent">Not one missed</span>
@@ -146,9 +146,9 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
                 <span><small>Synthetic sample data</small><strong>See the demo</strong></span>
               </button>
             </div>
-            <p className="lb-hero-note">✓ No install. No per-seat charge. Volunteer varalana, backup ready.</p>
+            <p className="lb-hero-note">✓ No install. No per-seat charge. If the volunteer doesn't arrive, a backup is ready.</p>
             <button type="button" className="lb-volunteer-link" onClick={onOpenVolunteer}>
-              Volunteer phone view paakanuma? →
+              See the volunteer phone view →
             </button>
           </div>
           <HeroScene />
@@ -157,19 +157,19 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
         <section id="how-it-works" className="lb-section" aria-labelledby="how-heading">
           <div className="lb-section-head">
             <span className="lb-tag">How it works</span>
-            <h2 id="how-heading">Missed pickup, <em>recovered</em> — moonu step dhaan.</h2>
+            <h2 id="how-heading">Missed pickup, <em>recovered</em> — in three steps.</h2>
           </div>
           <div className="lb-steps">
-            <article><span className="lb-step-num">01</span><div className="lb-step-icon t-amber">⏰</div><h3>Spot the miss</h3><p>Volunteer check-in varalana, pickup straight-ah <strong>Needs attention</strong> — deadline countdown-oda, shelter closing-ku munnadiye theriyum.</p></article>
-            <article><span className="lb-step-num">02</span><div className="lb-step-icon t-green">🤝</div><h3>One-tap backup</h3><p>Backup volunteer accept pannina mattum exact address theriyum. Pazhaya code appove revoke — yaarum double-claim panna mudiyadhu.</p></article>
-            <article><span className="lb-step-num">03</span><div className="lb-step-icon t-teal">🧾</div><h3>Prove one handoff</h3><p>Completion <strong>1 / 1</strong> dhaan. Code-free receipt, audit trail, CSV — donor-kum shelter-kum proof ready.</p></article>
+            <article><span className="lb-step-num">01</span><div className="lb-step-icon t-amber">⏰</div><h3>Spot the miss</h3><p>If the volunteer misses check-in, the pickup moves straight to <strong>Needs attention</strong>, with a deadline countdown, before the shelter closes.</p></article>
+            <article><span className="lb-step-num">02</span><div className="lb-step-icon t-green">🤝</div><h3>One-tap backup</h3><p>The exact address is shown only when the backup volunteer accepts. The old code is revoked at once, so nobody can double-claim the pickup.</p></article>
+            <article><span className="lb-step-num">03</span><div className="lb-step-icon t-teal">🧾</div><h3>Prove one handoff</h3><p>Completion is exactly <strong>1 / 1</strong>. A code-free receipt, audit trail, and CSV keep proof ready for the donor and the shelter.</p></article>
           </div>
         </section>
 
         <section id="categories" className="lb-section lb-section-cream" aria-labelledby="cat-heading">
           <div className="lb-section-head">
             <span className="lb-tag">Categories</span>
-            <h2 id="cat-heading">Enna pickup irundhalum, <em>orey desk.</em></h2>
+            <h2 id="cat-heading">Whatever the pickup, <em>one desk.</em></h2>
           </div>
           <div className="lb-cats">
             {CATEGORIES.map(([icon, name, desc, tone]) => (
@@ -181,11 +181,11 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
         <section className="lb-section" aria-labelledby="why-heading">
           <div className="lb-section-head">
             <span className="lb-tag">Why Last Bundle</span>
-            <h2 id="why-heading">WhatsApp chaos-um illa. <em>Per-seat bill-um illa.</em></h2>
+            <h2 id="why-heading">No WhatsApp chaos. <em>No per-seat bill.</em></h2>
           </div>
           <div className="lb-compare">
-            <article className="lb-compare-old"><h3>WhatsApp + Sheets</h3><ul><li>Exact address ellaarukum theriyum</li><li>Double-claim, yaar ponanga theriyadhu</li><li>Volunteer varalana pickup-e miss</li><li>Proof illa, receipt illa</li></ul></article>
-            <article className="lb-compare-old"><h3>Big volunteer software</h3><ul><li>Per-seat charge — backup add panna bill</li><li>Setup + configuration kashtam</li><li>Reporting higher plan-la locked</li><li>English-only, field-ku heavy</li></ul></article>
+            <article className="lb-compare-old"><h3>WhatsApp + Sheets</h3><ul><li>Exact address visible to everyone</li><li>Double-claims; unclear who went</li><li>If the volunteer doesn't arrive, the pickup is missed</li><li>No proof, no receipt</li></ul></article>
+            <article className="lb-compare-old"><h3>Big volunteer software</h3><ul><li>Per-seat charges — adding backups raises the bill</li><li>Heavy setup and configuration</li><li>Reporting locked behind higher plans</li><li>Dense admin screens, hard to use in the field</li></ul></article>
             <article className="lb-compare-new"><span className="lb-compare-badge">Last Bundle</span><h3>Pickup-native, human-first</h3><ul><li>🛡 Privacy shield + audited reveal</li><li>🤝 One-tap backup, old code revoked</li><li>♡ Unlimited volunteers, 1-min start</li><li>🧾 Proof pack: receipt + audit + CSV</li></ul></article>
           </div>
         </section>
@@ -193,13 +193,13 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
         <section id="privacy" className="lb-split" aria-labelledby="privacy-heading">
           <div>
             <span className="lb-tag">Privacy shield</span>
-            <h2 id="privacy-heading">Address, <em>accept pannina dhaan.</em></h2>
-            <p>Offer-la area hint mattum dhaan theriyum — “Anna Nagar pakkam, 12 blankets”. Exact veedu address accept panna volunteer-ku mattum, andha reveal audit-la record aagum. Donor privacy-um safe, volunteer safety-um safe.</p>
-            <ul className="lb-checks"><li>✓ Area hint first, exact address later</li><li>✓ ADDRESS_REVEALED audit event</li><li>✓ WhatsApp share-la address varadhu</li></ul>
+            <h2 id="privacy-heading">The address, <em>only after acceptance.</em></h2>
+            <p>An offer shows only an area hint — “Near Anna Nagar, 12 blankets”. The exact home address goes only to the volunteer who accepts, and that reveal is recorded in the audit trail. Donor privacy and volunteer safety both stay protected.</p>
+            <ul className="lb-checks"><li>✓ Area hint first, exact address later</li><li>✓ ADDRESS_REVEALED audit event</li><li>✓ The address never appears in WhatsApp shares</li></ul>
           </div>
           <div className="lb-shield-card" aria-hidden="true">
-            <div className="lb-shield-row is-hidden"><span>👀 Offer view</span><strong>Anna Nagar pakkam · 12 blankets</strong><em>Exact address hidden 🛡</em></div>
-            <div className="lb-shield-arrow">↓ accept pannina</div>
+            <div className="lb-shield-row is-hidden"><span>👀 Offer view</span><strong>Near Anna Nagar · 12 blankets</strong><em>Exact address hidden 🛡</em></div>
+            <div className="lb-shield-arrow">↓ after acceptance</div>
             <div className="lb-shield-row is-shown"><span>✅ Priya accepted</span><strong>Exact address + instructions</strong><em>Reveal audited · code issued</em></div>
           </div>
         </section>
@@ -207,8 +207,8 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
         <section id="proof" className="lb-section lb-section-dark" aria-labelledby="proof-heading">
           <div className="lb-section-head is-light">
             <span className="lb-tag is-gold">Proof pack</span>
-            <h2 id="proof-heading">Ovvoru handoff-kum <em>proof iruku.</em></h2>
-            <p>Stale code reject, duplicate completion block — system-e <strong>1 / 1</strong> nu prove pannum. Receipt-la code-um illa, exact address-um illa.</p>
+            <h2 id="proof-heading">Proof for <em>every handoff.</em></h2>
+            <p>Stale codes are rejected and duplicate completion is blocked — the system proves exactly <strong>1 / 1</strong>. The receipt contains no code and no exact address.</p>
           </div>
           <div className="lb-proof-grid">
             <article><strong>1 / 1</strong><span>single completion</span></article>
@@ -225,7 +225,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
         <section id="faq" className="lb-section" aria-labelledby="faq-heading">
           <div className="lb-section-head">
             <span className="lb-tag">FAQ</span>
-            <h2 id="faq-heading">Sandhegam iruka? <em>Idho answer.</em></h2>
+            <h2 id="faq-heading">Questions? <em>Here are the answers.</em></h2>
           </div>
           <div className="lb-faq">
             {FAQS.map(([q, a]) => (
@@ -236,8 +236,8 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
 
         <section className="lb-final">
           <LogoMark size={54} />
-          <h2>Indha winter, <em>oru pickup-um miss aagadhu.</em></h2>
-          <p>1 minute-la unga NGO workspace start pannunga. Ella volunteers-ayum add pannunga.</p>
+          <h2>This winter, <em>no pickup gets missed.</em></h2>
+          <p>Start your NGO workspace in one minute. Add every volunteer.</p>
           <button type="button" className="lb-btn-primary" onClick={onOpenPilot}>
             <span className="lb-btn-icon">▣</span>
             <span><small>Free web app</small><strong>Open your workspace</strong></span>
@@ -247,7 +247,7 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
 
       <footer className="lb-footer">
         <span className="lb-brand is-small"><LogoMark size={30} /><span>Last<em>Bundle</em></span></span>
-        <span>Real NGO workspace · Demo-la synthetic data mattum · Tamil + English</span>
+        <span>Real NGO workspace · Demo uses synthetic data only · Clean English interface</span>
         <button type="button" onClick={onOpenVolunteer}>Volunteer phone →</button>
       </footer>
     </div>

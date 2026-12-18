@@ -50,7 +50,7 @@ export async function searchPlaces(query, { fetchImpl = globalThis.fetch, signal
   const cacheKey = url;
   if (cache.has(cacheKey)) return { ok: true, results: cache.get(cacheKey), cached: true };
   if (typeof fetchImpl !== 'function') {
-    return { ok: false, results: [], error: 'Search ippo available illa — map-la click panni pin podunga.' };
+    return { ok: false, results: [], error: 'Search is not available right now — click the map to place the pin.' };
   }
   // Respect Nominatim's ~1 req/sec policy.
   const wait = Math.max(0, 1100 - (Date.now() - lastRequestAt));
@@ -62,16 +62,16 @@ export async function searchPlaces(query, { fetchImpl = globalThis.fetch, signal
       headers: { Accept: 'application/json' },
     });
     if (response.status === 429) {
-      return { ok: false, results: [], error: 'Search konjam busy — 10 second wait panni marupadiyum try pannunga, illana map-la click pannunga.' };
+      return { ok: false, results: [], error: 'Search is busy — wait 10 seconds and try again, or click the map.' };
     }
     if (!response.ok) {
-      return { ok: false, results: [], error: 'Place search work aagala — map-la click panni pin podunga.' };
+      return { ok: false, results: [], error: 'Place search did not work — click the map to place the pin.' };
     }
     const results = parseNominatimResults(await response.json());
     cache.set(cacheKey, results);
     return { ok: true, results };
   } catch (error) {
     if (error?.name === 'AbortError') return { ok: true, results: [], aborted: true };
-    return { ok: false, results: [], error: 'Internet/search reach aagala — map-la click panni pin podunga.' };
+    return { ok: false, results: [], error: 'Search could not be reached — check your connection, or click the map to place the pin.' };
   }
 }

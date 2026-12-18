@@ -64,7 +64,7 @@ export function loadApiConfig(storage = defaultStorage()) {
 export function saveApiConfig(config, storage = defaultStorage()) {
   const baseUrl = normalizeApiBaseUrl(config?.baseUrl);
   if (baseUrl === null) {
-    return { ok: false, error: 'API URL correct illa — https://example.com maadhiri podunga.' };
+    return { ok: false, error: 'The API URL is invalid — enter it like https://example.com.' };
   }
   const token = String(config?.token ?? '').trim();
   try {
@@ -83,14 +83,14 @@ export function describeApiStatus(status, baseUrl = '') {
     case API_STATUS.CONNECTED:
       return { label: 'Connected', detail: baseUrl ? `Backend connected: ${baseUrl}` : 'Backend connected.' };
     case API_STATUS.OFFLINE:
-      return { label: 'Offline', detail: 'Backend reach aagala. Data indha device-laye safe-ah iruku.' };
+      return { label: 'Offline', detail: 'The backend could not be reached. Your data stays safe on this device.' };
     case API_STATUS.CHECKING:
-      return { label: 'Checking…', detail: 'Backend check pannuren…' };
+      return { label: 'Checking…', detail: 'Checking the backend…' };
     case API_STATUS.CONFIGURED:
-      return { label: 'Configured · not tested', detail: 'API URL save aayiduchu. Test connection panni confirm pannunga.' };
+      return { label: 'Configured · not tested', detail: 'API URL saved. Test the connection to confirm it.' };
     case API_STATUS.LOCAL:
     default:
-      return { label: 'Local', detail: 'Data indha device-laye save aagudhu. Backend sync venumna API URL podunga.' };
+      return { label: 'Local', detail: 'Data is saved on this device. Enter an API URL to enable backend sync.' };
   }
 }
 
@@ -124,14 +124,14 @@ function authHeaders(token) {
 // never reports connected without a 2xx response.
 export async function checkApiHealth(baseUrl, { fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const url = apiUrl(baseUrl, '/api/health');
-  if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'API URL configure pannala.' };
+  if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'No API URL is configured.' };
   try {
     const response = await fetchWithTimeout(url, { method: 'GET' }, { fetchImpl, timeoutMs });
     const body = await readJson(response);
     if (!response.ok) {
       return {
         ok: false, status: API_STATUS.OFFLINE, httpStatus: response.status,
-        error: `Backend ${response.status} sonnuchu. URL correct-aa check pannunga.`,
+        error: `The backend returned ${response.status}. Check that the URL is correct.`,
       };
     }
     return {
@@ -143,8 +143,8 @@ export async function checkApiHealth(baseUrl, { fetchImpl, timeoutMs = DEFAULT_T
     return {
       ok: false, status: API_STATUS.OFFLINE,
       error: timedOut
-        ? 'Backend response varala (timeout). URL / network check pannunga.'
-        : 'Backend reach aagala. URL correct-aa, server run aagudha-nu check pannunga.',
+        ? 'The backend did not respond (timeout). Check the URL and network.'
+        : 'The backend could not be reached. Check the URL and that the server is running.',
     };
   }
 }
@@ -155,7 +155,7 @@ export async function checkApiHealth(baseUrl, { fetchImpl, timeoutMs = DEFAULT_T
 // server only ever returns the redacted view.
 export async function syncPickupsToApi(baseUrl, pickups, { token = '', fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const url = apiUrl(baseUrl, '/api/workspace/pickups');
-  if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'API URL configure pannala — local mode.' };
+  if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'No API URL is configured — local mode.' };
   const list = Array.isArray(pickups) ? pickups : [];
   try {
     const response = await fetchWithTimeout(url, {
@@ -168,8 +168,8 @@ export async function syncPickupsToApi(baseUrl, pickups, { token = '', fetchImpl
       return {
         ok: false, status: API_STATUS.OFFLINE, httpStatus: response.status,
         error: response.status === 401 || response.status === 403
-          ? 'Backend token reject panniduchu. Sync token check pannunga.'
-          : `Sync fail aayiduchu (backend ${response.status}). Data local-laye safe.`,
+          ? 'The backend rejected the token. Check the sync token.'
+          : `Sync failed (backend ${response.status}). Your data stays safe locally.`,
       };
     }
     return {
@@ -183,8 +183,8 @@ export async function syncPickupsToApi(baseUrl, pickups, { token = '', fetchImpl
     return {
       ok: false, status: API_STATUS.OFFLINE,
       error: timedOut
-        ? 'Sync timeout aayiduchu. Data local-laye safe, apram try pannunga.'
-        : 'Backend reach aagala — sync aagala. Data local-laye safe.',
+        ? 'Sync timed out. Your data stays safe locally; try again later.'
+        : 'The backend could not be reached, so nothing synced. Your data stays safe locally.',
     };
   }
 }
@@ -194,7 +194,7 @@ export async function syncPickupsToApi(baseUrl, pickups, { token = '', fetchImpl
 // it never replaces local exact data.
 export async function fetchPickupsFromApi(baseUrl, { token = '', fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const url = apiUrl(baseUrl, '/api/workspace/pickups');
-  if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'API URL configure pannala — local mode.', pickups: [] };
+  if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'No API URL is configured — local mode.', pickups: [] };
   try {
     const response = await fetchWithTimeout(url, {
       method: 'GET',
@@ -204,7 +204,7 @@ export async function fetchPickupsFromApi(baseUrl, { token = '', fetchImpl, time
     if (!response.ok) {
       return {
         ok: false, status: API_STATUS.OFFLINE, httpStatus: response.status, pickups: [],
-        error: `Backend ${response.status} sonnuchu.`,
+        error: `The backend returned ${response.status}.`,
       };
     }
     return {
@@ -214,7 +214,7 @@ export async function fetchPickupsFromApi(baseUrl, { token = '', fetchImpl, time
   } catch {
     return {
       ok: false, status: API_STATUS.OFFLINE, pickups: [],
-      error: 'Backend reach aagala.',
+      error: 'The backend could not be reached.',
     };
   }
 }

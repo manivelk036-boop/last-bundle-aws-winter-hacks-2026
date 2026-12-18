@@ -13,12 +13,12 @@ Tonight, a winter shelter is waiting for thermal blankets and coats before closi
 
 ### What Last Bundle Does
 The submission is the real working app, not a separate demo build:
-1. **Real NGO Workspace (`#app`)**: 1-minute onboarding (organisation, coordinator, city), unlimited volunteer roster with WhatsApp invites, real pickup creation across 8 aid categories, privacy shield (area hint + approximate map circle only until acceptance; exact address and exact pin unlock on accept, every reveal audited as `ADDRESS_REVEALED`), live countdown/at-risk desk, missed check-in prompt with one-tap backup and instant old-code revocation (`STALE_CODE`), single handoff verification (`1 / 1`, duplicates blocked), proof pack (receipt + CSV + audit), volunteer shifts, search/filter, optional hashed passcode device lock, and backup export/import with a clear exact-address warning. Tamil + English, phone-first.
+1. **Real NGO Workspace (`#app`)**: 1-minute onboarding (organisation, coordinator, city), unlimited volunteer roster with WhatsApp invites, real pickup creation across 8 aid categories, privacy shield (area hint + approximate map circle only until acceptance; exact address and exact pin unlock on accept, every reveal audited as `ADDRESS_REVEALED`), live countdown/at-risk desk, missed check-in prompt with one-tap backup and instant old-code revocation (`STALE_CODE`), single handoff verification (`1 / 1`, duplicates blocked), proof pack (receipt + CSV + audit), volunteer shifts, search/filter, optional hashed passcode device lock, and backup export/import with a clear exact-address warning. Clean English interface, phone-first.
 2. **AWS Pilot Mode (`#pilot` + `#volunteer`)**: The same safety rules enforced server-side on AWS SAM Java 17 Lambda + API Gateway + DynamoDB conditional writes.
 3. **Instant Winter Demo Mode (`#dispatch`)**: Synthetic-only showcase of missed check-in recovery; never touches real workspace data.
 
 ### Why It Beats Existing Tools
-Volunteer platforms charge per seat (punishing adding backups), gate reporting behind tiers, and need configuration-heavy setup; WhatsApp groups leak exact addresses, double-claim, and lose missed check-ins. Last Bundle answers each drawback: unlimited volunteers, 1-minute start, privacy shield, one-tap backup, proof pack in the core, Tamil + English. Full comparison: [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md).
+Volunteer platforms charge per seat (punishing adding backups), gate reporting behind tiers, and need configuration-heavy setup; WhatsApp groups leak exact addresses, double-claim, and lose missed check-ins. Last Bundle answers each drawback: unlimited volunteers, 1-minute start, privacy shield, one-tap backup, proof pack in the core, and a clean English interface. Full comparison: [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md).
 
 ### Why AWS Fits Cleanly
 Every pickup state transition is enforced on the backend via **AWS Lambda (Java 17)** + **Amazon API Gateway** + **Amazon DynamoDB conditional writes** (`attribute_not_exists(id)` or `rev = :prior`). Re-offering revokes old hashes atomically in one write, concurrent verifications cannot double-complete (`1 / 1`), active pickup codes (`SHA-256`) never leave volunteer scope until handoff, and the CloudFormation SAM template enables DynamoDB encryption, Point-in-Time Recovery, and CloudWatch monitoring within AWS Free Tier.
@@ -42,7 +42,7 @@ Every pickup state transition is enforced on the backend via **AWS Lambda (Java 
   > "The volunteer sees only the area hint and an approximate circle on the map — no exact pin, no address. On accept, the pin, address and one-time code unlock, and ADDRESS_REVEALED is written to the audit trail."
 
 - **1:20 – 1:55 · Missed Check-In → One-Tap Backup**
-  > "Deadline passes, the desk prompts 'Volunteer varala'. One tap offers the backup and revokes the old code instantly. The old code now fails: STALE_CODE."
+  > "Deadline passes, the desk prompts 'Volunteer didn\'t arrive'. One tap offers the backup and revokes the old code instantly. The old code now fails: STALE_CODE."
 
 - **1:55 – 2:15 · Proof Pack + Shifts/Backup**
   > "Backup completes the handoff exactly once — 1/1, duplicates blocked. Proof pack: receipt, CSV, audit. Shifts, passcode lock, and private backup export keep the NGO running daily."

@@ -48,9 +48,9 @@ export function validateOnboarding(input) {
     coordinator: clean(input?.coordinator, 60),
     city: clean(input?.city, 60),
   };
-  if (workspace.organisation.length < 2) return { ok: false, error: 'Organisation / NGO name enter pannunga.' };
-  if (workspace.coordinator.length < 2) return { ok: false, error: 'Coordinator name enter pannunga.' };
-  if (workspace.city.length < 2) return { ok: false, error: 'City / area enter pannunga.' };
+  if (workspace.organisation.length < 2) return { ok: false, error: 'Enter the organisation / NGO name.' };
+  if (workspace.coordinator.length < 2) return { ok: false, error: 'Enter the coordinator name.' };
+  if (workspace.city.length < 2) return { ok: false, error: 'Enter the city / area.' };
   return { ok: true, workspace };
 }
 
@@ -113,12 +113,12 @@ function normalizeStoredPickup(pickup) {
 export function addVolunteer(state, input, id) {
   const name = clean(input?.name, 60);
   const phone = clean(input?.phone, 20);
-  if (name.length < 2) return { ok: false, error: 'Volunteer name enter pannunga.' };
+  if (name.length < 2) return { ok: false, error: 'Enter the volunteer name.' };
   if (phone && !/^[+\d][\d\s-]{6,18}$/.test(phone)) {
-    return { ok: false, error: 'Phone number correct-ah enter pannunga, illana empty vidunga.' };
+    return { ok: false, error: 'Enter a valid phone number, or leave it empty.' };
   }
   if (state.volunteers.some((v) => v.name.toLowerCase() === name.toLowerCase())) {
-    return { ok: false, error: 'Indha volunteer already roster-la irukaanga.' };
+    return { ok: false, error: 'This volunteer is already on the roster.' };
   }
   const volunteer = { id, name, phone, available: true, addedAt: Date.now() };
   return { ok: true, volunteer, state: { ...state, volunteers: [...state.volunteers, volunteer] } };
@@ -130,7 +130,7 @@ export function removeVolunteer(state, volunteerId) {
       && (p.offeredVolunteerId === volunteerId || p.assignedVolunteerId === volunteerId),
   );
   if (busy) {
-    return { ok: false, error: 'Indha volunteer-ku active pickup iruku. First reassign / complete pannunga.' };
+    return { ok: false, error: 'This volunteer has an active pickup. Reassign or complete it first.' };
   }
   return {
     ok: true,
@@ -160,7 +160,7 @@ export function validatePickupInput(input) {
   const hasLng = input?.longitude !== null && input?.longitude !== undefined
     && String(input.longitude).trim() !== '';
   if (hasLat !== hasLng) {
-    return { ok: false, error: 'Map pin-ku latitude + longitude rendu-me podunga, illana rendu-me empty vidunga.' };
+    return { ok: false, error: 'Enter both latitude and longitude for the map pin, or leave both empty.' };
   }
   if (hasLat && hasLng) {
     const coords = validateCoordinates(input.latitude, input.longitude);
@@ -168,17 +168,17 @@ export function validatePickupInput(input) {
     pickup.latitude = coords.latitude;
     pickup.longitude = coords.longitude;
   }
-  if (!AID_CATEGORIES.includes(pickup.category)) return { ok: false, error: 'Category select pannunga.' };
-  if (pickup.itemName.length < 2) return { ok: false, error: 'Items enna-nu enter pannunga (e.g. Blanket Bundle).' };
+  if (!AID_CATEGORIES.includes(pickup.category)) return { ok: false, error: 'Select a category.' };
+  if (pickup.itemName.length < 2) return { ok: false, error: 'Enter the items to collect (e.g. Blanket Bundle).' };
   if (!Number.isInteger(pickup.quantity) || pickup.quantity < 1 || pickup.quantity > 10000) {
-    return { ok: false, error: 'Quantity 1 – 10,000 kulla irukanum.' };
+    return { ok: false, error: 'Quantity must be between 1 and 10,000.' };
   }
-  if (pickup.areaHint.length < 2) return { ok: false, error: 'Area hint enter pannunga — exact address illa, zone mattum.' };
+  if (pickup.areaHint.length < 2) return { ok: false, error: 'Enter an area hint — the zone only, not the exact address.' };
   if (pickup.pickupAddress.length < 6) {
-    return { ok: false, error: 'Exact pickup address enter pannunga. Idhu accept pannina volunteer-ku mattum theriyum.' };
+    return { ok: false, error: 'Enter the exact pickup address. Only the volunteer who accepts will see it.' };
   }
   if (!pickup.deadlineAt || !Number.isFinite(pickup.deadlineAt)) {
-    return { ok: false, error: 'Deadline / closing time select pannunga.' };
+    return { ok: false, error: 'Select the deadline / closing time.' };
   }
   return { ok: true, pickup };
 }
@@ -220,19 +220,19 @@ const withAudit = (pickup, type, by, now) => ({
 export function offerPickup(state, pickupId, volunteerId, now = Date.now()) {
   const pickup = state.pickups.find((p) => p.id === pickupId);
   const volunteer = state.volunteers.find((v) => v.id === volunteerId);
-  if (!pickup) return { ok: false, error: 'Pickup kedakala.' };
-  if (!volunteer) return { ok: false, error: 'Volunteer select pannunga. Roster-la first add pannunga.' };
+  if (!pickup) return { ok: false, error: 'Pickup not found.' };
+  if (!volunteer) return { ok: false, error: 'Select a volunteer. Add one to the roster first.' };
   if (pickup.status === PICKUP_STATUS.COMPLETED) return { ok: false, error: 'Pickup already completed.' };
   if (pickup.status === PICKUP_STATUS.ACCEPTED) {
-    return { ok: false, error: 'Volunteer already accept pannitaanga. Missed check-in-na first mark pannunga.' };
+    return { ok: false, error: 'A volunteer has already accepted. Mark the missed check-in first.' };
   }
   if (pickup.assignedVolunteerId === volunteerId) {
-    return { ok: false, error: 'Indha volunteer dhaan missed check-in. Vera backup select pannunga.' };
+    return { ok: false, error: 'This volunteer missed the check-in. Select a different backup.' };
   }
   const busy = state.pickups.some(
     (p) => p.id !== pickupId && p.status === PICKUP_STATUS.ACCEPTED && p.assignedVolunteerId === volunteerId,
   );
-  if (busy) return { ok: false, error: `${volunteer.name} vera pickup-la busy.` };
+  if (busy) return { ok: false, error: `${volunteer.name} is busy with another pickup.` };
 
   const { state: next, pickup: updated } = updatePickup(state, pickupId, (p) => withAudit({
     ...p,
@@ -248,9 +248,9 @@ export function offerPickup(state, pickupId, volunteerId, now = Date.now()) {
 export function respondToOffer(state, pickupId, volunteerId, accept, code, now = Date.now()) {
   const pickup = state.pickups.find((p) => p.id === pickupId);
   const volunteer = state.volunteers.find((v) => v.id === volunteerId);
-  if (!pickup || !volunteer) return { ok: false, error: 'Pickup / volunteer kedakala.' };
+  if (!pickup || !volunteer) return { ok: false, error: 'Pickup or volunteer not found.' };
   if (pickup.status !== PICKUP_STATUS.AWAITING_ACCEPTANCE || pickup.offeredVolunteerId !== volunteerId) {
-    return { ok: false, error: 'Indha offer ungalukku illa, or already respond panniyaachu.' };
+    return { ok: false, error: 'This offer is not for you, or it has already been answered.' };
   }
   if (!accept) {
     const { state: next, pickup: updated } = updatePickup(state, pickupId, (p) => withAudit({
@@ -260,7 +260,7 @@ export function respondToOffer(state, pickupId, volunteerId, accept, code, now =
     }, 'OFFER_DECLINED', volunteer.name, now));
     return { ok: true, state: next, pickup: updated, outcome: 'OFFER_DECLINED' };
   }
-  if (!code) return { ok: false, error: 'Pickup code generate aagala. Thirumba try pannunga.' };
+  if (!code) return { ok: false, error: 'The pickup code could not be generated. Please try again.' };
   const { state: next, pickup: updated } = updatePickup(state, pickupId, (p) => {
     const accepted = withAudit({
       ...p,
@@ -277,9 +277,9 @@ export function respondToOffer(state, pickupId, volunteerId, accept, code, now =
 
 export function markMissedCheckIn(state, pickupId, now = Date.now()) {
   const pickup = state.pickups.find((p) => p.id === pickupId);
-  if (!pickup) return { ok: false, error: 'Pickup kedakala.' };
+  if (!pickup) return { ok: false, error: 'Pickup not found.' };
   if (pickup.status !== PICKUP_STATUS.ACCEPTED) {
-    return { ok: false, error: 'Accept panna pickup-ku mattum missed check-in mark panna mudiyum.' };
+    return { ok: false, error: 'Only an accepted pickup can be marked as a missed check-in.' };
   }
   const volunteer = state.volunteers.find((v) => v.id === pickup.assignedVolunteerId);
   const { state: next, pickup: updated } = updatePickup(state, pickupId, (p) => withAudit({
@@ -296,19 +296,19 @@ export function markMissedCheckIn(state, pickupId, now = Date.now()) {
 export function verifyHandoff(state, pickupId, rawCode, now = Date.now()) {
   const pickup = state.pickups.find((p) => p.id === pickupId);
   const code = clean(rawCode, 40).toUpperCase();
-  if (!pickup) return { ok: false, outcome: 'NOT_FOUND', error: 'Pickup kedakala.' };
-  if (!code) return { ok: false, outcome: 'INVALID_CODE_FORMAT', error: 'Pickup code enter pannunga.' };
+  if (!pickup) return { ok: false, outcome: 'NOT_FOUND', error: 'Pickup not found.' };
+  if (!code) return { ok: false, outcome: 'INVALID_CODE_FORMAT', error: 'Enter the pickup code.' };
   if (pickup.status === PICKUP_STATUS.COMPLETED) {
     return { ok: false, outcome: 'ALREADY_COMPLETED', error: 'Duplicate blocked — pickup already completed (1 / 1).' };
   }
   if (pickup.revokedCodes.includes(code)) {
-    return { ok: false, outcome: 'STALE_CODE', error: 'Old code rejected (STALE_CODE). Backup-oda new code use pannunga.' };
+    return { ok: false, outcome: 'STALE_CODE', error: "Old code rejected (STALE_CODE). Use the backup volunteer's new code." };
   }
   if (pickup.status !== PICKUP_STATUS.ACCEPTED || !pickup.activeCode) {
-    return { ok: false, outcome: 'NOT_ACCEPTED', error: 'Volunteer accept pannina apram dhaan code work aagum.' };
+    return { ok: false, outcome: 'NOT_ACCEPTED', error: 'The code works only after a volunteer accepts.' };
   }
   if (code !== pickup.activeCode.toUpperCase()) {
-    return { ok: false, outcome: 'WRONG_CODE', error: 'Code match aagala. Volunteer kitta iruka code check pannunga.' };
+    return { ok: false, outcome: 'WRONG_CODE', error: "The code does not match. Check the code the volunteer has." };
   }
   const volunteer = state.volunteers.find((v) => v.id === pickup.assignedVolunteerId);
   const { state: next, pickup: updated } = updatePickup(state, pickupId, (p) => withAudit({
@@ -351,9 +351,9 @@ export function inviteMessage(workspace, volunteerName, appUrl) {
   const hello = volunteerName ? `Hi ${volunteerName}, ` : 'Hi, ';
   const linkLine = appUrl ? `\nOpen Last Bundle: ${appUrl}` : '';
   return [
-    `${hello}${org}${city} Last Bundle-la winter aid pickups coordinate panrom.`,
-    'Neenga volunteer-ah join panna mudiyuma? Pickup offer vandha area mattum dhaan first theriyum; accept pannina apram dhaan exact address theriyum.',
-    `Reply pannunga, naan ungala roster-la add panren.${linkLine}`,
+    `${hello}${org}${city} coordinates winter aid pickups on Last Bundle.`,
+    'Would you like to join as a volunteer? A pickup offer first shows only the area; the exact address is shown only after you accept.',
+    `Reply and we will add you to the roster.${linkLine}`,
     '— Last Bundle',
   ].join('\n');
 }
@@ -430,13 +430,13 @@ export function pickupShareMessage(workspace, pickup, appUrl) {
     })
     : '';
   const lines = [
-    `${org} — pickup help thevai`,
+    `${org} — pickup help needed`,
     `${pickup.itemName} (${pickup.quantity} ${pickup.unit}) · ${pickup.category}`,
     `Area: ${pickup.areaHint}`,
   ];
   if (pickup.neededBy) lines.push(`Needed by: ${pickup.neededBy}`);
   if (deadline) lines.push(`Deadline: ${deadline}`);
-  lines.push('Exact address accept pannina volunteer-ku mattum theriyum (privacy).');
+  lines.push('The exact address is shown only to the volunteer who accepts (privacy).');
   if (appUrl) lines.push(`Open Last Bundle: ${appUrl}`);
   lines.push('— Last Bundle');
   return lines.join('\n');
@@ -448,7 +448,7 @@ export function pickupUrgency(pickup, now = Date.now()) {
     return { level: 'done', label: 'Completed · 1 / 1', msLeft: null };
   }
   const msLeft = pickup.deadlineAt ? pickup.deadlineAt - now : null;
-  if (msLeft === null) return { level: 'ok', label: 'Deadline illa', msLeft };
+  if (msLeft === null) return { level: 'ok', label: 'No deadline', msLeft };
   const minutes = Math.round(msLeft / 60000);
   if (msLeft < 0) {
     const over = Math.abs(minutes);
@@ -579,21 +579,21 @@ export function validateShiftInput(state, input) {
     ...(input?.volunteerId ? [input.volunteerId] : []),
   ].filter(Boolean))];
 
-  if (title.length < 2) return { ok: false, error: 'Shift title enter pannunga (e.g. Blanket packing).' };
-  if (role.length < 2) return { ok: false, error: 'Shift role enter pannunga (e.g. Packing, Delivery).' };
+  if (title.length < 2) return { ok: false, error: 'Enter a shift title (e.g. Blanket packing).' };
+  if (role.length < 2) return { ok: false, error: 'Enter a shift role (e.g. Packing, Delivery).' };
   if (!startsAt || !endsAt) {
-    return { ok: false, error: 'Shift date, start time, end time select pannunga.' };
+    return { ok: false, error: 'Select the shift date, start time, and end time.' };
   }
-  if (endsAt <= startsAt) return { ok: false, error: 'End time start time-ku apram irukanum.' };
-  if (locationArea.length < 2) return { ok: false, error: 'Shift location / area enter pannunga.' };
+  if (endsAt <= startsAt) return { ok: false, error: 'The end time must be after the start time.' };
+  if (locationArea.length < 2) return { ok: false, error: 'Enter the shift location / area.' };
   if (!Number.isInteger(slots) || slots < 1 || slots > 100) {
-    return { ok: false, error: 'Slots 1 – 100 kulla irukanum.' };
+    return { ok: false, error: 'Slots must be between 1 and 100.' };
   }
   const volunteers = state?.volunteers || [];
   const unknown = volunteerIds.find((id) => !volunteers.some((v) => v.id === id));
-  if (unknown) return { ok: false, error: 'Select panna volunteer roster-la illa. First add pannunga.' };
+  if (unknown) return { ok: false, error: 'The selected volunteer is not on the roster. Add them first.' };
   if (volunteerIds.length > slots) {
-    return { ok: false, error: `Indha shift-la ${slots} slot dhaan iruku. Volunteers kammi pannunga.` };
+    return { ok: false, error: `This shift has only ${slots} slot${slots === 1 ? '' : 's'}. Reduce the number of volunteers.` };
   }
   return {
     ok: true,
@@ -608,7 +608,7 @@ export function createShift(state, input, id, now = Date.now()) {
   const result = validateShiftInput(state, input);
   if (!result.ok) return result;
   if ((state.shifts || []).some((s) => s.id === id)) {
-    return { ok: false, error: 'Indha shift already iruku.' };
+    return { ok: false, error: 'This shift already exists.' };
   }
   const shift = {
     id,
@@ -635,12 +635,12 @@ function updateShift(state, shiftId, updater) {
 export function assignShiftVolunteer(state, shiftId, volunteerId) {
   const shift = (state.shifts || []).find((s) => s.id === shiftId);
   const volunteer = (state.volunteers || []).find((v) => v.id === volunteerId);
-  if (!shift) return { ok: false, error: 'Shift kedakala.' };
-  if (!volunteer) return { ok: false, error: 'Volunteer select pannunga. Roster-la first add pannunga.' };
+  if (!shift) return { ok: false, error: 'Shift not found.' };
+  if (!volunteer) return { ok: false, error: 'Select a volunteer. Add one to the roster first.' };
   if (shift.status === SHIFT_STATUS.COMPLETED) return { ok: false, error: 'Shift already completed.' };
-  if (shift.status === SHIFT_STATUS.CANCELLED) return { ok: false, error: 'Shift cancelled. First reopen pannunga.' };
+  if (shift.status === SHIFT_STATUS.CANCELLED) return { ok: false, error: 'This shift is cancelled. Reopen it first.' };
   if ((shift.volunteerIds || []).includes(volunteerId)) {
-    return { ok: false, error: `${volunteer.name} already indha shift-la irukaanga.` };
+    return { ok: false, error: `${volunteer.name} is already on this shift.` };
   }
   if ((shift.volunteerIds || []).length >= shift.slots) {
     return { ok: false, error: `Shift full (${shift.slots} / ${shift.slots} slots).` };
@@ -653,10 +653,10 @@ export function assignShiftVolunteer(state, shiftId, volunteerId) {
 
 export function unassignShiftVolunteer(state, shiftId, volunteerId) {
   const shift = (state.shifts || []).find((s) => s.id === shiftId);
-  if (!shift) return { ok: false, error: 'Shift kedakala.' };
+  if (!shift) return { ok: false, error: 'Shift not found.' };
   if (shift.status === SHIFT_STATUS.COMPLETED) return { ok: false, error: 'Shift already completed.' };
   if (!(shift.volunteerIds || []).includes(volunteerId)) {
-    return { ok: false, error: 'Indha volunteer shift-la illa.' };
+    return { ok: false, error: 'This volunteer is not on the shift.' };
   }
   const { state: next, shift: updated } = updateShift(state, shiftId, (s) => ({
     ...s, volunteerIds: (s.volunteerIds || []).filter((id) => id !== volunteerId),
@@ -666,15 +666,15 @@ export function unassignShiftVolunteer(state, shiftId, volunteerId) {
 
 export function setShiftStatus(state, shiftId, status, now = Date.now()) {
   const shift = (state.shifts || []).find((s) => s.id === shiftId);
-  if (!shift) return { ok: false, error: 'Shift kedakala.' };
+  if (!shift) return { ok: false, error: 'Shift not found.' };
   if (!Object.values(SHIFT_STATUS).includes(status)) {
-    return { ok: false, error: 'Shift status correct-ah select pannunga.' };
+    return { ok: false, error: 'Select a valid shift status.' };
   }
   if (shift.status === status) return { ok: false, error: `Shift already ${status.toLowerCase()}.` };
   // Completed/cancelled shifts can only reopen to SCHEDULED; they cannot
   // jump straight to each other (proof/history stays honest).
   if (shift.status !== SHIFT_STATUS.SCHEDULED && status !== SHIFT_STATUS.SCHEDULED) {
-    return { ok: false, error: 'First shift reopen (scheduled) pannunga, apram status mathunga.' };
+    return { ok: false, error: 'Reopen the shift (scheduled) first, then change its status.' };
   }
   const { state: next, shift: updated } = updateShift(state, shiftId, (s) => ({
     ...s,
@@ -687,9 +687,9 @@ export function setShiftStatus(state, shiftId, status, now = Date.now()) {
 
 export function removeShift(state, shiftId) {
   const shift = (state.shifts || []).find((s) => s.id === shiftId);
-  if (!shift) return { ok: false, error: 'Shift kedakala.' };
+  if (!shift) return { ok: false, error: 'Shift not found.' };
   if (shift.status === SHIFT_STATUS.COMPLETED) {
-    return { ok: false, error: 'Completed shift delete panna mudiyadhu — proof-ku vechupom.' };
+    return { ok: false, error: 'A completed shift cannot be deleted — it is kept as proof.' };
   }
   return {
     ok: true,
@@ -750,8 +750,8 @@ export function exportWorkspaceBackup(state, now = Date.now()) {
     exportedAt: new Date(now).toISOString(),
     state: snapshot,
     containsExactAddresses: true,
-    warning: 'Warning: indha backup file-la exact pickup addresses + exact map pins iruku. Private-ah vechukungo, yaarukum share pannadhinga. '
-      + '(This backup contains exact pickup addresses — keep it private, do not share it.)',
+    warning: 'Warning: this backup file contains exact pickup addresses and exact map pins. '
+      + 'Keep it private and do not share it with anyone.',
   };
 }
 
@@ -760,28 +760,28 @@ export function validateWorkspaceBackup(raw) {
   try {
     parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
   } catch {
-    return { ok: false, error: 'Backup file read panna mudiyala. Correct JSON file select pannunga.' };
+    return { ok: false, error: 'The backup file could not be read. Select a valid JSON file.' };
   }
   if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Backup file empty / correct illa.' };
+    return { ok: false, error: 'The backup file is empty or invalid.' };
   }
   if (parsed.app !== BACKUP_APP) {
-    return { ok: false, error: 'Idhu Last Bundle backup illa.' };
+    return { ok: false, error: 'This is not a Last Bundle backup.' };
   }
   if (parsed.version !== BACKUP_VERSION) {
-    return { ok: false, error: `Backup version ${parsed.version ?? '?'} support illa (version ${BACKUP_VERSION} dhaan).` };
+    return { ok: false, error: `Backup version ${parsed.version ?? '?'} is not supported (only version ${BACKUP_VERSION}).` };
   }
   if (!parsed.state || typeof parsed.state !== 'object' || !parsed.state.workspace) {
-    return { ok: false, error: 'Backup-la workspace details illa.' };
+    return { ok: false, error: 'The backup has no workspace details.' };
   }
   for (const field of ['volunteers', 'pickups', 'shifts']) {
     if (parsed.state[field] !== undefined && !Array.isArray(parsed.state[field])) {
-      return { ok: false, error: `Backup-la ${field} list correct illa.` };
+      return { ok: false, error: `The ${field} list in the backup is invalid.` };
     }
   }
   const state = parseStoredState(parsed.state);
   if (!state.workspace) {
-    return { ok: false, error: 'Backup-la workspace details correct illa.' };
+    return { ok: false, error: 'The workspace details in the backup are invalid.' };
   }
   return {
     ok: true,
@@ -806,7 +806,7 @@ export function validateWorkspaceBackup(raw) {
 export function validatePasscode(passcode) {
   const text = typeof passcode === 'number' ? String(passcode) : String(passcode ?? '');
   if (!/^\d{4,8}$/.test(text)) {
-    return { ok: false, error: 'Passcode 4 – 8 digits irukanum (numbers mattum).' };
+    return { ok: false, error: 'The passcode must be 4–8 digits (numbers only).' };
   }
   return { ok: true };
 }
@@ -878,7 +878,7 @@ export async function verifyPasscode(passcode, record) {
 
 export function setWorkspaceLock(state, record) {
   const lock = normalizeLockRecord(record);
-  if (!lock) return { ok: false, error: 'Passcode lock record correct illa.' };
+  if (!lock) return { ok: false, error: 'The passcode lock record is invalid.' };
   return { ok: true, state: { ...state, workspaceLock: lock } };
 }
 
