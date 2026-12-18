@@ -78,6 +78,16 @@ etc. are stripped on ingest and never reach DynamoDB):
 `pickupId`, `volunteerId`, `volunteerName`, `donorName`, `status`,
 `at` (required, epoch millis), `by`, `sample` (boolean, default false).
 
+Planned addition (schema agreed, backend not yet updated): `itemName`
+(max 80 chars) and `category` (max 40 chars), so a synced record still
+says what was picked up after a backend round-trip. The UI already
+sends both; the backend currently strips them. They carry no location
+or code data, so the privacy rule above is unchanged — exact address,
+pickup code, coordinates, instructions, and phone remain stripped.
+Full contract and the required test cases are in
+[API.md](API.md#workspace-records-audit-sync); do not treat the two
+fields as stored until that change is compiled and `mvn test` passes.
+
 Rules enforced by `WorkspaceSync.syncRecords` / `listRecords`:
 
 - **Append-only, permanent:** merge by `id`, first stored copy wins,

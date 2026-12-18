@@ -36,6 +36,24 @@ POST echo:
 | `by` | no | Actor display name, max 80 chars |
 | `sample` | no | Boolean, default `false`; marks demo/sample records |
 
+**Planned whitelist addition (schema only, not yet implemented):**
+`itemName` (display name, max 80 chars) and `category` (max 40 chars).
+The workspace UI already sends both on every record
+(`ui/src/records.js`), and both are safe to store and return: they say
+*what* was picked up ("12 blankets", "Winter Essentials"), never
+*where* — exact address, pickup/handoff code, coordinates,
+instructions, and phone stay stripped, exactly as today. Until the
+backend change lands, `WorkspaceSync` still strips `itemName` and
+`category` on ingest, so a record read back from the backend does not
+carry them yet. The implementing change must: add the two fields to
+the `WorkspaceRecord` whitelist record and to `recordView`, trim and
+length-cap them in `parseRecord` (blank → `null`), keep first-copy-wins
+dedupe unchanged, and add `RecordsSyncTest` cases proving (1) both
+fields round-trip through POST echo and GET, (2) over-length values
+are capped/rejected per the limits above, and (3) `exactAddress` /
+`code` sent alongside them are still stripped. It must be compiled
+and test-run (`mvn test`) before it is claimed as implemented.
+
 `POST` validates every entry before writing (one bad record → `400`
 with `INVALID_WORKSPACE_RECORDS` / `INVALID_RECORD_ID` /
 `INVALID_RECORD_TYPE` / `INVALID_RECORD_AT` / `INVALID_RECORD_STATUS` /
