@@ -37,7 +37,7 @@ flowchart LR
 ---
 
 ## 3. Security, Cost Guardrails, & Operational Monitoring
-1. **IAM Least Privilege:** [template.yaml](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/template.yaml) grants `LastBundleFunction` CRUD scoped strictly to `!Ref DdbTableName` via `DynamoDBCrudPolicy`—no wildcard `*` resources or admin policies.
+1. **IAM Least Privilege:** [template.yaml](../template.yaml) grants `LastBundleFunction` CRUD scoped strictly to `!Ref DdbTableName` via `DynamoDBCrudPolicy`—no wildcard `*` resources or admin policies.
 2. **Encryption & Durability:** Managed `LastBundleTable` sets `SSESpecification: SSEEnabled: true` and `PointInTimeRecoverySpecification: PointInTimeRecoveryEnabled: true` for accidental-overwrite recovery.
 3. **CloudWatch Logs & 5XX Alarm:** Sets 30-day log retention on `/aws/lambda/<function>` and optional `AlarmEmail` SNS alerts when Lambda errors >= 1 in 5 minutes.
 4. **Zero-Cost Billing Alarm Setup (Run Manually Once in `us-east-1`):**

@@ -1,7 +1,7 @@
 # Last Bundle — WeMakeDevs Winter Hacks 2026 Submission & Demo Script
 
 > **Hackathon Track:** WeMakeDevs Winter Hacks (AWS Builder Center · Winter / Festive Theme)  
-> **Repository Branch:** `feature/pilot-mvp` ([last-bundle-aws-winter-hacks-2026](https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026))  
+> **Canonical Branches:** `main` & `feature/pilot-mvp` ([last-bundle-aws-winter-hacks-2026](https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026))  
 > **Synthetic Data Disclosure:** Demo bundles, shelter labels, and sample volunteers are synthetic for hackathon demonstration. No real nonprofits, partner deployments, or personal records are claimed.
 
 ---
@@ -20,8 +20,8 @@ Last Bundle splits into two isolated modes on one React + AWS SAM Java 17 backen
 Every pickup state transition is enforced on the backend via **AWS Lambda (Java 17)** + **Amazon API Gateway** + **Amazon DynamoDB conditional writes** (`attribute_not_exists(id)` or `rev = :prior`). Re-offering revokes old hashes atomically in one write, concurrent verifications cannot double-complete (`1 / 1`), active pickup codes (`SHA-256`) never leave volunteer scope until handoff, and the CloudFormation SAM template enables DynamoDB encryption, Point-in-Time Recovery, and CloudWatch monitoring within AWS Free Tier.
 
 ### Real-World Readiness & Next Steps
-- **Included now:** Empty-start onboarding, RBAC (`401`/`403`), `ADDRESS_REVEALED` audit trail, volunteer deactivation/removal, secret-free CSV & JSON exports, passcode-confirmed workspace deletion, and draft Privacy Policy / Terms ([PRIVACY_AND_TERMS.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRIVACY_AND_TERMS.md)).
-- **Next on AWS ([PRODUCTION_ARCHITECTURE.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRODUCTION_ARCHITECTURE.md)):** Multi-NGO tenant isolation via Amazon Cognito + event-driven offer/expiry alerts via Amazon EventBridge + SNS/SES.
+- **Included now:** Empty-start onboarding, RBAC (`401`/`403`), `ADDRESS_REVEALED` audit trail, volunteer deactivation/removal, secret-free CSV & JSON exports, passcode-confirmed workspace deletion, and draft Privacy Policy / Terms ([docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md)).
+- **Next on AWS ([docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)):** Multi-NGO tenant isolation via Amazon Cognito + event-driven offer/expiry alerts via Amazon EventBridge + SNS/SES.
 
 ---
 

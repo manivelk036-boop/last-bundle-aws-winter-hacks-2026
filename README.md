@@ -34,7 +34,7 @@ Winter mutual-aid drives fail most often in the final hour before shelter closin
    - Categories: `Winter Essentials`, `Food Kits`, `Hygiene Kits`, `School Supplies`, `Clothing Kits`, `Household Essentials`, `Baby Essentials`, `Disaster Relief Kits`.
    - Separate **Volunteer Shifts** (`Tutoring`, `Elderly Visits`, `Community Clean-up`) never issue pickup codes and never appear in pickup CSV exports.
 5. **Privacy, Export & Workspace Deletion Controls**
-   - Coordinator-authenticated history CSV (`/api/pilot/history.csv`), secret-free workspace JSON export (`/api/pilot/export`), volunteer removal, and passcode-confirmed workspace deletion (`/api/pilot/workspace/delete`). See [PRIVACY_AND_TERMS.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRIVACY_AND_TERMS.md).
+   - Coordinator-authenticated history CSV (`/api/pilot/history.csv`), secret-free workspace JSON export (`/api/pilot/export`), volunteer removal, and passcode-confirmed workspace deletion (`/api/pilot/workspace/delete`). See [docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md).
 
 ---
 
@@ -42,8 +42,8 @@ Winter mutual-aid drives fail most often in the final hour before shelter closin
 - **Frontend Hosting**: **AWS Amplify Hosting or Amazon S3 + CloudFront** serving the React 19 + Vite build over HTTPS.
 - **API & Compute**: **Amazon API Gateway** (`/api/*`) + **AWS Lambda (Java 17)** running `Handler::handleRequest`.
 - **Database**: **Amazon DynamoDB (`PAY_PER_REQUEST`)** with strongly consistent reads, conditional puts (`rev = :prior`), encryption at rest (`SSESpecification`), and Point-in-Time Recovery (`PointInTimeRecoveryEnabled: true`).
-- **Observability & Alerts**: CloudWatch Logs (30-day retention) + optional SNS/CloudWatch 5XX error alarm in [template.yaml](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/template.yaml).
-- **Production Scaling Roadmap**: Multi-NGO tenant isolation with **Amazon Cognito** (`ngo-admin`, `coordinator`, `volunteer`) and **EventBridge + SNS/SES** alerts documented in [PRODUCTION_ARCHITECTURE.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRODUCTION_ARCHITECTURE.md).
+- **Observability & Alerts**: CloudWatch Logs (30-day retention) + optional SNS/CloudWatch 5XX error alarm in [template.yaml](template.yaml).
+- **Production Scaling Roadmap**: Multi-NGO tenant isolation with **Amazon Cognito** (`ngo-admin`, `coordinator`, `volunteer`) and **EventBridge + SNS/SES** alerts documented in [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md).
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ flowchart LR
 ---
 
 ## Run Locally (Windows PowerShell — No AWS Account Needed)
-Copy [.env.example](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/.env.example) and [ui/.env.example](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/ui/.env.example) if customizing ports or endpoints. Never store real passcodes, keys, or AWS secrets in `.env*` files.
+Copy [.env.example](.env.example) and [ui/.env.example](ui/.env.example) if customizing ports or endpoints. Never store real passcodes, keys, or AWS secrets in `.env*` files.
 
 ### Prerequisites
 - Docker Desktop (Linux containers running)
@@ -92,7 +92,7 @@ Open:
 ---
 
 ## Deploy to AWS (When Ready — Manual Approval Required)
-[template.yaml](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/template.yaml) deploys the serverless backend and managed DynamoDB table (`DdbEndpoint=""`):
+[template.yaml](template.yaml) deploys the serverless backend and managed DynamoDB table (`DdbEndpoint=""`):
 
 ```powershell
 sam validate --region us-east-1
@@ -103,12 +103,12 @@ Then build and host `ui/dist` cleanly:
 ```powershell
 npm.cmd --prefix ui run build
 ```
-Upload `ui/dist` to **AWS Amplify Hosting** or an **S3 + CloudFront** distribution with `/api/*` routed to the `ApiEndpoint` stack output. Set a monthly `$2` Free-Tier budget alarm using [PRODUCTION_ARCHITECTURE.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRODUCTION_ARCHITECTURE.md).
+Upload `ui/dist` to **AWS Amplify Hosting** or an **S3 + CloudFront** distribution with `/api/*` routed to the `ApiEndpoint` stack output. Set a monthly `$2` Free-Tier budget alarm using [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md).
 
 ---
 
 ## Test Evidence & Verification
 - **Backend Unit Suite (`mvn.cmd test`):** `16 / 16` passing (`PilotServiceTest`, `ShiftsTest`, `WorkflowTest`) verifying RBAC (`401`/`403`), pre-accept address redaction, `ADDRESS_REVEALED` auditing, missed check-in (`CHECKIN_MISSED`), offer expiry (`EXPIRED`), concurrent verification race (`200 COMPLETED` + `409 ALREADY_COMPLETED`), stale code (`409 STALE_CODE`), volunteer removal conflicts, workspace export/delete, and CSV/shift isolation.
 - **UI Tests & Build (`npm.cmd --prefix ui test && npm.cmd --prefix ui run build`):** `7 / 7` passing + Vite bundle cleanly built.
-- **Live End-to-End SAM + DynamoDB Local Walkthrough:** Verified empty workspace startup, two-volunteer phone flow (`1366×768` desktop + `390×844` mobile), genuine UTC 1-minute expiry & missed check-in transitions, CSV/receipt code secrecy, and data survival across a real SAM Local server restart. See also baseline concurrency records in [evidence/VERIFICATION.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/evidence/VERIFICATION.md).
+- **Live End-to-End SAM + DynamoDB Local Walkthrough:** Verified empty workspace startup, two-volunteer phone flow (`1366×768` desktop + `390×844` mobile), genuine UTC 1-minute expiry & missed check-in transitions, CSV/receipt code secrecy, and data survival across a real SAM Local server restart. See also baseline concurrency records in [evidence/VERIFICATION.md](evidence/VERIFICATION.md).
 - **Synthetic Data Boundary:** All demo bundles (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`), shelters, and volunteer names are synthetic; no live NGO field partnerships or real recipient PII are claimed.
