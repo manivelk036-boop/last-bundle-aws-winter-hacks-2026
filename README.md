@@ -1,8 +1,21 @@
-# Last Bundle — Recover Missed Winter Pickups, Privately
+<p align="center"><img src="docs/assets/hero-banner.svg" alt="Last Bundle — One missed pickup. Not one missed winter. Ever." width="100%"></p>
 
-**Tech Sparks · WeMakeDevs Winter Hacks 2026 (AWS Builder Center)**
+<p align="center">
+  <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/"><img alt="Live app" src="https://img.shields.io/badge/▶_Live_App-Open_Last_Bundle-14663c?style=for-the-badge"></a>
+  <img alt="UI tests 70/70" src="https://img.shields.io/badge/UI_Tests-70%2F70_pass-1d8a52?style=for-the-badge">
+  <img alt="Backend tests 41/41" src="https://img.shields.io/badge/Backend_Tests-41%2F41_pass-0f766e?style=for-the-badge">
+  <img alt="AWS Free Tier" src="https://img.shields.io/badge/AWS-Free_Tier_~₹0%2Fmonth-f6c453?style=for-the-badge">
+</p>
 
-### ▶ Live app: https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/
+<p align="center"><b>Tech Sparks · WeMakeDevs Winter Hacks 2026 (AWS Builder Center)</b></p>
+
+| 🧑‍💼 Coordinator | 🙋 Volunteer | 🎁 Donor |
+| :---: | :---: | :---: |
+| Runs the NGO desk | Accepts & completes pickups | Requests & tracks donations |
+| Pickups · Roster · Shifts · Records | Approx area → exact pin after accept | 4-step tracking · History |
+| [`#app`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#app) | [`#my-pickups`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-pickups) | [`#my-donations`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-donations) |
+
+<p align="center"><img src="docs/assets/flow-animation.svg" alt="Coordinator adds pickup, volunteer accepts, completed 1/1 with proof" width="100%"></p>
 
 Open it on any phone or laptop — landing page, role OTP login, coordinator
 desk, volunteer and donor homes, records database, and live maps all work
@@ -119,6 +132,8 @@ first volunteer's missed history.
   [docs/API.md](docs/API.md).
 
 ### Live maps with a privacy shield
+
+<p align="center"><img src="docs/assets/map-privacy.svg" alt="Approximate area before accept, exact pin after accept" width="100%"></p>
 - **OpenStreetMap** (default, free, no API key) with place search
   (Nominatim), **Satellite** toggle, and **Google Map** free-embed
   toggle (no API key/billing) plus Google Maps directions links.
@@ -255,6 +270,20 @@ Safe deploy order (owner approval required — not yet deployed):
 5. Point the frontend API base URL at the stack's `ApiEndpoint` output;
    records and pickups then sync to DynamoDB and every phone sees the
    same data.
+
+<details>
+<summary><b>🔍 More details — records, proof & demo mode</b></summary>
+
+- Every order event (created → offered → accepted → completed `1/1`,
+  missed, declined, address-revealed audit) is a permanent record in the
+  on-device IndexedDB database, searchable on the Records page with CSV
+  export. Records never contain exact addresses or pickup codes.
+- Proof pack in the core product: code-free receipt, CSV, audit trail,
+  records database — no paid tier.
+- Demo mode (`#dispatch`) uses clearly labelled synthetic winter data,
+  fully separate from real workspace data.
+
+</details>
 
 ## Honest boundaries
 

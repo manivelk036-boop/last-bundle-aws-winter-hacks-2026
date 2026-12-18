@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-label="Map privacy animation">
+<rect width="1200" height="400" rx="28" fill="#e8f3ec"/>
+<g stroke="#c9ddd1" stroke-width="14"><path d="M0 110 H1200"/><path d="M0 260 H1200"/><path d="M220 0 V400"/><path d="M560 0 V400"/><path d="M900 0 V400"/></g>
+<g stroke="#fff" stroke-width="4" stroke-dasharray="16 14"><path d="M0 110 H1200"/><path d="M0 260 H1200"/><path d="M220 0 V400"/><path d="M560 0 V400"/><path d="M900 0 V400"/></g>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="70" y="62" font-size="30" font-weight="800" fill="#0b3d26">Map privacy shield</text>
+<text x="70" y="96" font-size="19" fill="#456">Before accept: approximate area only</text>
+<text x="760" y="62" font-size="30" font-weight="800" fill="#0b3d26">After accept</text>
+<text x="760" y="96" font-size="19" fill="#456">Exact pin + directions + audit</text>
+<circle cx="330" cy="235" r="95" fill="#f6c453" opacity=".35" stroke="#b7791f" stroke-width="3" stroke-dasharray="10 8"><animate attributeName="r" values="80;105;80" dur="3s" repeatCount="indefinite"/></circle>
+<text x="330" y="242" font-size="20" font-weight="700" text-anchor="middle" fill="#7a5510">~700 m area</text>
+<path d="M500 235 H690" stroke="#14663c" stroke-width="6" stroke-linecap="round"/><circle r="10" cy="235" fill="#14663c"><animate attributeName="cx" values="500;690" dur="1.8s" repeatCount="indefinite"/></circle>
+<text x="595" y="210" font-size="18" font-weight="700" text-anchor="middle" fill="#14663c">Accept →</text>
+<circle cx="900" cy="235" r="18" fill="#e11d48"><animate attributeName="r" values="14;34;14" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".95;.25;.95" dur="2.2s" repeatCount="indefinite"/></circle>
+<text x="900" y="252" font-size="44" text-anchor="middle">📍</text>
+<rect x="790" y="300" width="220" height="44" rx="22" fill="#14663c"/><text x="900" y="329" font-size="18" font-weight="700" text-anchor="middle" fill="#fff">Open directions</text>
+</g></svg>
