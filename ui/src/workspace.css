@@ -427,3 +427,23 @@
   .rw-map-picker { height: 340px; }
   .rw-map-volunteer { height: 320px; }
 }
+
+/* Real-world OpenStreetMap place search (Nominatim) */
+.rw-place-search { display: grid; gap: 6px; }
+.rw-place-search label { display: grid; gap: 6px; }
+.rw-place-search input {
+  width: 100%; box-sizing: border-box; border: 1.5px solid var(--border-strong);
+  border-radius: 12px; padding: 12px 14px; font: 600 15px var(--font-sans);
+  background: #FFFDF8; color: #17352A;
+}
+.rw-place-search input:focus { outline: 3px solid rgba(20,102,60,.25); border-color: #14663C; }
+.rw-place-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rw-place-results button {
+  width: 100%; text-align: left; display: grid; gap: 2px; cursor: pointer;
+  border: 1.5px solid var(--border-strong); border-radius: 12px; padding: 10px 14px;
+  background: #FFFDF8; color: #17352A; font-family: var(--font-sans);
+}
+.rw-place-results button:hover { border-color: #14663C; background: #F2F8F0; }
+.rw-place-results strong { font-size: 14.5px; }
+.rw-place-results span { font-size: 12.5px; color: var(--muted); }
+.rw-map-attribution { margin: 0; font-size: 11.5px; color: var(--muted); }

@@ -10,6 +10,7 @@ import {
   pickupCoordinates,
   validateCoordinates,
 } from './geo.js';
+import { NOMINATIM_ATTRIBUTION, searchPlaces } from './geocode.js';
 
 // Leaflet + OpenStreetMap, bundled via npm (no CDN). Tiles come from OSM
 // with attribution always visible. Markers are divIcons, so there are no
@@ -75,7 +76,7 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
       scrollWheelZoom: true,
       worldCopyJump: true,
     });
-    const street = L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 });
+    const street = L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19, maxNativeZoom: 19 });
     const satellite = L.tileLayer(SATELLITE_TILE_URL, { attribution: SATELLITE_ATTRIBUTION, maxZoom: 18 });
     street.addTo(map);
     L.control.layers({ 'Street map': street, Satellite: satellite }, null, { position: 'topright', collapsed: false }).addTo(map);
@@ -145,6 +146,68 @@ function fitToPoints(map, points, maxZoom = 15) {
   map.fitBounds(
     L.latLngBounds(points.map((p) => [p.latitude, p.longitude])),
     { padding: [36, 36], maxZoom },
+  );
+}
+
+
+// Place search (OpenStreetMap Nominatim, free/no key). Debounced 700ms,
+// cached + rate-limited in geocode.js; failure never blocks manual pinning.
+export function PlaceSearch({ onPick, placeholder = 'Place search pannunga — Egmore, Madurai, London…' }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const abortRef = useRef(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 3) { setResults([]); setMessage(''); return undefined; }
+    const timer = window.setTimeout(async () => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setBusy(true);
+      const outcome = await searchPlaces(q, { signal: controller.signal });
+      setBusy(false);
+      if (outcome.aborted) return;
+      setResults(outcome.results);
+      setMessage(outcome.ok
+        ? (outcome.results.length ? '' : 'Andha place kedakala — spelling check pannunga, illana map-la click pannunga.')
+        : outcome.error);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  return (
+    <div className="rw-place-search">
+      <label>
+        <span className="rw-map-label">Real-world place search (OpenStreetMap)</span>
+        <input
+          value={query}
+          placeholder={placeholder}
+          autoComplete="off"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      {busy && <p className="rw-map-note" role="status">Place theduren…</p>}
+      {results.length > 0 && (
+        <ul className="rw-place-results">
+          {results.map((result) => (
+            <li key={result.id}>
+              <button
+                type="button"
+                onClick={() => { onPick(result); setResults([]); setQuery(result.shortLabel); setMessage(''); }}
+              >
+                <strong>{result.shortLabel}</strong>
+                <span>{result.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {message && <p className="rw-map-note" role="status">{message}</p>}
+      <p className="rw-map-attribution">{NOMINATIM_ATTRIBUTION} · Map © OpenStreetMap contributors</p>
+    </div>
   );
 }
 
@@ -235,6 +298,10 @@ export function PinPicker({ latitude, longitude, onChange }) {
         Map-la click panni pin podunga. Exact pin accept pannina volunteer-ku mattum;
         adhuku munnaadi ~500 m approximate area dhaan theriyum.
       </p>
+      <PlaceSearch onPick={(place) => {
+        onChange({ latitude: place.latitude.toFixed(6), longitude: place.longitude.toFixed(6) });
+        setGeoMessage(`${place.shortLabel} — pin set aayiduchu. Exact spot-ku drag pannunga.`);
+      }} />
       <MapShell className="rw-map-picker" containerRef={containerRef} base={base} label="Pickup pin map" />
       <div className="rw-map-controls">
         <button type="button" className="rw-btn rw-btn-small" onClick={useMyLocation}>
@@ -319,6 +386,10 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
 
   return (
     <div className="rw-map-field">
+      <PlaceSearch
+        placeholder="Map search — endha oor/place venalum type pannunga…"
+        onPick={(place) => mapRef.current?.setView([place.latitude, place.longitude], 14)}
+      />
       <MapShell className="rw-map-desk" containerRef={containerRef} base={base} label="All pickups map" />
       <div className="rw-map-legend" aria-label="Map legend">
         {Object.entries(STATUS_PIN_COLORS).map(([status, color]) => (
