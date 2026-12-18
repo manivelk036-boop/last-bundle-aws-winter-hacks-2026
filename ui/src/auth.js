@@ -250,6 +250,38 @@ export function logIn(role, input, { storage = defaultStorage(), now = Date.now(
   return { ok: true, session: startSession(record, { storage, now }) };
 }
 
+export function findAccount(role, contact, { storage = defaultStorage() } = {}) {
+  const normalized = normalizeRole(role);
+  if (!normalized) return null;
+  const key = accountKey(normalized, contact);
+  return loadAccounts(storage).find((a) => accountKey(a.role, a.contact) === key) ?? null;
+}
+
+/**
+ * Finish an OTP login after the code is verified (otp.js).
+ * Existing account -> straight to the role home. New contact -> the caller
+ * first collects a small profile (name + workspace) and passes it here;
+ * without a profile this returns { ok:false, needsProfile:true }.
+ */
+export function completeOtpLogin(role, contact, profile, { storage = defaultStorage(), now = Date.now() } = {}) {
+  const normalized = normalizeRole(role);
+  if (!normalized) return { ok: false, error: 'Choose who you are: Coordinator, Volunteer, or Donor.' };
+  if (!isValidContact(contact)) return { ok: false, error: 'Enter a valid email address or phone number.' };
+  const existing = findAccount(normalized, contact, { storage });
+  if (existing) return { ok: true, session: startSession(existing, { storage, now }), returning: true };
+  if (!profile) return { ok: false, needsProfile: true };
+  // New account via OTP: no passcode needed, a random one is hashed away so
+  // the passcode login path stays consistent if they set one later.
+  return signUp(normalized, {
+    name: profile.name,
+    contact,
+    passcode: String(1000 + Math.floor(Math.random() * 9000)),
+    workspaceName: profile.workspaceName,
+    workspaceCode: profile.workspaceCode,
+    city: profile.city,
+  }, { storage, now });
+}
+
 export function startSession(account, { storage = defaultStorage(), now = Date.now(), demo = false } = {}) {
   const role = normalizeRole(account?.role);
   if (!role) return null;

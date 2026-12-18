@@ -53,3 +53,25 @@ Access pattern checks happen in the Lambda before any item is returned:
 role + membership + assignment/ownership (`Roles.canViewPickup`), and exact
 address/pin/code fields are stripped unless `Roles.canViewExactAddress`
 passes. CSV/receipt exports never contain exact coordinates or codes.
+
+## OTP login (email / phone code)
+
+The login page is OTP-first, Gmail style: choose role → enter email or
+phone → **Send OTP** → type the 6-digit code → land on the role home.
+Passcode login stays as a secondary option.
+
+- **Today (demo, no deployment):** no real email/SMS is sent from the
+  browser. The code is shown in a clearly labelled demo banner on the OTP
+  step (`ui/src/otp.js`), with the same rules as production: 6 digits,
+  5-minute expiry, 30-second resend timer, 5 attempts, single use.
+  A new contact completes a one-screen profile (name + workspace) after
+  verifying; a returning contact goes straight to the role home.
+- **Production (after Leo approves AWS deployment):** the backend
+  `OtpService` issues the code and stores only a salted SHA-256 hash
+  (DynamoDB item `OTP#<role>:<contact>` with TTL). The plain code is sent
+  by **Amazon SES** (email) or **Amazon SNS** (SMS) and is never returned
+  in an API response. Endpoints: `POST /api/auth/otp/request`
+  (429 during the 30-second resend cooldown) and
+  `POST /api/auth/otp/verify` (expiry / attempt-limit / single-use checks,
+  then a Cognito-backed session with `custom:role` +
+  `custom:workspaceId` claims).

@@ -79,6 +79,13 @@ scripted winter demo kept separate and clearly labelled:
 - **Type**: Plus Jakarta Sans with a clear weight hierarchy (400 body,
   500 labels/meta, 600 buttons/nav, 700 section headings, 800 hero headline
   only), with Hind Madurai kept in the stack only as a fallback font.
+- **Role login (`#login`)** is OTP-first and neat: Coordinator / Volunteer /
+  Donor tabs, email or phone, **Send OTP**, six code boxes with a 30-second
+  resend timer, then the role home; passcode login is a secondary option and
+  labelled demo accounts remain one tap away. Demo honesty: no real email/SMS
+  is sent before deployment, so the demo code shows in a labelled banner;
+  production sends it via Amazon SES/SNS from the backend `OtpService`
+  (salted SHA-256 hash storage, 5-minute expiry, attempt limit, single use).
 - **Demo mode (`#dispatch`)** remains synthetic-only and never touches real
   workspace data. The AWS pilot desks (`#pilot`, `#volunteer`) are unchanged.
 
