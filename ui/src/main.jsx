@@ -4,6 +4,8 @@ import './style.css';
 import { createHandoffReceipt } from './receipt.js';
 import { nextDeskAction } from './desk-action.js';
 import LandingPage from './LandingPage.jsx';
+import PilotCoordinatorDesk from './PilotCoordinatorDesk.jsx';
+import VolunteerPhoneDesk from './VolunteerPhoneDesk.jsx';
 import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
 import CategoryArtwork from './CategoryArtwork.jsx';
 import ShiftsPanel, { nextShiftAction, SHIFT_STATUS_LABELS } from './ShiftsPanel.jsx';
@@ -452,7 +454,7 @@ function ProofAndReceiptStrip({ race, state, count }) {
   );
 }
 
-function DispatchDesk({ onBackToLanding }) {
+function DispatchDesk({ onBackToLanding, onOpenPilot, onOpenVolunteer }) {
   const [activeTab, setActiveTab] = useState('pickups');
   const [bundles, setBundles] = useState([]);
   const [categories, setCategories] = useState(AID_CATEGORIES);
@@ -911,6 +913,13 @@ function DispatchDesk({ onBackToLanding }) {
         </div>
 
         <div className="topbar-right">
+          <span className="mode-pill is-demo">Demo mode (scripted)</span>
+          <button type="button" className="btn-back-landing" onClick={onOpenPilot}>
+            Pilot mode
+          </button>
+          <button type="button" className="btn-back-landing" onClick={onOpenVolunteer}>
+            Volunteer phone
+          </button>
           <button type="button" className="btn-back-landing" onClick={onBackToLanding}>
             Overview
           </button>
@@ -1973,35 +1982,70 @@ function DispatchDesk({ onBackToLanding }) {
   );
 }
 
+function hashToView(hash) {
+  if (hash === '#dispatch') return 'dispatch';
+  if (hash === '#pilot') return 'pilot';
+  if (hash === '#volunteer') return 'volunteer';
+  return 'landing';
+}
+
 function RootApp() {
-  const [view, setView] = useState(() =>
-    window.location.hash === '#dispatch' ? 'dispatch' : 'landing'
-  );
+  const [view, setView] = useState(() => hashToView(window.location.hash));
 
   useEffect(() => {
-    const onHash = () => setView(window.location.hash === '#dispatch' ? 'dispatch' : 'landing');
+    const onHash = () => setView(hashToView(window.location.hash));
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  function openDispatchDesk() {
-    window.location.hash = '#dispatch';
-    setView('dispatch');
-    window.scrollTo(0, 0);
-  }
-
-  function openLanding() {
-    if (window.location.hash) {
-      history.pushState('', document.title, window.location.pathname + window.location.search);
+  function navigate(nextView) {
+    if (nextView === 'landing') {
+      if (window.location.hash) {
+        history.pushState('', document.title, window.location.pathname + window.location.search);
+      }
+    } else {
+      window.location.hash = `#${nextView}`;
     }
-    setView('landing');
+    setView(nextView);
     window.scrollTo(0, 0);
   }
 
-  if (view === 'dispatch') {
-    return <DispatchDesk onBackToLanding={openLanding} />;
+  if (view === 'pilot') {
+    return (
+      <PilotCoordinatorDesk
+        onBackToLanding={() => navigate('landing')}
+        onOpenDemoMode={() => navigate('dispatch')}
+        onOpenVolunteerPhone={() => navigate('volunteer')}
+        Icon={Icon}
+      />
+    );
   }
-  return <LandingPage onOpenDesk={openDispatchDesk} />;
+  if (view === 'volunteer') {
+    return (
+      <VolunteerPhoneDesk
+        onBackToLanding={() => navigate('landing')}
+        onOpenCoordinator={() => navigate('pilot')}
+        onOpenDemo={() => navigate('dispatch')}
+        Icon={Icon}
+      />
+    );
+  }
+  if (view === 'dispatch') {
+    return (
+      <DispatchDesk
+        onBackToLanding={() => navigate('landing')}
+        onOpenPilot={() => navigate('pilot')}
+        onOpenVolunteer={() => navigate('volunteer')}
+      />
+    );
+  }
+  return (
+    <LandingPage
+      onOpenPilot={() => navigate('pilot')}
+      onOpenVolunteer={() => navigate('volunteer')}
+      onOpenDesk={() => navigate('dispatch')}
+    />
+  );
 }
 
 createRoot(document.getElementById('root')).render(<RootApp />);

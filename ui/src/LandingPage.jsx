@@ -2,7 +2,7 @@ import React from 'react';
 import './landing.css';
 import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
 
-export default function LandingPage({ onOpenDesk }) {
+export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }) {
   function scrollToSection(id) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -42,8 +42,11 @@ export default function LandingPage({ onOpenDesk }) {
           >
             Pickup proof
           </a>
-          <button type="button" className="nav-cta" onClick={onOpenDesk}>
-            Open dispatch desk
+          <button type="button" className="nav-link nav-btn-link" onClick={onOpenVolunteer}>
+            Volunteer phone
+          </button>
+          <button type="button" className="nav-cta" onClick={onOpenPilot}>
+            Open pilot workspace
           </button>
         </nav>
       </header>
@@ -63,15 +66,31 @@ export default function LandingPage({ onOpenDesk }) {
             <div className="hero-actions">
               <button
                 type="button"
-                id="hero-open-desk-btn"
+                id="hero-open-pilot-btn"
                 className="btn-forest-primary"
-                onClick={onOpenDesk}
+                onClick={onOpenPilot}
               >
-                <span>Open dispatch desk</span>
+                <span>Open pilot workspace</span>
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M5 12h14" />
                   <path d="M13 6l6 6-6 6" />
                 </svg>
+              </button>
+              <button
+                type="button"
+                id="hero-open-volunteer-btn"
+                className="btn-outline-cream"
+                onClick={onOpenVolunteer}
+              >
+                Volunteer phone
+              </button>
+              <button
+                type="button"
+                id="hero-open-desk-btn"
+                className="btn-text-subtle"
+                onClick={onOpenDesk}
+              >
+                Open scripted demo
               </button>
             </div>
           </div>

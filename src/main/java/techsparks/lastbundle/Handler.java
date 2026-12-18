@@ -18,6 +18,14 @@ public final class Handler implements RequestStreamHandler {
         Pattern.compile("^/api/backups/([A-Za-z0-9-]+)/availability$");
     private static final Pattern SHIFT_ACTION_PATH =
         Pattern.compile("^/api/shifts/([A-Za-z0-9-]+)/(state|reset|claim|check-in|finish)$");
+    private static final Pattern PILOT_VOL_AVAIL_PATH =
+        Pattern.compile("^/api/pilot/volunteers/([A-Za-z0-9-]+)/availability$");
+    private static final Pattern PILOT_PICKUP_ACTION_PATH =
+        Pattern.compile("^/api/pilot/pickups/([A-Za-z0-9-]+)/(offer|extend-window|verify-handoff)$");
+    private static final Pattern PILOT_VOL_PICKUP_PATH =
+        Pattern.compile("^/api/pilot/volunteer/pickups/([A-Za-z0-9-]+)/(accept|decline|check-in)$");
+    private static final Pattern PILOT_VOL_SHIFT_PATH =
+        Pattern.compile("^/api/pilot/volunteer/shifts/([A-Za-z0-9-]+)/(claim|check-in|finish)$");
 
     private static final class Lazy {
         static final DynamoStore STORE = new DynamoStore();
@@ -25,6 +33,7 @@ public final class Handler implements RequestStreamHandler {
         static final long OFFER_SEC = Math.max(2, Math.min(120, Long.parseLong(System.getenv().getOrDefault("OFFER_SECONDS", Long.toString(CHECK_IN_SEC)))));
         static final Workflow APP = new Workflow(STORE, Clock.systemUTC(), CHECK_IN_SEC, OFFER_SEC);
         static final Shifts SHIFTS = new Shifts(STORE, Clock.systemUTC());
+        static final PilotService PILOT = new PilotService(STORE, Clock.systemUTC());
     }
 
     @Override public void handleRequest(InputStream input, OutputStream output, Context context) throws IOException {
@@ -36,11 +45,19 @@ public final class Handler implements RequestStreamHandler {
                 if (e.getValue().isTextual()) query.put(e.getKey(), e.getValue().asText());
             });
         }
+        var reqHeaders = new HashMap<String, String>();
+        var hNode = event.path("headers");
+        if (hNode.isObject()) {
+            hNode.fields().forEachRemaining(e -> {
+                if (e.getValue().isTextual()) reqHeaders.put(e.getKey().toLowerCase(), e.getValue().asText());
+            });
+        }
         var reply = dispatch(
             event.path("httpMethod").asText(),
             event.path("path").asText(),
             event.path("body").asText("{}"),
-            query
+            query,
+            reqHeaders
         );
         var headers = new LinkedHashMap<String, String>();
         headers.put("Content-Type", reply.contentType());
@@ -61,11 +78,18 @@ public final class Handler implements RequestStreamHandler {
     }
 
     static Reply dispatch(String method, String path, String body) throws IOException {
-        return dispatch(method, path, body, Map.of());
+        return dispatch(method, path, body, Map.of(), Map.of());
     }
 
     static Reply dispatch(String method, String path, String body, Map<String, String> query) throws IOException {
-        // Zero upstream credentials; this surface is deliberately a trusted mock for localhost only.
+        return dispatch(method, path, body, query, Map.of());
+    }
+
+    static Reply dispatch(String method, String path, String body, Map<String, String> query, Map<String, String> reqHeaders) throws IOException {
+        if (path != null && path.startsWith("/api/pilot/")) {
+            return dispatchPilot(method, path, body, query, extractPilotToken(reqHeaders));
+        }
+        // Zero upstream credentials; demo routes below remain isolated for localhost demo mode.
         if ("/api/shifts".equals(path)) {
             if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
             try {
@@ -220,6 +244,139 @@ public final class Handler implements RequestStreamHandler {
             System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
             return error(503, "LOCAL_STORAGE_UNAVAILABLE");
         }
+    }
+
+    private static String extractPilotToken(Map<String, String> reqHeaders) {
+        if (reqHeaders == null) return null;
+        String direct = reqHeaders.get("x-pilot-token");
+        if (direct != null && !direct.isBlank()) return direct.trim();
+        String auth = reqHeaders.get("authorization");
+        if (auth != null && auth.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            return auth.substring(7).trim();
+        }
+        return null;
+    }
+
+    private static Reply dispatchPilot(String method, String path, String body, Map<String, String> query, String token) throws IOException {
+        try {
+            if ("/api/pilot/status".equals(path)) {
+                if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+                return pilotReply(Lazy.PILOT.status());
+            }
+            if ("/api/pilot/dashboard".equals(path)) {
+                if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+                return pilotReply(Lazy.PILOT.coordinatorDashboard(token));
+            }
+            if ("/api/pilot/volunteer/me".equals(path)) {
+                if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+                return pilotReply(Lazy.PILOT.volunteerMe(token));
+            }
+            if ("/api/pilot/history.csv".equals(path)) {
+                if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+                var res = Lazy.PILOT.coordinatorHistoryCsv(token, query.get("date"));
+                if (res.csvBody() == null) return pilotReply(res);
+                return new Reply(
+                    200, res.csvBody(), "text/csv; charset=utf-8",
+                    Map.of("Content-Disposition", "attachment; filename=\"last-bundle-pilot-history.csv\"")
+                );
+            }
+
+            if (!"POST".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+            if (body != null && body.length() > 4096) return error(413, "BODY_TOO_LARGE");
+            JsonNode args;
+            try {
+                args = JSON.readTree(body == null || body.isBlank() ? "{}" : body);
+                if (args == null || !args.isObject()) return error(400, "INVALID_JSON");
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                return error(400, "INVALID_JSON");
+            }
+
+            if ("/api/pilot/setup".equals(path)) {
+                return pilotReply(Lazy.PILOT.setup(args.path("workspaceName").asText(null), args.path("passcode").asText(null)));
+            }
+            if ("/api/pilot/auth/coordinator".equals(path)) {
+                return pilotReply(Lazy.PILOT.authCoordinator(args.path("passcode").asText(null)));
+            }
+            if ("/api/pilot/auth/volunteer".equals(path)) {
+                return pilotReply(Lazy.PILOT.authVolunteer(args.path("volunteerId").asText(null), args.path("pin").asText(null)));
+            }
+            if ("/api/pilot/volunteers".equals(path)) {
+                Integer travel = parseIntField(args, "travelMinutes");
+                return pilotReply(Lazy.PILOT.createVolunteer(token, args.path("name").asText(null), args.path("area").asText(null), travel));
+            }
+            var volAvail = PILOT_VOL_AVAIL_PATH.matcher(path);
+            if (volAvail.matches()) {
+                if (!args.has("available") || !args.path("available").isBoolean()) return error(400, "INVALID_AVAILABILITY");
+                return pilotReply(Lazy.PILOT.setCoordinatorVolunteerAvailability(token, volAvail.group(1), args.path("available").asBoolean()));
+            }
+            if ("/api/pilot/volunteer/availability".equals(path)) {
+                if (!args.has("available") || !args.path("available").isBoolean()) return error(400, "INVALID_AVAILABILITY");
+                return pilotReply(Lazy.PILOT.setSelfVolunteerAvailability(token, args.path("available").asBoolean()));
+            }
+            if ("/api/pilot/pickups".equals(path)) {
+                return pilotReply(Lazy.PILOT.createPickup(
+                    token,
+                    args.path("category").asText(null),
+                    args.path("itemName").asText(null),
+                    parseIntField(args, "quantity"),
+                    args.path("unit").asText(null),
+                    args.path("neededBy").asText(null),
+                    args.path("pickupAddress").asText(null),
+                    args.path("areaHint").asText(null),
+                    args.path("handoffInstructions").asText(null),
+                    parseIntField(args, "offerMinutes"),
+                    parseIntField(args, "checkInMinutes"),
+                    parseIntField(args, "cutoffMinutes")
+                ));
+            }
+            var pAct = PILOT_PICKUP_ACTION_PATH.matcher(path);
+            if (pAct.matches()) {
+                String id = pAct.group(1);
+                String act = pAct.group(2);
+                if ("offer".equals(act)) return pilotReply(Lazy.PILOT.coordinatorOffer(token, id, args.path("volunteerId").asText(null)));
+                if ("extend-window".equals(act)) return pilotReply(Lazy.PILOT.coordinatorExtendWindow(token, id, parseIntField(args, "minutes")));
+                if ("verify-handoff".equals(act)) return pilotReply(Lazy.PILOT.coordinatorVerifyHandoff(token, id, args.path("code").asText(null)));
+            }
+            var vpAct = PILOT_VOL_PICKUP_PATH.matcher(path);
+            if (vpAct.matches()) {
+                String id = vpAct.group(1);
+                String act = vpAct.group(2);
+                if ("accept".equals(act)) return pilotReply(Lazy.PILOT.volunteerRespondOffer(token, id, true));
+                if ("decline".equals(act)) return pilotReply(Lazy.PILOT.volunteerRespondOffer(token, id, false));
+                if ("check-in".equals(act)) return pilotReply(Lazy.PILOT.volunteerCheckIn(token, id));
+            }
+            if ("/api/pilot/shifts".equals(path)) {
+                return pilotReply(Lazy.PILOT.coordinatorCreateShift(
+                    token,
+                    args.path("category").asText(null),
+                    args.path("title").asText(null),
+                    args.path("scheduledTime").asText(null),
+                    args.path("location").asText(null),
+                    args.path("volunteerId").asText(null)
+                ));
+            }
+            var vsAct = PILOT_VOL_SHIFT_PATH.matcher(path);
+            if (vsAct.matches()) {
+                return pilotReply(Lazy.PILOT.volunteerShiftAction(token, vsAct.group(1), vsAct.group(2)));
+            }
+            return error(404, "UNKNOWN_ROUTE");
+        } catch (PilotService.AuthError auth) {
+            return pilotReply(PilotService.Reply.err(auth.code, auth.outcome, auth.getMessage()));
+        } catch (RuntimeException | LinkageError e) {
+            System.err.println("Pilot storage unavailable: " + e.getClass().getSimpleName());
+            return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+        }
+    }
+
+    private static Reply pilotReply(PilotService.Reply r) throws IOException {
+        return new Reply(r.code(), JSON.writeValueAsString(r.body()));
+    }
+
+    private static Integer parseIntField(JsonNode args, String field) {
+        JsonNode n = args.path(field);
+        if (n.isMissingNode() || n.isNull()) return null;
+        if (n.isNumber()) return n.asInt();
+        return parseOptionalInt(n.asText(null));
     }
 
     private static Integer parseOptionalInt(String raw) {

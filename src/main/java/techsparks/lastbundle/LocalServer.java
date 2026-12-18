@@ -22,9 +22,14 @@ public final class LocalServer {
             try (exchange) {
                 byte[] body = exchange.getRequestBody().readNBytes(8193);
                 var query = parseQuery(exchange.getRequestURI().getRawQuery());
+                var inHeaders = new LinkedHashMap<String, String>();
+                exchange.getRequestHeaders().forEach((k, vals) -> {
+                    if (k != null && vals != null && !vals.isEmpty()) inHeaders.put(k, vals.get(0));
+                });
                 var event = json.writeValueAsBytes(Map.of(
                     "httpMethod", exchange.getRequestMethod(),
                     "path", exchange.getRequestURI().getPath(),
+                    "headers", inHeaders,
                     "queryStringParameters", query,
                     "body", new String(body, StandardCharsets.UTF_8)
                 ));

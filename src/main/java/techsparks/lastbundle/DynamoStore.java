@@ -11,7 +11,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
-final class DynamoStore implements Workflow.Store {
+final class DynamoStore implements Workflow.Store, PilotService.RawStore {
     static final ObjectMapper JSON = new ObjectMapper();
     final DynamoDbClient db;
     final String table;
@@ -65,5 +65,30 @@ final class DynamoStore implements Workflow.Store {
             return true;
         } catch (ConditionalCheckFailedException e) { return false; }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
+    }
+
+    @Override public PilotService.RawRow readRaw(String id) {
+        var attrs = db.getItem(r -> r.tableName(table).key(keyFor(id)).consistentRead(true)).item();
+        if (attrs.isEmpty()) return new PilotService.RawRow(0L, null);
+        long rev = attrs.containsKey("rev") ? Long.parseLong(attrs.get("rev").n()) : 0L;
+        String payload = attrs.containsKey("payload") ? attrs.get("payload").s() : null;
+        return new PilotService.RawRow(rev, payload);
+    }
+
+    @Override public boolean replaceRaw(String id, long expectedRevision, String payloadJson) {
+        try {
+            long nextRev = expectedRevision + 1;
+            var item = Map.of(
+                "id", AttributeValue.fromS(id),
+                "rev", AttributeValue.fromN(Long.toString(nextRev)),
+                "payload", AttributeValue.fromS(payloadJson)
+            );
+            var req = PutItemRequest.builder().tableName(table).item(item);
+            if (expectedRevision == 0) req.conditionExpression("attribute_not_exists(id)");
+            else req.conditionExpression("rev = :prior")
+                   .expressionAttributeValues(Map.of(":prior", AttributeValue.fromN(Long.toString(expectedRevision))));
+            db.putItem(req.build());
+            return true;
+        } catch (ConditionalCheckFailedException e) { return false; }
     }
 }

@@ -148,9 +148,55 @@
 
 .hero-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-top: 4px;
+}
+
+.nav-btn-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.btn-outline-cream {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1px solid #C8D7CD;
+  background: #FFFFFF;
+  color: #1D5C3E;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-outline-cream:hover {
+  background: #EEF4F0;
+  border-color: #1D5C3E;
+}
+
+.btn-text-subtle {
+  background: transparent;
+  border: 0;
+  padding: 10px 8px;
+  color: #46594F;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.btn-text-subtle:hover {
+  color: #1D5C3E;
 }
 
 .btn-forest-primary {
@@ -512,7 +558,8 @@
     font-size: 15px;
   }
 
-  .btn-forest-primary {
+  .btn-forest-primary,
+  .btn-outline-cream {
     width: 100%;
     justify-content: center;
   }

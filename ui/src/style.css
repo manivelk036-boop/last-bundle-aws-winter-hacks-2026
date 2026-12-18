@@ -2032,8 +2032,11 @@ main {
   }
 
   .topbar {
-    padding: 0 12px;
-    height: 46px;
+    padding: 8px 12px;
+    height: auto;
+    min-height: 46px;
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
 
   .brand {
@@ -2199,6 +2202,333 @@ main {
     font-weight: 600;
     color: var(--muted);
     flex-shrink: 0;
+  }
+}
+
+/* Pilot Workspace & Volunteer Phone Styles */
+.mode-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mode-pill.is-pilot {
+  background: var(--forest-bg);
+  color: var(--forest-text);
+  border: 1px solid var(--forest-border);
+}
+
+.mode-pill.is-demo {
+  background: var(--amber-bg);
+  color: var(--amber-text);
+  border: 1px solid var(--amber-border);
+}
+
+#pilot-main {
+  flex: 1;
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding: 16px 20px 40px;
+}
+
+.volunteer-phone-main {
+  flex: 1;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 16px 14px 44px;
+}
+
+.volunteer-phone-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pilot-auth-card {
+  max-width: 900px;
+  margin: 18px auto 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 10px 26px rgba(20, 34, 27, 0.05);
+}
+
+.pilot-auth-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.75fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.pilot-auth-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pilot-auth-copy h1 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pilot-auth-copy p {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.pilot-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.pilot-auth-form label,
+.pilot-verify-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pilot-auth-form input,
+.pilot-verify-form input,
+.create-pickup-form input,
+.create-pickup-form textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.pilot-auth-art {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.pilot-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.pilot-banner button {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--amber-border);
+  background: #FFFFFF;
+  color: var(--amber-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pilot-invite-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--forest-bg);
+  border: 1px solid var(--forest-border);
+  color: var(--forest-text);
+  margin-bottom: 14px;
+  font-size: 0.86rem;
+}
+
+.pilot-invite-banner code {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  background: #FFFFFF;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--forest-border);
+}
+
+.pilot-msg {
+  padding: 10px 13px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.pilot-msg.is-ok {
+  background: var(--forest-bg);
+  border: 1px solid var(--forest-border);
+  color: var(--forest-text);
+}
+
+.pilot-msg.is-err {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+}
+
+.cpf-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pilot-vol-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pilot-vol-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.pilot-vol-row span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.pilot-instructions-box,
+.pilot-redacted-box,
+.pilot-unlocked-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font-size: 0.85rem;
+}
+
+.pilot-redacted-box {
+  background: var(--amber-surface);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.pilot-unlocked-box {
+  background: var(--forest-bg);
+  border-color: var(--forest-border);
+  color: var(--forest-text);
+}
+
+.pilot-verify-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.pilot-verify-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.pilot-verify-row input {
+  flex: 1;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.vol-code-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px dashed var(--forest);
+}
+
+.vol-code-display strong {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  color: var(--forest);
+  white-space: nowrap;
+}
+
+.vol-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vol-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .pilot-auth-grid,
+  .cpf-row-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar-right {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  #vol-signout-btn span,
+  #coord-signout-btn span {
+    display: inline;
+  }
+
+  .mode-pill,
+  .btn-back-landing {
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+
+  .pilot-verify-row {
+    flex-direction: column;
   }
 }
 
