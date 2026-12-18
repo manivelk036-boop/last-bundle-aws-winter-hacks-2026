@@ -1,36 +1,43 @@
-# Last Bundle — Hackathon Submission & 2-Minute Demo Script
+# Last Bundle — WeMakeDevs Winter Hacks 2026 Submission & Demo Script
 
-## Project Summary (Short Description)
-**Tagline:** Recover stranded community aid pickups with deadline-aware backup acceptance, need-to-know address privacy, and atomic single-handoff proof on AWS.
-
-### The Problem
-Small volunteer aid drives (winter blankets, sealed food kits, hygiene supplies) break down in the "last mile" before distribution cutoff. When an assigned volunteer misses check-in, coordinators scramble across group chats—accidentally leaking street pickup addresses to everyone and creating double-pickup chaos when an old handoff code and a backup code are both used.
-
-### What Last Bundle Does
-Last Bundle separates **Pilot Operations** from **Scripted Demo** on one React + Java 17 AWS SAM codebase:
-- **Empty-Start NGO Pilot Desk (`#pilot`)**: Coordinators onboard volunteers, create pickups across 8 aid categories with handoff instructions and real minute windows, track separated risk levels (`High`, `Medium`, `Low`), rank backups against remaining cutoff time, and verify final completion once (`1 / 1`).
-- **Mobile Volunteer Phone (`#volunteer`)**: Role-scoped phone view where unassigned offers hide exact street addresses (`areaHint` only) until acceptance, reveal instructions and a one-time handoff code (`P-...`) exclusively to the holding volunteer, and support volunteer shifts (`Tutoring`, `Elderly Visits`, `Community Clean-up`).
-- **Atomic Single-Use Proof**: Powered by DynamoDB conditional puts (`rev = :prior`), offering a backup atomically invalidates prior codes (`409 STALE_CODE`), and racing the replacement code guarantees exactly one `200 COMPLETED` and one `409 ALREADY_COMPLETED`.
-
-### How We Built It
-- **Frontend:** React 19, Vite 7, responsive cream/forest-green editorial design tested at `1366×768` and `390×844` mobile.
-- **Backend & AWS Free Tier Stack:** AWS Lambda (Java 17), Amazon API Gateway, Amazon DynamoDB (`PAY_PER_REQUEST`, single hash-key table with strongly consistent reads and conditional optimistic concurrency), packaged via AWS SAM (`template.yaml`) and verified locally with SAM Local + DynamoDB Local.
+> **Hackathon Track:** WeMakeDevs Winter Hacks (AWS Builder Center · Winter / Festive Theme)  
+> **Repository Branch:** `feature/pilot-mvp` ([last-bundle-aws-winter-hacks-2026](https://github.com/manivelk036-boop/last-bundle-aws-winter-hacks-2026))  
+> **Synthetic Data Disclosure:** Demo bundles, shelter labels, and sample volunteers are synthetic for hackathon demonstration. No real nonprofits, partner deployments, or personal records are claimed.
 
 ---
 
-## 2-Minute Demo Pitch Script (0:00 – 2:00)
+## Hackathon Writeup
 
-- **0:00 – 0:20 · Hook & Problem**
-  > "Imagine 24 sealed food boxes sitting at a partner pantry 15 minutes before closing, and the volunteer assigned to pick them up doesn't show. In most local aid drives, coordinators end up posting addresses and handoff codes into group chats—exposing exact locations to uninvolved volunteers and risking duplicate handoffs when two people arrive. Last Bundle fixes that recovery handoff cleanly."
+### The Winter Moment We Solve
+Tonight, a winter shelter is waiting for thermal blankets and coats before closing. Volunteer A claims the donation pickup, then misses the check-in deadline. In most community drives, coordinators scramble in a messaging thread—leaking the donor's street address to an entire volunteer chat and risking duplicate pickup completions if Volunteer A shows up late with an old code while a backup arrives with a new one.
 
-- **0:20 – 0:45 · Landing & Empty-Start Pilot Workspace (`#pilot`)**
-  > "From our landing page, coordinators can open either our scripted Demo Mode or a completely empty Pilot Workspace—no fake timers, no seeded volunteers, no Reset button. I've initialized a workspace (`Maple Aid Hub`), added two field volunteers, and created a `Food Kits` pickup with handoff instructions, an area hint, and real UTC minute windows."
+### What Last Bundle Does
+Last Bundle splits into two isolated modes on one React + AWS SAM Java 17 backend:
+1. **Live NGO Pilot Mode (`#pilot` + `#volunteer`)**: Starts completely empty (`0` volunteers, `0` pickups, `0` shifts). Coordinators create pickups with general zone hints (`areaHint`), exact `pickupAddress`, handoff instructions, and real minute deadlines. Offers show volunteers only the zone and item count until they accept on their phone—unlocking exact address, instructions, and a single-use `P-...` handoff code while writing an `ADDRESS_REVEALED` event to the DynamoDB audit log.
+2. **Instant Winter Demo Mode (`#dispatch`)**: Showcases missed check-in recovery across winter items (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`), deadline-aware backup ranking (`Excluded` vs `Recommended`), `409 STALE_CODE` rejection, and atomic `200 / 409` duplicate completion blocking.
 
-- **0:45 – 1:15 · Need-to-Know Privacy & Missed Check-In (`#volunteer` -> `#pilot`)**
-  > "When I offer the pickup to Volunteer 1, their mobile phone view (`390px`) sees only the `North District` area hint—the street address and loading-door instructions remain redacted on the server until they tap Accept, which unlocks their single-use code while keeping active codes invisible to the coordinator. Now suppose Volunteer 1 misses check-in: the backend automatically moves the pickup to `Needs attention`, ranks Volunteer 2 by travel time vs cutoff, and atomically revokes Volunteer 1's code when we offer the backup."
+### Why AWS Fits Cleanly
+Every pickup state transition is enforced on the backend via **AWS Lambda (Java 17)** + **Amazon API Gateway** + **Amazon DynamoDB conditional writes** (`attribute_not_exists(id)` or `rev = :prior`). Re-offering revokes old hashes atomically in one write, concurrent verifications cannot double-complete (`1 / 1`), active pickup codes (`SHA-256`) never leave volunteer scope until handoff, and the CloudFormation SAM template enables DynamoDB encryption, Point-in-Time Recovery, and CloudWatch monitoring within AWS Free Tier.
 
-- **1:15 – 1:45 · Backup Acceptance, Race Protection & Receipt**
-  > "Volunteer 2 accepts on their phone, unlocks the address and fresh code, and checks in. Back on the Coordinator Desk, entering Volunteer 1's old code returns `409 STALE_CODE`. Even if two completion requests race simultaneously on Volunteer 2's code, DynamoDB conditional writes record exactly one `200 COMPLETED` (`1 / 1`) and reject the duplicate with `409 ALREADY_COMPLETED`. We finish with a code-free handoff receipt, coordinator-only CSV export, and a separate Volunteer Shifts tracker that stays out of pickup reports."
+### Real-World Readiness & Next Steps
+- **Included now:** Empty-start onboarding, RBAC (`401`/`403`), `ADDRESS_REVEALED` audit trail, volunteer deactivation/removal, secret-free CSV & JSON exports, passcode-confirmed workspace deletion, and draft Privacy Policy / Terms ([PRIVACY_AND_TERMS.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRIVACY_AND_TERMS.md)).
+- **Next on AWS ([PRODUCTION_ARCHITECTURE.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRODUCTION_ARCHITECTURE.md)):** Multi-NGO tenant isolation via Amazon Cognito + event-driven offer/expiry alerts via Amazon EventBridge + SNS/SES.
 
-- **1:45 – 2:00 · Architecture & Close**
-  > "The entire stack runs on AWS Free Tier services—Lambda on Java 17, API Gateway, and DynamoDB conditional writes—with every transition audited and durable across server restarts. Last Bundle turns fragile volunteer coordination into a reliable, verifiable handoff. Thank you!"
+---
+
+## Timed Demo Pitch Script (2:30 — Under 3 Minutes)
+
+- **0:00 – 0:25 · The Winter Problem (Show Landing Page `/` on Desktop)**
+  > "It's winter, a shelter is waiting on blankets tonight before closing, and the assigned volunteer just missed check-in. Coordinators usually drop the donor's street address and pickup code into a group chat—leaking private addresses to everyone and causing duplicate handoffs. Last Bundle fixes both with privacy-first dispatch and DynamoDB conditional writes."
+
+- **0:25 – 0:55 · Empty-Start Pilot + Hidden Address Privacy (`#pilot` + `#volunteer`)**
+  > "From our landing page, an NGO coordinator opens Pilot Mode (`#pilot`) with zero pre-seeded data, registers two volunteers, and creates a `Thermal Blanket Bundle` pickup for a shelter closing soon—keeping donor address and instructions separate from the public zone hint. When offered to Volunteer 1, look at Volunteer 1's phone (`#volunteer`): before tapping Accept, only the area hint appears—no street address, no loading-door code."
+
+- **0:55 – 1:35 · Missed Check-In & Cutoff-Aware Backup (`#pilot` or `#dispatch`)**
+  > "When Volunteer 1 accepts, `ADDRESS_REVEALED` is audited and their one-time code unlocks on their phone—never visible to the coordinator. When Volunteer 1 misses check-in before closing, the pickup flips to `Needs attention` with `High risk`. Last Bundle checks registered volunteers against remaining cutoff time, excludes busy or late backups with clear reasons, and offers the pickup to the eligible backup—atomically revoking Volunteer 1's old code."
+
+- **1:35 – 2:10 · Atomic Verification, Stale Rejection & Exports (`#pilot`)**
+  > "The backup volunteer accepts on mobile, checks in, and meets the coordinator at handoff. Entering Volunteer 1's old code fails with `409 STALE_CODE`. Even if two requests race simultaneously with the backup's active code, DynamoDB's `rev = :prior` conditional write ensures **one `200 COMPLETED` (`1 / 1`)** and rejects the second with `409 ALREADY_COMPLETED`. We finish with a code-free receipt, pickup history CSV, full JSON export, and our separate Volunteer Shifts tracker."
+
+- **2:10 – 2:30 · AWS Architecture & Close (Show Terminal with SAM + DynamoDB Local / Mermaid Diagram)**
+  > "Last Bundle runs on AWS SAM, API Gateway, Java 17 Lambda, and DynamoDB conditional puts with PITR and CloudWatch alerts ready in `template.yaml`. One atomic recovery flow that protects donor privacy tonight and scales cleanly for real NGOs tomorrow. Thank you!"

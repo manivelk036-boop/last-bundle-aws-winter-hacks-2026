@@ -1,83 +1,71 @@
-# Last Bundle — Community Aid Recovery & Verifiable Handoff Platform
+# Last Bundle — Winter Aid Dispatch & Verifiable Single-Handoff Platform
 
-**Tech Sparks · AWS Winter Hacks 2026**
+**Tech Sparks · WeMakeDevs Winter Hacks 2026 (AWS Builder Center)**
 
-Last Bundle is a lightweight dispatch and pickup-recovery platform for NGOs and volunteer hubs. When an assigned volunteer misses check-in right before distribution cutoff, Last Bundle recovers the pickup without exposing street addresses prematurely or allowing duplicate handoff completions.
+> **One winter moment:** A night shelter is waiting for blankets before closing tonight. When an assigned volunteer misses check-in, most volunteer hubs scramble in group chats—leaking donor street addresses to everyone and risking duplicate handoffs when two responders act on old and replacement pickup codes. **Last Bundle** stops address leaks before acceptance, finds a cutoff-eligible backup, and proves one handoff in Amazon DynamoDB.
 
 ---
 
 ## Problem
-Community aid pickups often stall at the worst moment:
-- A volunteer claims a supply run (food kits, winter blankets, hygiene supplies) and misses the check-in window near cutoff.
-- Coordinators manually scramble across group chats to find who can still reach the pickup before closing.
-- Sending pickup addresses and pickup codes over ad-hoc chat exposes exact locations to everyone and lets two responders act on old or duplicate handoff codes.
+Winter mutual-aid drives fail most often in the final hour before shelter closing:
+- **Stranded supplies at cutoff:** If Volunteer A misses check-in (`CHECKIN_MISSED`), coordinators need to see immediately which backup can still reach the donor before closing.
+- **Address privacy leak:** Sharing pickup street addresses and codes in group chats exposes donors' locations to uninvolved volunteers.
+- **Double-completion race conditions:** Once a pickup is reassigned, stale codes and duplicate completion requests can double-count or misroute a single bundle.
 
 ## Solution & Target Users
-- **NGO Coordinators (`#pilot`)**: Create aid pickups across 8 categories with handoff instructions and real minute deadlines, onboard volunteers, view candidates ranked by travel estimate vs cutoff, export coordinator-only CSV history, and verify the final handoff once (`1 / 1`).
-- **Field Volunteers (`#volunteer`)**: Sign in from a phone (`390px`), manage availability, see only pickups offered or assigned to them, unlock exact addresses, instructions, and a single-use code (`P-...`) only upon acceptance, check in, and complete community shifts.
-- **Hackathon Evaluators (`#dispatch`)**: Try an isolated scripted Demo Mode with pre-seeded synthetic aid pickups, backup acceptance, and instant `12s` replay controls without affecting any Pilot data.
+- **NGO Coordinators (`#pilot`)**: Start from a clean empty workspace (`0` volunteers, `0` pickups, `0` shifts), onboard/remove volunteers, create pickups across 8 categories with hidden donor addresses and handoff instructions, view backups ranked against cutoff, audit every `ADDRESS_REVEALED` and `COMPLETED` transition, export CSV/JSON, and verify completion once (`1 / 1`).
+- **Field Volunteers (`#volunteer`)**: Sign in on mobile (`390px`), manage availability, inspect zone hints (`areaHint`) on pending offers without seeing street addresses, unlock exact pickup address/instructions and a single-use code (`P-...`) only after accepting, check in, and track community shifts.
+- **Hackathon Evaluators (`#dispatch`)**: Test an isolated **Demo Mode** pre-loaded with synthetic winter items (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`) and `12s` check-in/offer replay controls without affecting any Pilot data.
 
 ---
 
 ## Key Features
-1. **Empty-Start Pilot Mode vs. Separate Demo Mode**
-   - **Pilot Mode (`#pilot` & `#volunteer`)** starts strictly empty (`0` volunteers, `0` pickups, `0` shifts), with zero fake timers, zero pre-seeded volunteers, and no Reset button.
-   - **Scripted Demo Mode (`#dispatch`)** preserves the instant hackathon walkthrough cleanly behind a `Demo mode (scripted)` header badge.
-2. **Server-Enforced Role Separation & Need-to-Know Privacy**
-   - Coordinator (`PC-...`) and Volunteer (`PV-...`) bearer tokens (`X-Pilot-Token` / `Authorization: Bearer`) are hashed (`SHA-256`) in DynamoDB. Unauthorized requests fail with `401` or `403`.
-   - Volunteers never see pickups belonging to other volunteers. Before accepting an offer, only the general `areaHint` is exposed; `pickupAddress` and `handoffInstructions` stay `null` until accepted (`CLAIMED` / `CHECKED_IN`) and are hidden again once completed or missed.
-   - Active pickup codes (`P-...`) are returned **once** to the accepting volunteer and stored exclusively as SHA-256 hashes (`activeHash`, `revokedHash`). Coordinators verify a volunteer's spoken/shown code without seeing active codes beforehand.
-3. **Atomic Single-Handoff Verification & Backup Recovery**
+1. **Need-to-Know Address Redaction & Reveal Auditing**
+   - Unassigned and pending offers return `addressVisible: false` and `pickupAddress: null` from the Lambda API.
+   - Accepting an offer (`POST /api/pilot/volunteer/pickups/{id}/accept`) reveals the address and instructions only to the assigned volunteer and writes an immutable `ADDRESS_REVEALED` event to the DynamoDB audit log. Completed or missed pickups clear volunteer address visibility again.
+2. **Atomic Single-Handoff Verification (`200` vs `409`)**
    - Every transition uses a DynamoDB conditional `PutItem` (`attribute_not_exists(id)` or `rev = :prior`).
-   - Re-offering a missed pickup atomically revokes any prior code hash (`409 STALE_CODE`).
-   - Racing two verification requests yields exactly one `200 COMPLETED` (`1 / 1`) and one `409 ALREADY_COMPLETED`.
-4. **Deadline-Aware Backup Ranking & Risk Separation**
-   - Evaluates registered volunteers against remaining cutoff minutes and active assignment conflicts.
+   - Re-offering a missed pickup atomically stores a revoked hash (`409 STALE_CODE`). Racing the active code twice writes exactly **one `200 COMPLETED`** (`1 / 1`) and rejects the duplicate with **`409 ALREADY_COMPLETED`**.
+   - Single-use pickup codes (`P-...`) are hashed via `SHA-256` and never exposed in coordinator GETs, CSV exports, JSON exports, receipts, or audit logs.
+3. **Deadline-Aware Backup Ranking & Risk Signals**
+   - Excludes busy or late backups against cutoff time and active assignment conflicts.
    - Separates pickup workflow status (`Ready`, `Awaiting acceptance`, `Needs attention`, `Completed`) from pickup risk (`High risk`, `Medium risk`, `Low risk`).
-5. **8 Aid Categories, Volunteer Shifts, Receipts & CSV**
-   - Pickup categories: `Winter Essentials`, `Food Kits`, `Hygiene Kits`, `School Supplies`, `Clothing Kits`, `Household Essentials`, `Baby Essentials`, `Disaster Relief Kits`.
-   - Separate **Volunteer Shifts** tab (`Tutoring`, `Elderly Visits`, `Community Clean-up`) with claim, check-in, and finish lifecycle—strictly excluded from pickup CSVs and never issued pickup codes.
-   - Code-free text receipt downloads and coordinator-only pickup CSV history (`/api/pilot/history.csv`).
+4. **8 Aid Categories + Volunteer Shifts**
+   - Categories: `Winter Essentials`, `Food Kits`, `Hygiene Kits`, `School Supplies`, `Clothing Kits`, `Household Essentials`, `Baby Essentials`, `Disaster Relief Kits`.
+   - Separate **Volunteer Shifts** (`Tutoring`, `Elderly Visits`, `Community Clean-up`) never issue pickup codes and never appear in pickup CSV exports.
+5. **Privacy, Export & Workspace Deletion Controls**
+   - Coordinator-authenticated history CSV (`/api/pilot/history.csv`), secret-free workspace JSON export (`/api/pilot/export`), volunteer removal, and passcode-confirmed workspace deletion (`/api/pilot/workspace/delete`). See [PRIVACY_AND_TERMS.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRIVACY_AND_TERMS.md).
 
 ---
 
-## Tech Stack & AWS Services (Free Tier Ready)
-- **Frontend**: React 19, Vite 7, Vanilla CSS, custom SVG aid category illustrations
-- **Backend**: Java 17 Lambda (`aws-lambda-java-core`, AWS SDK for Java v2 DynamoDB, Jackson)
-- **Testing**: JUnit 5 (`mvn test`), Node `node:test` (`npm --prefix ui test`), headless Chrome CDP end-to-end checks
-- **AWS Free Tier Architecture**:
-  - **AWS Amplify Hosting or Amazon S3 + CloudFront**: Serves the static React bundle (`ui/dist`) over HTTPS.
-  - **Amazon API Gateway (REST API via SAM)**: Proxies `/api/*` requests directly to AWS Lambda.
-  - **AWS Lambda (Java 17)**: Runs `Handler::handleRequest` serverlessly with zero idle cost.
-  - **Amazon DynamoDB (`PAY_PER_REQUEST`)**: Single-table hash-key store (`id`) with strongly consistent reads and conditional optimistic concurrency (`rev = :prior`).
+## AWS Architecture (Free Tier Ready)
+- **Frontend Hosting**: **AWS Amplify Hosting or Amazon S3 + CloudFront** serving the React 19 + Vite build over HTTPS.
+- **API & Compute**: **Amazon API Gateway** (`/api/*`) + **AWS Lambda (Java 17)** running `Handler::handleRequest`.
+- **Database**: **Amazon DynamoDB (`PAY_PER_REQUEST`)** with strongly consistent reads, conditional puts (`rev = :prior`), encryption at rest (`SSESpecification`), and Point-in-Time Recovery (`PointInTimeRecoveryEnabled: true`).
+- **Observability & Alerts**: CloudWatch Logs (30-day retention) + optional SNS/CloudWatch 5XX error alarm in [template.yaml](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/template.yaml).
+- **Production Scaling Roadmap**: Multi-NGO tenant isolation with **Amazon Cognito** (`ngo-admin`, `coordinator`, `volunteer`) and **EventBridge + SNS/SES** alerts documented in [PRODUCTION_ARCHITECTURE.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRODUCTION_ARCHITECTURE.md).
 
-### Architecture Diagram
 ```mermaid
 flowchart LR
-  Coord["NGO Coordinator Browser (#pilot)"] --> CF["Amplify / S3 + CloudFront UI"]
+  Coord["Coordinator Browser (#pilot)"] --> CF["Amplify / S3 + CloudFront UI"]
   Vol["Volunteer Phone (#volunteer)"] --> CF
   CF -->|"/api/* HTTPS"| APIGW["Amazon API Gateway"]
   APIGW --> Lambda["AWS Lambda (Java 17 · Handler / PilotService)"]
   Lambda -->|"Consistent Read & Conditional Put (rev = :prior)"| DDB["Amazon DynamoDB (LastBundleTable)"]
-  Local["Local Dev: Vite + SAM Local + Docker DynamoDB Local"] -.->|"Same codebase & SAM template"| APIGW
+  Lambda --> Logs["CloudWatch Logs (30d) + 5XX Alarm -> SNS"]
+  Local["Local Dev: Vite + SAM Local + DynamoDB Local"] -.->|"Identical template.yaml"| APIGW
 ```
 
 ---
 
-## Environment Configuration
-Copy the example files before customizing local endpoints (never commit real AWS keys, passcodes, or PINs):
-- Backend env template: [.env.example](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/.env.example)
-- UI proxy template: [ui/.env.example](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/ui/.env.example)
-
----
-
-## Run Locally (Windows PowerShell — No AWS Sign-In Required)
+## Run Locally (Windows PowerShell — No AWS Account Needed)
+Copy [.env.example](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/.env.example) and [ui/.env.example](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/ui/.env.example) if customizing ports or endpoints. Never store real passcodes, keys, or AWS secrets in `.env*` files.
 
 ### Prerequisites
 - Docker Desktop (Linux containers running)
-- AWS SAM CLI, JDK 17+ (`JAVA_HOME` configured), Maven 3.9+, Node.js 22+
+- AWS SAM CLI, JDK 17+ (`JAVA_HOME`), Maven 3.9+, Node.js 22+
 
-### Terminal 1: Start DynamoDB Local & Build + Start SAM API
+### Terminal 1: DynamoDB Local & SAM Local API
 ```powershell
 docker network create last-bundle-net
 docker run --rm -d --name last-bundle-ddb --network last-bundle-net -p 127.0.0.1:8000:8000 amazon/dynamodb-local:1.25.1 -jar DynamoDBLocal.jar -inMemory -sharedDb
@@ -86,9 +74,8 @@ sam validate --region us-east-1
 sam build
 sam local start-api --host 127.0.0.1 --port 3003 --region us-east-1 --docker-network last-bundle-net --env-vars env.local.json --warm-containers LAZY
 ```
-*(To keep separate isolated tables—such as Pilot vs Demo—pass a dedicated `--env-vars` JSON setting `DDB_TABLE`.)*
 
-### Terminal 2: Start Vite UI
+### Terminal 2: React UI
 ```powershell
 cd ui
 npm.cmd ci
@@ -97,48 +84,31 @@ npm.cmd run dev -- --port 5178
 ```
 
 Open:
-- Landing Page: `http://127.0.0.1:5178/`
-- Pilot Coordinator Desk: `http://127.0.0.1:5178/#pilot`
-- Volunteer Phone: `http://127.0.0.1:5178/#volunteer`
-- Scripted Demo Mode: `http://127.0.0.1:5178/#dispatch`
+- Landing & 1-min NGO Onboarding: `http://127.0.0.1:5178/`
+- Pilot Coordinator Desk (empty start): `http://127.0.0.1:5178/#pilot`
+- Volunteer Phone (`390px` mobile-first): `http://127.0.0.1:5178/#volunteer`
+- Winter Scripted Demo Mode: `http://127.0.0.1:5178/#dispatch`
 
-### Run Tests & Build
+---
+
+## Deploy to AWS (When Ready — Manual Approval Required)
+[template.yaml](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/template.yaml) deploys the serverless backend and managed DynamoDB table (`DdbEndpoint=""`):
+
 ```powershell
-mvn.cmd test
-npm.cmd --prefix ui test
+sam validate --region us-east-1
+sam build
+sam deploy --guided --parameter-overrides DdbEndpoint="" DdbTableName="LastBundleProd" AlarmEmail="ops@example.org"
+```
+Then build and host `ui/dist` cleanly:
+```powershell
 npm.cmd --prefix ui run build
 ```
+Upload `ui/dist` to **AWS Amplify Hosting** or an **S3 + CloudFront** distribution with `/api/*` routed to the `ApiEndpoint` stack output. Set a monthly `$2` Free-Tier budget alarm using [PRODUCTION_ARCHITECTURE.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/docs/PRODUCTION_ARCHITECTURE.md).
 
 ---
 
-## Deploy on AWS (Optional Free Tier Deployment)
-[template.yaml](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/template.yaml) provisions `LastBundleFunction`, API Gateway (`/api/{proxy+}`), and an on-demand `AWS::DynamoDB::Table` (`LastBundleTable`) when `DdbEndpoint` is left empty (`""`):
-
-1. Build & deploy the backend stack with AWS SAM:
-   ```powershell
-   sam build
-   sam deploy --guided --parameter-overrides DdbEndpoint="" DdbTableName="LastBundleProd"
-   ```
-   *(Use your own AWS CLI profile locally; never store AWS credentials in the repo.)*
-2. Build the frontend bundle:
-   ```powershell
-   npm.cmd --prefix ui run build
-   ```
-3. Host `ui/dist` in **AWS Amplify Hosting** or an **S3 bucket + CloudFront** distribution with a `/api/*` behavior forwarding to the `ApiEndpoint` stack output from `sam deploy`.
-
----
-
-## Pilot Demo Flow
-1. Open `#pilot` and initialize a workspace name + coordinator passcode (starts at `0` volunteers, `0` pickups, `0` shifts).
-2. Register two synthetic volunteers (e.g., `VOL-001`, `VOL-002`) with zone and travel estimates, sharing each temporary PIN out-of-band.
-3. Create an aid pickup (`Food Kits`, `Winter Essentials`, etc.) with `areaHint`, exact `pickupAddress`, `handoffInstructions`, and minute windows (`offerMinutes`, `checkInMinutes`, `cutoffMinutes`).
-4. Offer the pickup to `VOL-001`. On `#volunteer`, observe that `pickupAddress` and `handoffInstructions` stay hidden until `VOL-001` taps **Accept pickup** (unlocking address, instructions, and one-time code `P-...`).
-5. Let check-in expire (`CHECKIN_MISSED` / `Needs attention`), offer the pickup to backup `VOL-002` (atomically revoking `VOL-001`'s code), let `VOL-002` accept and tap **Check in at pickup**, then verify on `#pilot` that `VOL-001`'s old code returns `409 STALE_CODE` while racing `VOL-002`'s code produces one `200 COMPLETED` (`1 / 1`) and one `409 ALREADY_COMPLETED`.
-6. Download the code-free handoff receipt and coordinator CSV (`/api/pilot/history.csv`), then test a volunteer shift under **Volunteer Shifts**.
-
----
-
-## Future Scope
-- Amazon Cognito authentication & SMS/push offer alerts via Amazon SNS + EventBridge scheduled expiry sweeps
-- Multi-coordinator NGO hub permissions and PIN rotation/reset flows
-- Server-side route ETA calculations and S3 archival/backup policies once real field privacy governance is approved
+## Test Evidence & Verification
+- **Backend Unit Suite (`mvn.cmd test`):** `16 / 16` passing (`PilotServiceTest`, `ShiftsTest`, `WorkflowTest`) verifying RBAC (`401`/`403`), pre-accept address redaction, `ADDRESS_REVEALED` auditing, missed check-in (`CHECKIN_MISSED`), offer expiry (`EXPIRED`), concurrent verification race (`200 COMPLETED` + `409 ALREADY_COMPLETED`), stale code (`409 STALE_CODE`), volunteer removal conflicts, workspace export/delete, and CSV/shift isolation.
+- **UI Tests & Build (`npm.cmd --prefix ui test && npm.cmd --prefix ui run build`):** `7 / 7` passing + Vite bundle cleanly built.
+- **Live End-to-End SAM + DynamoDB Local Walkthrough:** Verified empty workspace startup, two-volunteer phone flow (`1366×768` desktop + `390×844` mobile), genuine UTC 1-minute expiry & missed check-in transitions, CSV/receipt code secrecy, and data survival across a real SAM Local server restart. See also baseline concurrency records in [evidence/VERIFICATION.md](file:///D:/Last_Bundle_Tech_Sparks/Last_Bundle_Pilot/evidence/VERIFICATION.md).
+- **Synthetic Data Boundary:** All demo bundles (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`), shelters, and volunteer names are synthetic; no live NGO field partnerships or real recipient PII are claimed.
