@@ -30,13 +30,13 @@ final class Workflow {
         "Disaster Relief Kits"
     );
 
-    record BundleMeta(String id, String category, String itemName, int quantity, String unit, String pickup, int defaultCutoffMinutes, String neededBy) {}
+    record BundleMeta(String id, String category, String itemName, int quantity, String unit, String pickup, int defaultCutoffMinutes, String neededBy, Double latitude, Double longitude) {}
     record BackupVolunteer(String id, String label, int demoEtaMinutes, boolean available) {}
 
     static final List<BundleMeta> BUNDLES = List.of(
-        new BundleMeta("BLANKET-001", "Winter Essentials", "Blanket Bundle", 12, "blankets", "Winter Drive Desk", 14, null),
-        new BundleMeta("BLANKET-002", "Clothing Kits", "Insulated Winter Jackets", 10, "winter jackets", "East Warming Center", 14, "Maple Night Shelter"),
-        new BundleMeta("BLANKET-003", "Disaster Relief Kits", "Cold-Weather Winter Kit", 15, "winter kits", "South Transit Hub", 14, "Harbor Shelter")
+        new BundleMeta("BLANKET-001", "Winter Essentials", "Blanket Bundle", 12, "blankets", "Winter Drive Desk", 14, null, 13.0827, 80.2707),
+        new BundleMeta("BLANKET-002", "Clothing Kits", "Insulated Winter Jackets", 10, "winter jackets", "East Warming Center", 14, "Maple Night Shelter", 13.0878, 80.2785),
+        new BundleMeta("BLANKET-003", "Disaster Relief Kits", "Cold-Weather Winter Kit", 15, "winter kits", "South Transit Hub", 14, "Harbor Shelter", 13.0674, 80.2376)
     );
 
     static final List<BackupVolunteer> BACKUPS = List.of(
@@ -68,6 +68,8 @@ final class Workflow {
         Integer quantity,
         String unit,
         String pickup,
+        Double latitude,
+        Double longitude,
         Integer defaultCutoffMinutes,
         List<String> catalogIds,
         String neededBy,
@@ -85,16 +87,16 @@ final class Workflow {
         State(long revision, Status status, String volunteer, long deadline,
               String activeHash, String revokedHash, List<Event> events) {
             this(revision, status, volunteer, deadline, activeHash, revokedHash, events, 0L,
-                null, null, null, null, null, null, null, null, null, 0L, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, 0L, null, null, null);
         }
         State(long revision, Status status, String volunteer, long deadline,
               String activeHash, String revokedHash, List<Event> events, long cutoffAt) {
             this(revision, status, volunteer, deadline, activeHash, revokedHash, events, cutoffAt,
-                null, null, null, null, null, null, null, null, null, 0L, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, 0L, null, null, null);
         }
         static State empty() {
             return new State(0, Status.OPEN, "-", 0, "-", "-", List.of(), 0L,
-                null, null, null, null, null, null, null, null, null, 0L, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, 0L, null, null, null);
         }
         State transition(Status next, String holder, long expires, String codeHash, String oldHash,
                          Event newEvent, long nextCutoffAt, String nextOfferVol, long nextOfferExpires,
@@ -103,7 +105,7 @@ final class Workflow {
             if (newEvent != null) log.add(newEvent);
             return new State(
                 revision + 1, next, holder, expires, codeHash, oldHash, log, nextCutoffAt,
-                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds,
+                category, itemName, quantity, unit, pickup, latitude, longitude, defaultCutoffMinutes, catalogIds,
                 neededBy, nextOfferVol, nextOfferExpires, nextOfferOutcome, nextOfferReason, unavailableBackups
             );
         }
@@ -117,7 +119,7 @@ final class Workflow {
         State resetMetaPreserved() {
             return new State(
                 revision + 1, Status.OPEN, "-", 0, "-", "-", List.of(), 0L,
-                category, itemName, quantity, unit, pickup, defaultCutoffMinutes, catalogIds,
+                category, itemName, quantity, unit, pickup, latitude, longitude, defaultCutoffMinutes, catalogIds,
                 neededBy, null, 0L, null, null, unavailableBackups
             );
         }
@@ -179,8 +181,10 @@ final class Workflow {
         String defaultPickup = builtin != null ? builtin.pickup() : "Winter Drive Desk";
         int defaultCutoff = builtin != null ? builtin.defaultCutoffMinutes() : DEFAULT_CUTOFF_MINUTES;
         String defaultNeededBy = builtin != null ? builtin.neededBy() : null;
+        Double defaultLatitude = builtin != null ? builtin.latitude() : null;
+        Double defaultLongitude = builtin != null ? builtin.longitude() : null;
         if (s == null) {
-            return new BundleMeta(bundleId, defaultCategory, defaultItem, defaultQty, defaultUnit, defaultPickup, defaultCutoff, defaultNeededBy);
+            return new BundleMeta(bundleId, defaultCategory, defaultItem, defaultQty, defaultUnit, defaultPickup, defaultCutoff, defaultNeededBy, defaultLatitude, defaultLongitude);
         }
         String resolvedNeededBy = (s.neededBy() != null && !s.neededBy().isBlank()) ? s.neededBy() : defaultNeededBy;
         return new BundleMeta(
@@ -191,7 +195,9 @@ final class Workflow {
             s.unit() != null && !s.unit().isBlank() ? s.unit() : defaultUnit,
             s.pickup() != null && !s.pickup().isBlank() ? s.pickup() : defaultPickup,
             s.defaultCutoffMinutes() != null && s.defaultCutoffMinutes() > 0 ? s.defaultCutoffMinutes() : defaultCutoff,
-            resolvedNeededBy
+            resolvedNeededBy,
+            s.latitude() != null ? s.latitude() : defaultLatitude,
+            s.longitude() != null ? s.longitude() : defaultLongitude
         );
     }
 
@@ -262,7 +268,7 @@ final class Workflow {
             else set.add(backup.id());
             var updated = new State(
                 roster.revision() + 1, Status.OPEN, "-", 0L, "-", "-", List.of(), 0L,
-                null, null, null, null, null, null, List.of(),
+                null, null, null, null, null, null, null, null, List.of(),
                 null, null, 0L, null, null, List.copyOf(set)
             );
             if (store.replace(ROSTER_KEY, roster.revision(), updated)) {
@@ -436,6 +442,8 @@ final class Workflow {
         s.put("blankets", meta.quantity());
         s.put("unit", meta.unit());
         s.put("pickup", meta.pickup());
+        boolean exactPinVisible = "CLAIMED".equals(effectiveStatus) || "CHECKED_IN".equals(effectiveStatus);
+        Coordinates.putView(s, meta.latitude(), meta.longitude(), exactPinVisible);
         s.put("neededBy", meta.neededBy());
         s.put("defaultCutoffMinutes", meta.defaultCutoffMinutes());
         s.put("status", effectiveStatus);
@@ -587,6 +595,10 @@ final class Workflow {
     }
 
     Result createPickup(String category, String itemName, Integer quantity, String unit, String pickupLocation, Integer cutoffMinutes, String neededBy) {
+        return createPickup(category, itemName, quantity, unit, pickupLocation, cutoffMinutes, neededBy, null, null);
+    }
+
+    Result createPickup(String category, String itemName, Integer quantity, String unit, String pickupLocation, Integer cutoffMinutes, String neededBy, Double latitude, Double longitude) {
         long now = clock.millis();
         String cat = category == null ? "" : category.trim();
         if (!CATEGORIES.contains(cat)) {
@@ -614,6 +626,9 @@ final class Workflow {
                 return new Result(400, "INVALID_NEEDED_BY", null, null, null, now, null);
             }
         }
+        if (!Coordinates.isValidPair(latitude, longitude)) {
+            return new Result(400, "INVALID_COORDINATES", null, null, null, now, null);
+        }
         int cutoff = cutoffMinutes == null ? DEFAULT_CUTOFF_MINUTES : cutoffMinutes;
         if (cutoff < 1 || cutoff > 120) {
             return new Result(400, "INVALID_CUTOFF_MINUTES", null, null, null, now, null);
@@ -628,7 +643,7 @@ final class Workflow {
 
             var initial = new State(
                 1L, Status.OPEN, "-", 0L, "-", "-", List.of(), now + cutoff * 60_000L,
-                cat, item, quantity, normUnit, normPickup, cutoff, List.of(),
+                cat, item, quantity, normUnit, normPickup, latitude, longitude, cutoff, List.of(),
                 normNeededBy, null, 0L, null, null, List.of()
             );
             if (!store.replace(bundleId, 0L, initial)) continue;
@@ -637,7 +652,7 @@ final class Workflow {
             nextCatalogIds.add(bundleId);
             var nextCatalog = new State(
                 catalogState.revision() + 1, Status.OPEN, "-", 0L, "-", "-", List.of(), 0L,
-                null, null, null, null, null, null, nextCatalogIds,
+                null, null, null, null, null, null, null, null, nextCatalogIds,
                 null, null, 0L, null, null, List.of()
             );
             if (store.replace(CATALOG_KEY, catalogState.revision(), nextCatalog)) {

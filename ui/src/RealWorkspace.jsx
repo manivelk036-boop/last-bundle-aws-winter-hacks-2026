@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import './workspace.css';
 import {
   AID_CATEGORIES,
@@ -40,6 +40,26 @@ import {
   validateWorkspaceBackup,
   verifyPasscode,
 } from './workspace.js';
+// Leaflet is heavy; load the map components (and Leaflet) on demand so the
+// landing page bundle stays light.
+const DeskMap = lazy(() => import('./PickupMap.jsx').then((m) => ({ default: m.DeskMap })));
+const PinPicker = lazy(() => import('./PickupMap.jsx').then((m) => ({ default: m.PinPicker })));
+const VolunteerPickupMap = lazy(() => import('./PickupMap.jsx').then((m) => ({ default: m.VolunteerPickupMap })));
+const MapFallback = () => <p className="rw-map-note">Map load aagudhu…</p>;
+import {
+  approximateDistanceKm,
+  formatDistance,
+  haversineKm,
+  pickupCoordinates,
+} from './geo.js';
+import {
+  API_STATUS,
+  checkApiHealth,
+  describeApiStatus,
+  loadApiConfig,
+  saveApiConfig,
+  syncPickupsToApi,
+} from './api.js';
 
 const STATUS_LABELS = {
   READY: 'Ready · Volunteer thevai',
@@ -148,6 +168,17 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
   const [filters, setFilters] = useState({ query: '', status: 'ALL', category: 'ALL', sort: 'deadline' });
   const [shiftForm, setShiftForm] = useState({ title: '', role: 'Packing', date: '', start: '10:00', end: '13:00', locationArea: '', slots: 2, volunteerId: '' });
   const [shiftAssign, setShiftAssign] = useState({});
+  const [showDeskMap, setShowDeskMap] = useState(true);
+  const [selectedPickupId, setSelectedPickupId] = useState('');
+  const [myLocation, setMyLocation] = useState(null);
+  const [locationMessage, setLocationMessage] = useState('');
+  const [apiForm, setApiForm] = useState(() => loadApiConfig());
+  const [apiStatus, setApiStatus] = useState(
+    () => (loadApiConfig().baseUrl ? API_STATUS.CONFIGURED : API_STATUS.LOCAL),
+  );
+  const [apiBusy, setApiBusy] = useState(false);
+  const [apiMessage, setApiMessage] = useState('');
+  const [lastSyncAt, setLastSyncAt] = useState(null);
   const backupInputRef = useRef(null);
   const pickupFormRef = useRef(null);
   const itemInputRef = useRef(null);
@@ -167,6 +198,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     instructions: '',
     neededBy: '',
     deadlineAt: defaultDeadline,
+    latitude: '',
+    longitude: '',
   });
 
   useEffect(() => {
@@ -275,6 +308,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     if (apply(result, `Pickup create aayiduchu: ${pickupForm.itemName.trim()}. Exact address private-ah irukum, accept pannina volunteer-ku mattum theriyum.`)) {
       setPickupForm((form) => ({
         ...form, itemName: '', areaHint: '', pickupAddress: '', instructions: '', neededBy: '',
+        latitude: '', longitude: '',
       }));
     }
   }
@@ -282,6 +316,36 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
   function focusPickupForm() {
     pickupFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     window.setTimeout(() => itemInputRef.current?.focus(), 350);
+  }
+
+  function requestMyLocation() {
+    if (!navigator.geolocation) {
+      setLocationMessage('Indha browser-la location illa — distance kaata mudiyaadhu, map area paarunga.');
+      return;
+    }
+    setLocationMessage('Location edukkuren…');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setMyLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setLocationMessage('Location ready — distance approximate area-ku dhaan (privacy).');
+      },
+      () => {
+        setMyLocation(null);
+        setLocationMessage('Location permission kedakala — distance hide panniten. Map-la area paarunga.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
+  function selectPickupFromMap(pickupId) {
+    setSelectedPickupId(pickupId);
+    window.setTimeout(() => {
+      document.getElementById(`pickup-${pickupId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
   }
 
   function handleOffer(pickup) {
@@ -362,6 +426,68 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
     }
   }
 
+  function persistApiForm() {
+    const saved = saveApiConfig(apiForm);
+    if (!saved.ok) {
+      setApiMessage(saved.error);
+      return null;
+    }
+    setApiForm({ baseUrl: saved.baseUrl, token: saved.token });
+    return saved;
+  }
+
+  function handleSaveApiConfig() {
+    const saved = persistApiForm();
+    if (!saved) return;
+    setApiStatus(saved.baseUrl ? API_STATUS.CONFIGURED : API_STATUS.LOCAL);
+    setApiMessage(saved.baseUrl
+      ? 'API URL save aayiduchu. Test connection panni confirm pannunga.'
+      : 'API URL clear aayiduchu — local mode. Data indha device-laye irukum.');
+  }
+
+  async function handleTestApi() {
+    const saved = persistApiForm();
+    if (!saved) return;
+    if (!saved.baseUrl) {
+      setApiStatus(API_STATUS.LOCAL);
+      setApiMessage('API URL podunga first — illana local mode dhaan.');
+      return;
+    }
+    setApiBusy(true);
+    setApiStatus(API_STATUS.CHECKING);
+    const result = await checkApiHealth(saved.baseUrl);
+    setApiBusy(false);
+    setApiStatus(result.status);
+    setApiMessage(result.ok
+      ? `Backend connected${result.service ? ` (${result.service})` : ''}. Sync panna ready.`
+      : result.error);
+  }
+
+  async function handleSyncPickups() {
+    const saved = persistApiForm();
+    if (!saved) return;
+    if (!saved.baseUrl) {
+      setApiStatus(API_STATUS.LOCAL);
+      setApiMessage('API URL podunga first — illana local mode dhaan.');
+      return;
+    }
+    if (!window.confirm(
+      `${state.pickups.length} pickups unga backend-ku (${saved.baseUrl}) sync aagum. `
+      + 'Exact address + exact map pin-um pogum — idhu unga sondha backend dhaan-nu confirm pannunga.',
+    )) return;
+    setApiBusy(true);
+    setApiStatus(API_STATUS.CHECKING);
+    const result = await syncPickupsToApi(saved.baseUrl, state.pickups, { token: saved.token });
+    setApiBusy(false);
+    setApiStatus(result.status);
+    if (result.ok) {
+      setLastSyncAt(result.syncedAt);
+      setApiMessage(`${result.syncedCount} pickups sync aayiduchu. Server redacted view dhaan thirumba anupum (exact address illa).`);
+    } else {
+      setApiMessage(result.error);
+    }
+  }
+
   if (!state.workspace) {
     return (
       <div className="rw-shell">
@@ -423,26 +549,6 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 required
               />
             </label>
-    
-        {checkInDue.length > 0 && tab === 'coordinator' && (
-          <section className="rw-atrisk" aria-label="Check-in due">
-            <div className="rw-atrisk-head"><h2><ClockIcon /> Check-in time mudinjiduchu</h2><span>Volunteer vandhaangala?</span></div>
-            <ul>
-              {checkInDue.map((pickup) => (
-                <li key={pickup.id}>
-                  <div className="rw-atrisk-info"><strong>{pickup.itemName}</strong>
-                    <span>{volunteerName(pickup.assignedVolunteerId)} · {pickup.countdownLabel}</span></div>
-                  <div className="rw-actions">
-                    <button type="button" className="rw-btn rw-btn-primary rw-btn-small"
-                      onClick={() => apply(markMissedCheckIn(state, pickup.id), 'Missed check-in mark aayiduchu. Old code revoke — backup offer anupunga.')}>
-                      Volunteer varala — backup ready pannu
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
             <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">
@@ -505,6 +611,9 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
         </div>
         <div className="rw-topbar-actions">
           <span className="rw-mode-pill">Real workspace</span>
+          <span className={`rw-api-chip is-${apiStatus}`} title={describeApiStatus(apiStatus, apiForm.baseUrl).detail}>
+            {describeApiStatus(apiStatus, apiForm.baseUrl).label}
+          </span>
           <button type="button" className="rw-btn rw-btn-ghost" onClick={onOpenDemo}>Demo mode</button>
           <button type="button" className="rw-btn rw-btn-ghost" onClick={onBackToLanding}>Home</button>
         </div>
@@ -568,6 +677,26 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
           </section>
         )}
 
+        {checkInDue.length > 0 && tab === 'coordinator' && (
+          <section className="rw-atrisk" aria-label="Check-in due">
+            <div className="rw-atrisk-head"><h2><ClockIcon /> Check-in time mudinjiduchu</h2><span>Volunteer vandhaangala?</span></div>
+            <ul>
+              {checkInDue.map((pickup) => (
+                <li key={pickup.id}>
+                  <div className="rw-atrisk-info"><strong>{pickup.itemName}</strong>
+                    <span>{volunteerName(pickup.assignedVolunteerId)} · {pickup.countdownLabel}</span></div>
+                  <div className="rw-actions">
+                    <button type="button" className="rw-btn rw-btn-primary rw-btn-small"
+                      onClick={() => apply(markMissedCheckIn(state, pickup.id), 'Missed check-in mark aayiduchu. Old code revoke — backup offer anupunga.')}>
+                      Volunteer varala — backup ready pannu
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
 
         <div className="rw-tabs" role="tablist" aria-label="Desk view">
@@ -604,6 +733,14 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
             {state.volunteers.length === 0 && (
               <p className="rw-empty">Roster empty. Coordinator desk-la first volunteer add pannunga.</p>
             )}
+            {actingVolunteer && (
+              <div className="rw-actions">
+                <button type="button" className="rw-btn rw-btn-small" onClick={requestMyLocation}>
+                  <PinIcon /> En location-la irundhu distance paaka
+                </button>
+                {locationMessage && <span className="rw-muted">{locationMessage}</span>}
+              </div>
+            )}
             {actingVolunteer && myOffers.length === 0 && myAccepted.length === 0 && (
               <p className="rw-empty">{actingVolunteer.name}-ku ippo offer edhuvum illa. Coordinator offer anupina inga theriyum.</p>
             )}
@@ -620,6 +757,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} /></div>
                   {view.neededBy && <p>Needed by: {view.neededBy}</p>}
                   <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(view.deadlineAt)}</p>
+                  {myLocation && approximateDistanceKm(myLocation, pickup) !== null && (
+                    <p><span className="rw-distance"><PinIcon /> Unga idathula irundhu {formatDistance(approximateDistanceKm(myLocation, pickup), { approximate: true })} (approx area)</span></p>
+                  )}
+                  <Suspense fallback={<MapFallback />}><VolunteerPickupMap pickup={pickup} accepted={false} /></Suspense>
                   <div className="rw-actions">
                     <button type="button" className="rw-btn rw-btn-primary" onClick={() => handleRespond(pickup, true)}>
                       Accept pannuren
@@ -642,12 +783,41 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} /></div>
                 {pickup.instructions && <p>Instructions: {pickup.instructions}</p>}
                 <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
+                {myLocation && pickupCoordinates(pickup) && (
+                  <p><span className="rw-distance"><PinIcon /> Unga idathula irundhu {formatDistance(haversineKm(myLocation, pickupCoordinates(pickup)), { approximate: true })}</span></p>
+                )}
+                <Suspense fallback={<MapFallback />}><VolunteerPickupMap pickup={pickup} accepted /></Suspense>
                 <p className="rw-code">Pickup code: <strong>{pickup.activeCode}</strong></p>
                 <p className="rw-muted">Handoff apo coordinator kitta indha code sollunga. Vera yaarkittayum share pannadhinga.</p>
               </article>
             ))}
           </section>
         ) : (
+          <>
+          <section className="rw-card" aria-label="Pickup map desk">
+            <div className="rw-section-head">
+              <h2><PinIcon /> Pickup map</h2>
+              <button type="button" className="rw-btn rw-btn-small" onClick={() => setShowDeskMap(!showDeskMap)}>
+                {showDeskMap ? 'Map hide pannu' : 'Map kaatu'}
+              </button>
+            </div>
+            <p className="rw-muted">
+              Ella pickups-um status colour-la. At-risk pin-ku red ring. Pin click panna
+              andha pickup card open aagum. Exact pin coordinator-ku mattum — volunteer-ku
+              accept pannina dhaan.
+            </p>
+            {showDeskMap && (
+              <Suspense fallback={<MapFallback />}>
+              <DeskMap
+                pickups={state.pickups}
+                atRiskIds={atRisk.map((pickup) => pickup.id)}
+                selectedId={selectedPickupId}
+                onSelect={selectPickupFromMap}
+                statusLabels={STATUS_LABELS}
+              />
+              </Suspense>
+            )}
+          </section>
           <div className="rw-grid">
             <div className="rw-col">
               <section className="rw-card" ref={pickupFormRef}>
@@ -710,6 +880,13 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                       required
                     />
                   </label>
+                  <Suspense fallback={<MapFallback />}>
+                    <PinPicker
+                      latitude={pickupForm.latitude}
+                      longitude={pickupForm.longitude}
+                      onChange={({ latitude, longitude }) => setPickupForm((form) => ({ ...form, latitude, longitude }))}
+                    />
+                  </Suspense>
                   <label>
                     Instructions (optional)
                     <input
@@ -923,6 +1100,60 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 )}
               </section>
 
+              <section className="rw-card">
+                <h2>Backend sync (optional)</h2>
+                <p className="rw-muted">
+                  Default local mode — data indha device-laye. Unga backend ready-na API URL
+                  podunga, pickups sync pannalam. Status: {' '}
+                  <span className={`rw-api-chip is-${apiStatus}`}>
+                    {describeApiStatus(apiStatus, apiForm.baseUrl).label}
+                  </span>
+                </p>
+                <p className="rw-muted">{describeApiStatus(apiStatus, apiForm.baseUrl).detail}</p>
+                <div className="rw-form">
+                  <label>
+                    API base URL
+                    <input
+                      value={apiForm.baseUrl}
+                      onChange={(e) => setApiForm({ ...apiForm, baseUrl: e.target.value })}
+                      placeholder="https://your-api.example.com"
+                      inputMode="url" autoComplete="off"
+                    />
+                  </label>
+                  <label>
+                    Sync token (backend-la set pannirundha mattum)
+                    <input
+                      type="password" value={apiForm.token}
+                      onChange={(e) => setApiForm({ ...apiForm, token: e.target.value })}
+                      placeholder="X-Workspace-Token" autoComplete="off"
+                    />
+                  </label>
+                </div>
+                <div className="rw-actions">
+                  <button type="button" className="rw-btn" disabled={apiBusy} onClick={handleSaveApiConfig}>
+                    Save pannu
+                  </button>
+                  <button type="button" className="rw-btn" disabled={apiBusy} onClick={handleTestApi}>
+                    Test connection
+                  </button>
+                  <button
+                    type="button" className="rw-btn rw-btn-primary"
+                    disabled={apiBusy || !apiForm.baseUrl.trim()}
+                    onClick={handleSyncPickups}
+                  >
+                    Sync now ({state.pickups.length} pickups)
+                  </button>
+                </div>
+                {apiMessage && <p className="rw-map-note" role="status">{apiMessage}</p>}
+                {lastSyncAt && (
+                  <p className="rw-map-note">Last sync: {formatDeadline(lastSyncAt)}</p>
+                )}
+                <p className="rw-map-note">
+                  Sync panna exact address + pin unga backend-ku pogum; server thirumba
+                  anupuradhu redacted view dhaan. Backend illanaalum ellaame local-la work aagum.
+                </p>
+              </section>
+
               <section className="rw-card rw-proof">
                 <h2><CheckIcon /> Proof pack</h2>
                 <p className="rw-muted">
@@ -994,7 +1225,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   : visiblePickups.map((pickup) => (
                   <article
                     key={pickup.id}
-                    className={`rw-pickup is-urgency-${pickupUrgency(pickup, now).level} ${pickup.status === PICKUP_STATUS.NEEDS_ATTENTION ? 'is-attention' : ''}`}
+                    id={`pickup-${pickup.id}`}
+                    className={`rw-pickup is-urgency-${pickupUrgency(pickup, now).level} ${pickup.status === PICKUP_STATUS.NEEDS_ATTENTION ? 'is-attention' : ''} ${selectedPickupId === pickup.id ? 'is-selected' : ''}`}
                   >
                     <div className="rw-pickup-head">
                       <strong>{pickup.itemName}</strong>
@@ -1004,7 +1236,12 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                     </div>
                     <p>{pickup.quantity} {pickup.unit} · {pickup.category}</p>
                     <p className="rw-meta"><PinIcon /> Area: {pickup.areaHint}</p>
-                    <div className="rw-chip-row"><PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} /></div>
+                    <div className="rw-chip-row">
+                      <PrivacyShield pickup={pickup} /><CountdownChip pickup={pickup} now={now} />
+                      {pickupCoordinates(pickup) && (
+                        <span className="rw-distance"><PinIcon /> Map pin set · volunteer-ku approx area dhaan</span>
+                      )}
+                    </div>
                     {pickup.neededBy && <p>Needed by: {pickup.neededBy}</p>}
                     <p className="rw-meta"><ClockIcon /> Deadline: {formatDeadline(pickup.deadlineAt)}</p>
                     {pickup.status === PICKUP_STATUS.AWAITING_ACCEPTANCE && (
@@ -1116,12 +1353,14 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
               )}
             </section>
           </div>
+          </>
         )}
 
         <footer className="rw-footer">
           <p>
-            Data indha device-laye save aagudhu. Vera phone-la use panna AWS deploy + login
-            (next phase) thevai. Demo mode synthetic data mattum — unga real pickups touch aagadhu.
+            Data indha device-laye save aagudhu; backend sync configure pannina pickups
+            unga API-kum pogum. Multi-device login (Cognito) next phase. Demo mode synthetic
+            data mattum — unga real pickups touch aagadhu.
           </p>
           <button type="button" className="rw-btn rw-btn-danger-ghost" onClick={resetWorkspace}>
             Workspace reset / delete

@@ -475,3 +475,62 @@ test('checkInDuePickups lists only accepted pickups past deadline, most overdue 
   // Exactly at the deadline counts as due.
   assert.deepEqual(checkInDuePickups(state, NOW - 30 * 60000).map((p) => p.id), ['pickup-late']);
 });
+
+test('pickup map pin is optional, must be a valid pair, and stays private pre-accept', () => {
+  const state = seededState();
+  const base = {
+    category: 'Winter Essentials', itemName: 'Jackets', quantity: 5, unit: 'jackets',
+    areaHint: 'East zone', pickupAddress: '9, Lake Road, East Zone', deadlineAt: NOW + 1000,
+  };
+  // No pin: fine, stored as nulls.
+  const noPin = createPickup(state, base, 'p-nopin', NOW);
+  assert.equal(noPin.ok, true);
+  assert.equal(noPin.pickup.latitude, null);
+  assert.equal(noPin.pickup.longitude, null);
+  // Half a pin or an out-of-range pin: rejected.
+  assert.equal(createPickup(state, { ...base, latitude: 13.0827 }, 'p-half').ok, false);
+  assert.equal(createPickup(state, { ...base, longitude: 80.2707 }, 'p-half2').ok, false);
+  assert.equal(createPickup(state, { ...base, latitude: 91, longitude: 80.2707 }, 'p-bad').ok, false);
+  assert.equal(createPickup(state, { ...base, latitude: 'north', longitude: 80.2707 }, 'p-bad2').ok, false);
+  // Valid pin (numeric strings from the form work too).
+  const pinned = createPickup(
+    state, { ...base, latitude: '13.0827', longitude: '80.2707' }, 'p-pin', NOW,
+  );
+  assert.equal(pinned.ok, true);
+  assert.equal(pinned.pickup.latitude, 13.0827);
+  assert.equal(pinned.pickup.longitude, 80.2707);
+
+  // Volunteer offer view: approximate area only, exact pin structurally null.
+  const view = volunteerOfferView(pinned.pickup);
+  assert.equal(view.exactLocationVisible, false);
+  assert.equal(view.latitude, null);
+  assert.equal(view.longitude, null);
+  assert.ok(view.approximateLocation);
+  assert.notEqual(view.approximateLocation.latitude, 13.0827);
+  assert.ok(view.approximateLocation.radiusMeters >= 500);
+
+  // WhatsApp share: no exact coordinates, no address, no code.
+  const message = pickupShareMessage(state.workspace, pinned.pickup, 'https://example.org/#app');
+  assert.ok(!message.includes('13.0827'));
+  assert.ok(!message.includes('80.2707'));
+  assert.ok(!message.includes('9, Lake Road'));
+  assert.ok(message.includes('East zone'));
+});
+
+test('stored pickups without pins stay compatible; invalid stored pins are dropped', () => {
+  const state = seededState();
+  const legacy = JSON.parse(JSON.stringify(state));
+  delete legacy.pickups[0].latitude;
+  delete legacy.pickups[0].longitude;
+  const restoredLegacy = parseStoredState(JSON.stringify(legacy));
+  assert.equal(restoredLegacy.pickups.length, 1);
+  assert.equal(restoredLegacy.pickups[0].latitude, null);
+
+  const corrupted = JSON.parse(JSON.stringify(state));
+  corrupted.pickups[0].latitude = 999;
+  corrupted.pickups[0].longitude = 80.2707;
+  const restoredCorrupted = parseStoredState(JSON.stringify(corrupted));
+  assert.equal(restoredCorrupted.pickups.length, 1);
+  assert.equal(restoredCorrupted.pickups[0].latitude, null);
+  assert.equal(restoredCorrupted.pickups[0].longitude, null);
+});

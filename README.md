@@ -20,9 +20,9 @@ Winter mutual-aid drives fail most often in the final hour before shelter closin
 ---
 
 ## Key Features
-1. **Need-to-Know Address Redaction & Reveal Auditing**
-   - Unassigned and pending offers return `addressVisible: false` and `pickupAddress: null` from the Lambda API.
-   - Accepting an offer (`POST /api/pilot/volunteer/pickups/{id}/accept`) reveals the address and instructions only to the assigned volunteer and writes an immutable `ADDRESS_REVEALED` event to the DynamoDB audit log. Completed or missed pickups clear volunteer address visibility again.
+1. **Need-to-Know Address + Map Pin Redaction & Reveal Auditing**
+   - Unassigned and pending offers return `addressVisible: false` and `pickupAddress: null` from the Lambda API. The exact map pin is gated identically: `latitude`/`longitude` are `null` pre-accept, and the map instead gets an `approximate` area (point snapped to a ~0.005° grid + `radiusMeters: 500`, `coordinatesApproximate: true`) to draw as a circle.
+   - Accepting an offer (`POST /api/pilot/volunteer/pickups/{id}/accept`) reveals the address, exact pin, and instructions only to the assigned volunteer and writes an immutable `ADDRESS_REVEALED` event to the DynamoDB audit log. Completed or missed pickups clear volunteer address/pin visibility again. Exact coordinates never appear in CSV, share text, or receipts. See [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
 2. **Atomic Single-Handoff Verification (`200` vs `409`)**
    - Every transition uses a DynamoDB conditional `PutItem` (`attribute_not_exists(id)` or `rev = :prior`).
    - Re-offering a missed pickup atomically stores a revoked hash (`409 STALE_CODE`). Racing the active code twice writes exactly **one `200 COMPLETED`** (`1 / 1`) and rejects the duplicate with **`409 ALREADY_COMPLETED`**.
@@ -62,6 +62,7 @@ scripted winter demo kept separate and clearly labelled:
 - **Volunteer Shifts**: Create packing/delivery/shelter shifts with role,
   date/time, area, and slots; assign/unassign roster volunteers and
   complete, cancel, or reopen shifts — persisted with the workspace.
+- **Map with privacy shield**: Pickups can carry a map pin; volunteers see an approximate-area circle before accepting and the exact pin (with directions) only after. The backend sync endpoints (`GET /api/health`, `POST`/`GET /api/workspace/pickups`) store the workspace list server-side and only ever return the redacted view — see [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
 - **Live deadline desk**: Countdown chips tick every 30 seconds, overdue
   and at-risk pickups highlight automatically, and accepted pickups past
   their check-in deadline surface a "Volunteer varala" prompt to mark the
@@ -82,8 +83,10 @@ scripted winter demo kept separate and clearly labelled:
 
 **Honest boundary:** Phase 1 persists workspace data in the browser's
 `localStorage` on one device, so it works today with no account and no
-server. It is **not** yet a live multi-device deployment and no real NGO
-partnership is claimed. The next phase — AWS deployment (with the owner's
+server. The workspace-sync API now exists on the backend, but it has no
+per-NGO identity yet (optional shared `WORKSPACE_SYNC_TOKEN` stopgap), so
+this is **not** yet a live multi-device deployment, nothing is deployed
+to AWS, and no real NGO partnership is claimed. The next phase — AWS deployment (with the owner's
 approval), Amazon Cognito logins with per-NGO workspaces, and
 EventBridge/SNS notifications — is documented in
 [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md) and reuses
@@ -117,7 +120,8 @@ npm run dev -- --port 5178
 
 ## AWS Architecture (Free Tier Ready)
 - **Frontend Hosting**: **AWS Amplify Hosting or Amazon S3 + CloudFront** serving the React 19 + Vite build over HTTPS.
-- **API & Compute**: **Amazon API Gateway** (`/api/*`) + **AWS Lambda (Java 17)** running `Handler::handleRequest`.
+- **API & Compute**: **Amazon API Gateway** (`/api/{proxy+}`) + **AWS Lambda (Java 17)** running `Handler::handleRequest` — pilot/coordinator/volunteer routes, demo routes, `GET /api/health`, and workspace sync (`/api/workspace/pickups`). Route reference: [docs/API.md](docs/API.md); map privacy + sync contract: [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
+- **Map privacy**: `Coordinates` snaps pre-accept pins to a ~0.005° approximate grid (circle, not a pin); exact coordinates share the exact-address gate and the `ADDRESS_REVEALED` audit. Workspace sync stores exact details via the same DynamoDB raw-row conditional-write pattern (`WORKSPACE#PICKUPS`) and only returns redacted views.
 - **Database**: **Amazon DynamoDB (`PAY_PER_REQUEST`)** with strongly consistent reads, conditional puts (`rev = :prior`), encryption at rest (`SSESpecification`), and Point-in-Time Recovery (`PointInTimeRecoveryEnabled: true`).
 - **Observability & Alerts**: CloudWatch Logs (30-day retention) + optional SNS/CloudWatch 5XX error alarm in [template.yaml](template.yaml).
 - **Production Scaling Roadmap**: Multi-NGO tenant isolation with **Amazon Cognito** (`ngo-admin`, `coordinator`, `volunteer`) and **EventBridge + SNS/SES** alerts documented in [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md).
@@ -185,7 +189,7 @@ Upload `ui/dist` to **AWS Amplify Hosting** or an **S3 + CloudFront** distributi
 ---
 
 ## Test Evidence & Verification
-- **Backend Unit Suite (`mvn.cmd test`):** `16 / 16` passing (`PilotServiceTest`, `ShiftsTest`, `WorkflowTest`) verifying RBAC (`401`/`403`), pre-accept address redaction, `ADDRESS_REVEALED` auditing, missed check-in (`CHECKIN_MISSED`), offer expiry (`EXPIRED`), concurrent verification race (`200 COMPLETED` + `409 ALREADY_COMPLETED`), stale code (`409 STALE_CODE`), volunteer removal conflicts, workspace export/delete, and CSV/shift isolation.
+- **Backend Unit Suite (`mvn.cmd test`):** `16 / 16` passing (`PilotServiceTest`, `ShiftsTest`, `WorkflowTest`) verifying RBAC (`401`/`403`), pre-accept address redaction, `ADDRESS_REVEALED` auditing, missed check-in (`CHECKIN_MISSED`), offer expiry (`EXPIRED`), concurrent verification race (`200 COMPLETED` + `409 ALREADY_COMPLETED`), stale code (`409 STALE_CODE`), volunteer removal conflicts, workspace export/delete, and CSV/shift isolation. New `MapPrivacyTest` (coordinate validation, approximate-pin redaction, health, workspace sync) was added on a machine without JDK/Maven and is **not yet run** — verify with `mvn.cmd test` on Windows before claiming a new total.
 - **UI Tests & Build (`npm.cmd --prefix ui test && npm.cmd --prefix ui run build`):** `7 / 7` passing + Vite bundle cleanly built.
 - **Live End-to-End SAM + DynamoDB Local Walkthrough:** Verified empty workspace startup, two-volunteer phone flow (`1366×768` desktop + `390×844` mobile), genuine UTC 1-minute expiry & missed check-in transitions, CSV/receipt code secrecy, and data survival across a real SAM Local server restart. See also baseline concurrency records in [evidence/VERIFICATION.md](evidence/VERIFICATION.md).
 - **Synthetic Data Boundary:** All demo bundles (`Blanket Bundle`, `Insulated Winter Jackets`, `Cold-Weather Winter Kit`), shelters, and volunteer names are synthetic; no live NGO field partnerships or real recipient PII are claimed.

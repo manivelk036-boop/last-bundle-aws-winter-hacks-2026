@@ -315,3 +315,81 @@
 .rw-lock .rw-card { text-align: left; }
 .rw-lock input { letter-spacing: .35em; text-align: center; font-size: 22px; }
 @media (max-width: 620px) { .rw-filter-row { grid-template-columns: 1fr; } }
+
+/* Maps (Leaflet + OpenStreetMap) */
+.rw-map-field { display: grid; gap: 8px; margin: 4px 0; }
+.rw-map-label { font-weight: 600; font-size: 14px; }
+.rw-map-hint, .rw-map-note { color: var(--muted); font-size: 13.5px; margin: 0; }
+.rw-map-error { color: var(--danger-text); font-size: 13.5px; font-weight: 600; margin: 0; }
+.rw-map {
+  position: relative; z-index: 0; width: 100%; border-radius: 16px;
+  border: 1.5px solid var(--border-strong); overflow: hidden;
+  background: #E8EFE6; font-family: var(--font-sans);
+}
+.rw-map-picker { height: 260px; }
+.rw-map-desk { height: 340px; }
+.rw-map-volunteer { height: 240px; }
+.rw-map .leaflet-control-attribution {
+  font-size: 10px; background: rgba(255, 253, 248, 0.85); color: #4E5E55; padding: 1px 6px;
+}
+.rw-map .leaflet-control-attribution a { color: #14442D; }
+.rw-map .leaflet-popup-content { font-family: var(--font-sans); font-size: 14px; line-height: 1.45; }
+.rw-map-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.rw-map-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.rw-map-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.rw-legend-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #FFFDF8; box-shadow: 0 0 0 1px var(--border-strong); }
+.rw-legend-ring { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid #DC2626; }
+.rw-pin-wrap { background: transparent; border: 0; }
+.rw-pin {
+  position: relative; display: block; width: 26px; height: 26px; margin: 2px;
+  background: var(--pin, #14442D); border: 2.5px solid #FFFDF8;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  box-shadow: 0 4px 10px rgba(8, 28, 19, 0.35);
+}
+.rw-pin-dot {
+  position: absolute; inset: 0; margin: auto; width: 9px; height: 9px;
+  border-radius: 50%; background: #FFFDF8;
+}
+.rw-pin.is-selected { outline: 3px solid rgba(245, 201, 123, 0.9); outline-offset: 1px; }
+.rw-pin.is-atrisk::after {
+  content: ""; position: absolute; inset: -11px; border-radius: 50%;
+  border: 3px solid rgba(220, 38, 38, 0.85); animation: rw-pin-pulse 1.6s ease-out infinite;
+}
+@keyframes rw-pin-pulse {
+  0% { transform: scale(0.65); opacity: 1; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.rw-approx-dot {
+  display: block; width: 14px; height: 14px; margin: 2px; border-radius: 50%;
+  background: rgba(180, 83, 9, 0.55); border: 2.5px solid #B45309;
+}
+.rw-directions { text-decoration: none; justify-self: start; }
+.rw-pickup.is-selected { outline: 3px solid rgba(245, 201, 123, 0.95); outline-offset: 2px; }
+.rw-distance {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700;
+  border-radius: 999px; padding: 5px 11px; border: 1px solid var(--border-strong);
+  background: var(--surface-alt); color: var(--muted);
+}
+@media (max-width: 520px) {
+  .rw-map-desk { height: 290px; }
+  .rw-map-picker { height: 230px; }
+  .rw-map-volunteer { height: 220px; }
+  .rw-map-controls .rw-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-pin.is-atrisk::after { animation: none; }
+}
+
+/* Backend sync status */
+.rw-api-chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700;
+  border-radius: 999px; padding: 5px 11px; border: 1px solid var(--border-strong);
+  background: var(--surface-alt); color: var(--muted); white-space: nowrap;
+}
+.rw-api-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rw-api-chip.is-connected { background: var(--forest-bg); color: var(--forest-text); border-color: var(--forest-border); }
+.rw-api-chip.is-offline { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-border); }
+.rw-api-chip.is-checking, .rw-api-chip.is-configured { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-border); }
+.rw-topbar .rw-api-chip { background: rgba(250, 246, 238, 0.12); color: #FAF6EE; border-color: rgba(250, 246, 238, 0.35); }
+.rw-topbar .rw-api-chip.is-connected { color: #A7E8C3; border-color: rgba(167, 232, 195, 0.6); }
+.rw-topbar .rw-api-chip.is-offline { color: #FCA5A5; border-color: rgba(252, 165, 165, 0.6); }

@@ -13,7 +13,7 @@ Tonight, a winter shelter is waiting for thermal blankets and coats before closi
 
 ### What Last Bundle Does
 The submission is the real working app, not a separate demo build:
-1. **Real NGO Workspace (`#app`)**: 1-minute onboarding (organisation, coordinator, city), unlimited volunteer roster with WhatsApp invites, real pickup creation across 8 aid categories, privacy shield (area hint only until acceptance; every reveal audited as `ADDRESS_REVEALED`), live countdown/at-risk desk, missed check-in prompt with one-tap backup and instant old-code revocation (`STALE_CODE`), single handoff verification (`1 / 1`, duplicates blocked), proof pack (receipt + CSV + audit), volunteer shifts, search/filter, optional hashed passcode device lock, and backup export/import with a clear exact-address warning. Tamil + English, phone-first.
+1. **Real NGO Workspace (`#app`)**: 1-minute onboarding (organisation, coordinator, city), unlimited volunteer roster with WhatsApp invites, real pickup creation across 8 aid categories, privacy shield (area hint + approximate map circle only until acceptance; exact address and exact pin unlock on accept, every reveal audited as `ADDRESS_REVEALED`), live countdown/at-risk desk, missed check-in prompt with one-tap backup and instant old-code revocation (`STALE_CODE`), single handoff verification (`1 / 1`, duplicates blocked), proof pack (receipt + CSV + audit), volunteer shifts, search/filter, optional hashed passcode device lock, and backup export/import with a clear exact-address warning. Tamil + English, phone-first.
 2. **AWS Pilot Mode (`#pilot` + `#volunteer`)**: The same safety rules enforced server-side on AWS SAM Java 17 Lambda + API Gateway + DynamoDB conditional writes.
 3. **Instant Winter Demo Mode (`#dispatch`)**: Synthetic-only showcase of missed check-in recovery; never touches real workspace data.
 
@@ -25,7 +25,7 @@ Every pickup state transition is enforced on the backend via **AWS Lambda (Java 
 
 ### Real-World Readiness & Next Steps
 - **Included now:** Real workspace (onboarding, pickups, roster, shifts, lock, backup, filters), RBAC (`401`/`403`) on the pilot API, `ADDRESS_REVEALED` audit trail, volunteer deactivation/removal, secret-free CSV exports, and draft Privacy Policy / Terms ([docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md)).
-- **Honest boundary:** The real workspace persists on one device (`localStorage`) today; it is not yet a live multi-device deployment, and no real NGO partnership is claimed. AWS deployment needs the owner's approval.
+- **Honest boundary:** The real workspace persists on one device (`localStorage`) today, with backend workspace-sync + health endpoints ready (`/api/workspace/pickups`, `/api/health`) but no per-NGO identity yet; it is not yet a live multi-device deployment, nothing is deployed to AWS, and no real NGO partnership is claimed. AWS deployment needs the owner's approval.
 - **Next on AWS ([docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)):** Multi-NGO tenant isolation via Amazon Cognito + event-driven offer/expiry alerts via Amazon EventBridge + SNS/SES.
 
 ---
@@ -38,8 +38,8 @@ Every pickup state transition is enforced on the backend via **AWS Lambda (Java 
 - **0:20 – 0:50 · 1-Minute Onboarding + Pickup (`#app`)**
   > "Create your NGO workspace in one minute — no per-seat charge, unlimited volunteers. Add two volunteers, create a Blanket Bundle pickup: area hint public, exact address behind the privacy shield."
 
-- **0:50 – 1:20 · Privacy Shield + Accept (Volunteer view)**
-  > "The volunteer sees only the area. On accept, the address and one-time code unlock, and ADDRESS_REVEALED is written to the audit trail."
+- **0:50 – 1:20 · Privacy Shield + Map + Accept (Volunteer view)**
+  > "The volunteer sees only the area hint and an approximate circle on the map — no exact pin, no address. On accept, the pin, address and one-time code unlock, and ADDRESS_REVEALED is written to the audit trail."
 
 - **1:20 – 1:55 · Missed Check-In → One-Tap Backup**
   > "Deadline passes, the desk prompts 'Volunteer varala'. One tap offers the backup and revokes the old code instantly. The old code now fails: STALE_CODE."

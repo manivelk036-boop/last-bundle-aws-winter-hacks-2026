@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.*;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -36,6 +37,7 @@ public final class Handler implements RequestStreamHandler {
         static final Workflow APP = new Workflow(STORE, Clock.systemUTC(), CHECK_IN_SEC, OFFER_SEC);
         static final Shifts SHIFTS = new Shifts(STORE, Clock.systemUTC());
         static final PilotService PILOT = new PilotService(STORE, Clock.systemUTC());
+        static final WorkspaceSync WORKSPACE = new WorkspaceSync(STORE);
     }
 
     @Override public void handleRequest(InputStream input, OutputStream output, Context context) throws IOException {
@@ -88,6 +90,18 @@ public final class Handler implements RequestStreamHandler {
     }
 
     static Reply dispatch(String method, String path, String body, Map<String, String> query, Map<String, String> reqHeaders) throws IOException {
+        if ("/api/health".equals(path)) {
+            if (!"GET".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+            var health = new LinkedHashMap<String, Object>();
+            health.put("status", "ok");
+            health.put("service", "last-bundle");
+            health.put("time", Instant.now().toString());
+            health.put("serverTime", System.currentTimeMillis());
+            return new Reply(200, JSON.writeValueAsString(health));
+        }
+        if ("/api/workspace/pickups".equals(path)) {
+            return dispatchWorkspacePickups(method, body, reqHeaders);
+        }
         if (path != null && path.startsWith("/api/pilot/")) {
             return dispatchPilot(method, path, body, query, extractPilotToken(reqHeaders));
         }
@@ -176,7 +190,9 @@ public final class Handler implements RequestStreamHandler {
                         args.path("unit").asText(null),
                         args.path("pickup").asText(null),
                         cutoffMins,
-                        args.path("neededBy").asText(null)
+                        args.path("neededBy").asText(null),
+                        parseDoubleField(args, "latitude"),
+                        parseDoubleField(args, "longitude")
                     );
                     return new Reply(created.code(), JSON.writeValueAsString(created.body()));
                 } catch (RuntimeException | LinkageError e) {
@@ -244,6 +260,38 @@ public final class Handler implements RequestStreamHandler {
             return new Reply(result.code(), JSON.writeValueAsString(result.body()));
         } catch (RuntimeException | LinkageError e) {
             System.err.println("Local storage unavailable: " + e.getClass().getSimpleName());
+            return error(503, "LOCAL_STORAGE_UNAVAILABLE");
+        }
+    }
+
+    private static Reply dispatchWorkspacePickups(String method, String body, Map<String, String> reqHeaders) throws IOException {
+        // Optional shared-secret gate for any non-local deployment. Unset
+        // (local dev) = open; set WORKSPACE_SYNC_TOKEN before exposing this
+        // endpoint publicly, until Cognito per-NGO auth replaces it.
+        String requiredToken = System.getenv("WORKSPACE_SYNC_TOKEN");
+        if (requiredToken != null && !requiredToken.isBlank()) {
+            String provided = reqHeaders == null ? null : reqHeaders.get("x-workspace-token");
+            if (!requiredToken.equals(provided)) return error(401, "UNAUTHENTICATED");
+        }
+        try {
+            if ("GET".equals(method)) {
+                var res = Lazy.WORKSPACE.listPickups();
+                return new Reply(res.code(), JSON.writeValueAsString(res.body()));
+            }
+            if (!"POST".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+            if (body != null && body.length() > 65536) return error(413, "BODY_TOO_LARGE");
+            JsonNode args;
+            try {
+                args = JSON.readTree(body == null || body.isBlank() ? "[]" : body);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                return error(400, "INVALID_JSON");
+            }
+            // Accept a bare array (contract) or {"pickups": [...]}.
+            JsonNode array = args != null && args.isObject() ? args.path("pickups") : args;
+            var res = Lazy.WORKSPACE.syncPickups(array, System.currentTimeMillis());
+            return new Reply(res.code(), JSON.writeValueAsString(res.body()));
+        } catch (RuntimeException | LinkageError e) {
+            System.err.println("Workspace storage unavailable: " + e.getClass().getSimpleName());
             return error(503, "LOCAL_STORAGE_UNAVAILABLE");
         }
     }
@@ -339,7 +387,9 @@ public final class Handler implements RequestStreamHandler {
                     args.path("handoffInstructions").asText(null),
                     parseIntField(args, "offerMinutes"),
                     parseIntField(args, "checkInMinutes"),
-                    parseIntField(args, "cutoffMinutes")
+                    parseIntField(args, "cutoffMinutes"),
+                    parseDoubleField(args, "latitude"),
+                    parseDoubleField(args, "longitude")
                 ));
             }
             var pAct = PILOT_PICKUP_ACTION_PATH.matcher(path);
@@ -390,6 +440,19 @@ public final class Handler implements RequestStreamHandler {
         if (n.isMissingNode() || n.isNull()) return null;
         if (n.isNumber()) return n.asInt();
         return parseOptionalInt(n.asText(null));
+    }
+
+    private static Double parseDoubleField(JsonNode args, String field) {
+        JsonNode n = args.path(field);
+        if (n.isMissingNode() || n.isNull()) return null;
+        if (n.isNumber()) return n.asDouble();
+        String raw = n.asText(null);
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return Double.valueOf(raw.trim());
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
     }
 
     private static Integer parseOptionalInt(String raw) {

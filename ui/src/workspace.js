@@ -4,6 +4,8 @@
 // in localStorage on this device; the AWS/Cognito multi-device phase will
 // move these transitions behind the existing Lambda + DynamoDB API.
 
+import { publicPickupLocation, validateCoordinates } from './geo.js';
+
 export const WORKSPACE_STORAGE_KEY = 'lastbundle-real-workspace-v1';
 
 export const AID_CATEGORIES = [
@@ -79,7 +81,9 @@ export function parseStoredState(raw) {
         ? parsed.volunteers.filter((v) => v && v.id && clean(v.name))
         : [],
       pickups: Array.isArray(parsed.pickups)
-        ? parsed.pickups.filter((p) => p && p.id && clean(p.itemName))
+        ? parsed.pickups
+          .filter((p) => p && p.id && clean(p.itemName))
+          .map(normalizeStoredPickup)
         : [],
       // Backward compatible: state saved before shifts / passcode lock
       // existed simply has no such fields and gets the empty defaults.
@@ -91,6 +95,19 @@ export function parseStoredState(raw) {
   } catch {
     return emptyWorkspaceState();
   }
+}
+
+// Backward compatible: pickups saved before map pins existed have no
+// latitude/longitude and simply get nulls. An invalid or half pair is
+// dropped to nulls rather than losing the whole pickup.
+function normalizeStoredPickup(pickup) {
+  const hasLat = pickup.latitude !== null && pickup.latitude !== undefined && pickup.latitude !== '';
+  const hasLng = pickup.longitude !== null && pickup.longitude !== undefined && pickup.longitude !== '';
+  if (!hasLat && !hasLng) return { ...pickup, latitude: null, longitude: null };
+  const check = validateCoordinates(pickup.latitude, pickup.longitude);
+  return check.ok
+    ? { ...pickup, latitude: check.latitude, longitude: check.longitude }
+    : { ...pickup, latitude: null, longitude: null };
 }
 
 export function addVolunteer(state, input, id) {
@@ -132,7 +149,25 @@ export function validatePickupInput(input) {
     instructions: clean(input?.instructions, 240),
     neededBy: clean(input?.neededBy, 80),
     deadlineAt: input?.deadlineAt ? new Date(input.deadlineAt).getTime() : null,
+    latitude: null,
+    longitude: null,
   };
+  // Optional exact map pin. Both coordinates or neither — a half pin would
+  // silently point at the wrong place. The pin is private like the exact
+  // address: only an approximate area shows before a volunteer accepts.
+  const hasLat = input?.latitude !== null && input?.latitude !== undefined
+    && String(input.latitude).trim() !== '';
+  const hasLng = input?.longitude !== null && input?.longitude !== undefined
+    && String(input.longitude).trim() !== '';
+  if (hasLat !== hasLng) {
+    return { ok: false, error: 'Map pin-ku latitude + longitude rendu-me podunga, illana rendu-me empty vidunga.' };
+  }
+  if (hasLat && hasLng) {
+    const coords = validateCoordinates(input.latitude, input.longitude);
+    if (!coords.ok) return { ok: false, error: coords.error };
+    pickup.latitude = coords.latitude;
+    pickup.longitude = coords.longitude;
+  }
   if (!AID_CATEGORIES.includes(pickup.category)) return { ok: false, error: 'Category select pannunga.' };
   if (pickup.itemName.length < 2) return { ok: false, error: 'Items enna-nu enter pannunga (e.g. Blanket Bundle).' };
   if (!Number.isInteger(pickup.quantity) || pickup.quantity < 1 || pickup.quantity > 10000) {
@@ -286,9 +321,10 @@ export function verifyHandoff(state, pickupId, rawCode, now = Date.now()) {
   return { ok: true, outcome: 'COMPLETED', state: next, pickup: updated };
 }
 
-// What a volunteer may see before accepting: area hint only, never the
-// exact address, instructions, or any code.
+// What a volunteer may see before accepting: area hint + approximate map
+// area only, never the exact address, exact pin, instructions, or any code.
 export function volunteerOfferView(pickup) {
+  const location = publicPickupLocation(pickup);
   return {
     id: pickup.id,
     category: pickup.category,
@@ -302,6 +338,10 @@ export function volunteerOfferView(pickup) {
     addressVisible: false,
     pickupAddress: null,
     instructions: null,
+    exactLocationVisible: false,
+    latitude: null,
+    longitude: null,
+    approximateLocation: location.approximate,
   };
 }
 
@@ -379,8 +419,9 @@ export function workspaceStats(state) {
 }
 
 // Address-free WhatsApp share text for a pickup. Deliberately built only
-// from the volunteer-safe view fields, so the exact address, instructions,
-// and codes can never leak into a group chat.
+// from the volunteer-safe view fields, so the exact address, exact map
+// pin, instructions, and codes can never leak into a group chat. No
+// coordinates at all — the area hint text is the only location shared.
 export function pickupShareMessage(workspace, pickup, appUrl) {
   const org = workspace?.organisation || 'our NGO';
   const deadline = pickup?.deadlineAt
@@ -709,7 +750,7 @@ export function exportWorkspaceBackup(state, now = Date.now()) {
     exportedAt: new Date(now).toISOString(),
     state: snapshot,
     containsExactAddresses: true,
-    warning: 'Warning: indha backup file-la exact pickup addresses iruku. Private-ah vechukungo, yaarukum share pannadhinga. '
+    warning: 'Warning: indha backup file-la exact pickup addresses + exact map pins iruku. Private-ah vechukungo, yaarukum share pannadhinga. '
       + '(This backup contains exact pickup addresses — keep it private, do not share it.)',
   };
 }
