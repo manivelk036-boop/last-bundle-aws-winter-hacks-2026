@@ -35,8 +35,8 @@ final class Workflow {
 
     static final List<BundleMeta> BUNDLES = List.of(
         new BundleMeta("BLANKET-001", "Winter Essentials", "Blanket Bundle", 12, "blankets", "Winter Drive Desk", 14, null),
-        new BundleMeta("BLANKET-002", "Food Kits", "Sealed Food Kit", 8, "sealed shelf-stable boxes", "East Warming Center", 14, "Community Pantry"),
-        new BundleMeta("BLANKET-003", "Hygiene Kits", "Hygiene Kit", 15, "kits", "South Transit Hub", 14, "Harbor Youth Center")
+        new BundleMeta("BLANKET-002", "Clothing Kits", "Insulated Winter Jackets", 10, "winter jackets", "East Warming Center", 14, "Maple Night Shelter"),
+        new BundleMeta("BLANKET-003", "Disaster Relief Kits", "Cold-Weather Winter Kit", 15, "winter kits", "South Transit Hub", 14, "Harbor Shelter")
     );
 
     static final List<BackupVolunteer> BACKUPS = List.of(

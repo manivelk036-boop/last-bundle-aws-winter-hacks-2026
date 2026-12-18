@@ -160,8 +160,8 @@ class WorkflowTest {
         assertTrue(body.startsWith("bundle_id,category,item_name,quantity,unit,pickup_location,needed_by,cutoff_min,status,assigned_volunteer,last_recorded_utc\n"));
         assertTrue(body.contains("BLANKET-001,Winter Essentials,Blanket Bundle,12,blankets,Winter Drive Desk,Not specified,"));
         assertTrue(body.contains(",COMPLETED,Backup C · Omar (South),2023-11-14T22:13:32Z"));
-        assertTrue(body.contains("BLANKET-002,Food Kits,Sealed Food Kit,8,sealed shelf-stable boxes,East Warming Center,Community Pantry,"));
-        assertTrue(body.contains("BLANKET-003,Hygiene Kits,Hygiene Kit,15,kits,South Transit Hub,Harbor Youth Center,"));
+        assertTrue(body.contains("BLANKET-002,Clothing Kits,Insulated Winter Jackets,10,winter jackets,East Warming Center,Maple Night Shelter,"));
+        assertTrue(body.contains("BLANKET-003,Disaster Relief Kits,Cold-Weather Winter Kit,15,winter kits,South Transit Hub,Harbor Shelter,"));
         assertFalse(body.contains(code1));
         assertFalse(body.contains(code1C));
         assertFalse(body.contains(Workflow.digest(code1C)));
