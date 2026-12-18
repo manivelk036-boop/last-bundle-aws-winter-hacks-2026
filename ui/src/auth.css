@@ -1,0 +1,144 @@
+/* Role login, tour, role cards and role homes.
+   Plus Jakarta Sans: 400 body / 500 labels / 600 buttons / 700 headings /
+   800 hero headline only. */
+
+.lb-tour {
+  background: linear-gradient(180deg, #FFFDF8, #FBF6EA);
+  border: 1px solid var(--border, #E4DEC9); border-radius: 20px;
+  padding: 20px; margin: 0 0 18px; box-shadow: 0 12px 32px rgba(22, 38, 30, .08);
+  font-weight: 400; line-height: 1.55; color: #16261E;
+}
+.lb-tour-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.lb-tour-head h2 { font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; margin: 0; }
+.lb-tour-dismiss {
+  border: 1.5px solid #CBBFA2; background: #FFFDF8; color: #14442D; border-radius: 999px;
+  padding: 7px 14px; font: 600 13.5px/1.4 "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer;
+}
+.lb-tour-dismiss:hover { border-color: #14663C; }
+.lb-tour-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.lb-tour-card { background: #fff; border: 1px solid #EDE4CF; border-radius: 16px; padding: 16px; }
+.lb-tour-icon { font-size: 26px; display: block; margin-bottom: 8px; }
+.lb-tour-card h3 { font-size: 16.5px; font-weight: 700; line-height: 1.35; margin: 0 0 6px; }
+.lb-tour-card p { font-size: 14.5px; font-weight: 400; line-height: 1.6; color: #4E5E55; margin: 0; }
+@media (max-width: 760px) { .lb-tour-grid { grid-template-columns: 1fr; } }
+
+.lb-role-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+@media (max-width: 860px) { .lb-role-grid { grid-template-columns: 1fr; } }
+.lb-role-card {
+  display: grid; gap: 6px; text-align: left; align-content: start;
+  background: #FFFDF8; border: 2px solid #E4DEC9; border-radius: 20px; padding: 20px;
+  font-family: "Plus Jakarta Sans", "Hind Madurai", system-ui, sans-serif;
+  color: #16261E; font-weight: 400; line-height: 1.55; width: 100%;
+}
+button.lb-role-card { cursor: pointer; transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+button.lb-role-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(22, 38, 30, .12); }
+.lb-role-card.is-green { border-top: 6px solid #22724C; }
+.lb-role-card.is-gold { border-top: 6px solid #E9A94E; }
+.lb-role-card.is-teal { border-top: 6px solid #0E7490; }
+.lb-role-card.is-selected.is-green { border-color: #22724C; background: #EDF6EF; box-shadow: 0 14px 30px rgba(34, 114, 76, .18); }
+.lb-role-card.is-selected.is-gold { border-color: #D97706; background: #FFF7E6; box-shadow: 0 14px 30px rgba(217, 119, 6, .18); }
+.lb-role-card.is-selected.is-teal { border-color: #0E7490; background: #EAF6F9; box-shadow: 0 14px 30px rgba(14, 116, 144, .18); }
+.lb-role-icon { font-size: 34px; line-height: 1.1; }
+.lb-role-card strong { font-size: 21px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+.lb-role-job { font-size: 15px; font-weight: 400; line-height: 1.6; color: #4E5E55; }
+.lb-role-cta { font-size: 14px; font-weight: 600; line-height: 1.4; margin-top: 6px; color: #14442D; }
+.lb-role-card.is-gold .lb-role-cta { color: #92400E; }
+.lb-role-card.is-teal .lb-role-cta { color: #155E75; }
+
+/* Login page */
+.lb-login-shell {
+  min-height: 100vh; color: #16261E; font-weight: 400; line-height: 1.55;
+  font-family: "Plus Jakarta Sans", "Hind Madurai", system-ui, sans-serif;
+  background:
+    radial-gradient(900px 420px at 85% -80px, rgba(245, 201, 123, .25), transparent 60%),
+    radial-gradient(700px 380px at -120px 120px, rgba(29, 92, 62, .16), transparent 60%),
+    #FAF6EE;
+}
+.lb-login-main { max-width: 1080px; margin: 0 auto; padding: 34px 20px 70px; }
+.lb-login-hero { text-align: center; max-width: 720px; margin: 0 auto 26px; }
+.lb-login-hero h1 { font-size: clamp(34px, 5vw, 52px); font-weight: 800; line-height: 1.12; letter-spacing: -.02em; margin: 10px 0 12px; color: #0E3524; }
+.lb-login-hero p { font-size: 17px; font-weight: 400; line-height: 1.65; color: #4E5E55; margin: 0; }
+.lb-login-eyebrow { color: #B45309; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; font-size: 12.5px; line-height: 1.45; }
+.lb-login-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 22px; align-items: start; margin-top: 22px; }
+@media (max-width: 900px) { .lb-login-grid { grid-template-columns: 1fr; } }
+.lb-login-card {
+  background: linear-gradient(180deg, #FFFDF8, #FBF6EA); border: 1px solid #E4DEC9;
+  border-radius: 20px; padding: 24px; box-shadow: 0 12px 32px rgba(22, 38, 30, .08);
+}
+.lb-login-card h2 { font-size: 21px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; margin: 0 0 8px; color: #14442D; }
+.lb-login-card .lb-muted { color: #4E5E55; font-size: 14.5px; font-weight: 400; line-height: 1.6; margin: 0 0 12px; }
+.lb-auth-tabs { display: flex; gap: 8px; margin: 0 0 16px; }
+.lb-auth-tabs button {
+  flex: 1; border: 1.5px solid #CBBFA2; background: #FFFDF8; color: #14442D; border-radius: 999px;
+  padding: 10px 14px; font: 600 15px/1.4 "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer;
+}
+.lb-auth-tabs button.is-active { background: #14663C; border-color: #14663C; color: #fff; }
+.lb-auth-form { display: grid; gap: 14px; }
+.lb-auth-form label { display: grid; gap: 6px; font-weight: 500; font-size: 14px; line-height: 1.45; }
+.lb-auth-form label small { font-weight: 400; color: #4E5E55; font-size: 13px; line-height: 1.5; }
+.lb-auth-form input {
+  border: 1.5px solid #CBBFA2; border-radius: 12px; padding: 12px 13px; background: #fff;
+  color: #16261E; font: 400 16px/1.45 "Plus Jakarta Sans", system-ui, sans-serif; width: 100%;
+  box-sizing: border-box;
+}
+.lb-auth-form input:focus { border-color: #14663C; box-shadow: 0 0 0 4px rgba(20, 102, 60, .14); outline: none; }
+.lb-auth-error {
+  background: #FEF3F2; border: 1px solid #F5B7B1; color: #912018; border-radius: 12px;
+  padding: 11px 14px; font-size: 14.5px; font-weight: 500; line-height: 1.55; margin: 0;
+}
+.lb-auth-submit {
+  border: 0; border-radius: 12px; padding: 14px 18px; cursor: pointer; color: #fff;
+  font: 600 16px/1.4 "Plus Jakarta Sans", system-ui, sans-serif;
+  background: linear-gradient(135deg, #22724C, #14442D); box-shadow: 0 8px 20px rgba(20, 68, 45, .28);
+}
+.lb-auth-submit.is-gold { background: linear-gradient(135deg, #D97706, #92400E); box-shadow: 0 8px 20px rgba(217, 119, 6, .3); }
+.lb-auth-submit.is-teal { background: linear-gradient(135deg, #0891B2, #155E75); box-shadow: 0 8px 20px rgba(14, 116, 144, .3); }
+.lb-demo-list { display: grid; gap: 10px; margin-top: 14px; }
+.lb-demo-btn {
+  display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; width: 100%;
+  border: 1.5px dashed #CBBFA2; background: #FFFDF8; border-radius: 14px; padding: 13px 16px;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: #16261E;
+}
+.lb-demo-btn:hover { border-color: #14663C; background: #F2F8F0; }
+.lb-demo-btn .lb-demo-icon { font-size: 24px; }
+.lb-demo-btn strong { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.4; }
+.lb-demo-btn span { display: block; font-size: 13.5px; font-weight: 400; line-height: 1.5; color: #4E5E55; }
+.lb-demo-badge {
+  margin-left: auto; flex: none; background: #FEF3C7; color: #92400E; border: 1px solid #F5C97B;
+  border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 600; line-height: 1.4;
+}
+.lb-honest-note {
+  background: #FFFBEB; border: 1px solid #D97706; color: #92400E; border-radius: 14px;
+  padding: 13px 15px; font-size: 14px; font-weight: 400; line-height: 1.6; margin: 18px 0 0;
+}
+.lb-session-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 13.5px; font-weight: 500; line-height: 1.45;
+}
+.lb-session-chip {
+  display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 5px 13px;
+  border: 1px solid rgba(250, 246, 238, .4); color: #FAF6EE; background: rgba(250, 246, 238, .12);
+  font-weight: 600; white-space: nowrap;
+}
+.lb-session-chip.is-green { border-color: rgba(167, 232, 195, .65); color: #A7E8C3; }
+.lb-session-chip.is-gold { border-color: rgba(245, 201, 123, .7); color: #F5C97B; }
+.lb-session-chip.is-teal { border-color: rgba(125, 211, 252, .65); color: #7DD3FC; }
+.lb-session-chip small { font-weight: 500; opacity: .85; }
+
+/* Role homes (volunteer / donor) */
+.lb-role-home-hero h1 { font-size: clamp(28px, 4vw, 42px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+.lb-status-steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; padding: 0; list-style: none; }
+.lb-status-steps li {
+  font-size: 12.5px; font-weight: 500; line-height: 1.4; border-radius: 999px; padding: 5px 12px;
+  border: 1px solid #E4DEC9; background: #F7F2E7; color: #4E5E55;
+}
+.lb-status-steps li.is-done { background: #E8F1EB; border-color: #8BB89E; color: #14442D; }
+.lb-status-steps li.is-now { background: #FEF3C7; border-color: #D97706; color: #92400E; font-weight: 600; }
+.lb-empty-guide {
+  display: grid; gap: 6px; justify-items: start; background: #FFFDF8;
+  border: 1.5px dashed #CBBFA2; border-radius: 16px; padding: 20px; margin-top: 12px;
+}
+.lb-empty-icon { font-size: 28px; }
+.lb-empty-guide strong { font-size: 17px; font-weight: 700; line-height: 1.35; }
+.lb-empty-guide p { font-size: 14.5px; font-weight: 400; line-height: 1.6; color: #4E5E55; margin: 0; }
+.lb-map-toggle-row { margin-top: 8px; }

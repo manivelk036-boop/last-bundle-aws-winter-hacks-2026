@@ -80,37 +80,84 @@ function useBaseMap(containerRef, { center = DEFAULT_MAP_CENTER, zoom = DEFAULT_
     const map = L.map(containerRef.current, {
       center: [initialCenter.latitude, initialCenter.longitude],
       zoom: initialZoom,
-      zoomControl: true,
+      // Zoom lives bottom-right so it never overlaps the place search
+      // (top-left, above the map) or the map-type toggle.
+      zoomControl: false,
       scrollWheelZoom: true,
       worldCopyJump: true,
     });
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
     const street = L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19, maxNativeZoom: 19 });
     const satellite = L.tileLayer(SATELLITE_TILE_URL, { attribution: SATELLITE_ATTRIBUTION, maxZoom: 18 });
     street.addTo(map);
     tileLayersRef.current = { street, satellite };
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
     let errors = 0;
-    const onTileError = () => { errors += 1; if (errors >= 4) setTileError(true); };
-    const onTileLoad = () => { errors = 0; setTileError(false); setTilesLoaded(true); };
+    let autoRetries = 0;
+    let retryTimer = null;
+    const reloadActiveTiles = () => {
+      const active = map.hasLayer(satellite) ? satellite : street;
+      if (map.hasLayer(active)) map.removeLayer(active);
+      window.setTimeout(() => { active.addTo(map); map.invalidateSize(); }, 60);
+    };
+    const onTileError = () => {
+      errors += 1;
+      if (errors < 4) return;
+      // Auto-retry twice with backoff before showing the offline fallback,
+      // so a brief network blip never leaves grey tiles on screen.
+      if (autoRetries < 2) {
+        autoRetries += 1;
+        errors = 0;
+        window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(reloadActiveTiles, autoRetries * 1500);
+      } else {
+        setTileError(true);
+      }
+    };
+    const onTileLoad = () => { errors = 0; autoRetries = 0; setTileError(false); setTilesLoaded(true); };
     street.on('tileerror', onTileError); satellite.on('tileerror', onTileError);
     street.on('tileload', onTileLoad); satellite.on('tileload', onTileLoad);
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     // Container may have been hidden/animating on first paint, or resized
     // by the preview viewer / phone rotation. Keep Leaflet's size in sync.
-    const timers = [60, 300, 900].map((ms) => window.setTimeout(() => map.invalidateSize(), ms));
+    const syncSize = () => {
+      // Only sync when the container actually has size (hidden tab / Google
+      // mode reports 0, and Leaflet would cache a wrong size).
+      const el = containerRef.current;
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) map.invalidateSize();
+    };
+    const timers = [0, 60, 300, 900].map((ms) => window.setTimeout(syncSize, ms));
     let observer = null;
     if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => map.invalidateSize());
+      observer = new ResizeObserver(syncSize);
       observer.observe(containerRef.current);
     }
+    let intersection = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersection = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          window.setTimeout(syncSize, 60);
+        }
+      });
+      intersection.observe(containerRef.current);
+    }
+    const onVisibility = () => { if (!document.hidden) window.setTimeout(syncSize, 60); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('resize', syncSize);
+    window.addEventListener('orientationchange', syncSize);
     const loadTimer = window.setTimeout(() => {
       setTilesLoaded((loaded) => { if (!loaded) setTileError(true); return loaded; });
     }, 8000);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       window.clearTimeout(loadTimer);
+      window.clearTimeout(retryTimer);
       observer?.disconnect();
+      intersection?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('resize', syncSize);
+      window.removeEventListener('orientationchange', syncSize);
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -261,15 +308,18 @@ function MapShell({ className, containerRef, base, label, onLocate, googlePoint,
   );
 }
 
-function fitToPoints(map, points, maxZoom = 15) {
-  if (!map || points.length === 0) return;
-  if (points.length === 1) {
-    map.setView([points[0].latitude, points[0].longitude], Math.max(map.getZoom(), 14));
+// Frame every pin: fitBounds with 40px padding, never zooming past 15.
+// With no pins the map sits on Chennai (13.0827, 80.2707) at zoom 12.
+export function fitToPoints(map, points, maxZoom = 15) {
+  if (!map) return;
+  map.invalidateSize();
+  if (!points || points.length === 0) {
+    map.setView([DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude], DEFAULT_MAP_ZOOM);
     return;
   }
   map.fitBounds(
     L.latLngBounds(points.map((p) => [p.latitude, p.longitude])),
-    { padding: [36, 36], maxZoom },
+    { padding: [40, 40], maxZoom },
   );
 }
 
@@ -498,6 +548,8 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
           selected: selectedId === pickup.id,
         }),
         title: pickup.itemName,
+        riseOnHover: true,
+        zIndexOffset: selectedId === pickup.id ? 1000 : atRisk ? 500 : 0,
       }).addTo(layer);
       marker.bindPopup(
         `<strong>${escapeHtml(pickup.itemName)}</strong><br>`
@@ -535,7 +587,7 @@ export function DeskMap({ pickups, atRiskIds = [], selectedId = '', onSelect, st
       </div>
       <p className="rw-map-note">
         {pinned.length === 0
-          ? 'No pickups have a map pin yet — add a pin when creating a pickup and it will appear here. (Map defaults to Chennai)'
+          ? 'No pickups have a map pin yet. Next step: create a pickup and click the pin-picker map (or search a place) — the pin will appear here. The map is centred on Chennai until then.'
           : `${pinned.length} / ${pickups.length} pickups are on the map. Click a pin to open that pickup.`}
       </p>
     </div>

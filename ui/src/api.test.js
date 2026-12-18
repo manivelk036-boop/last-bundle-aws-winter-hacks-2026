@@ -8,6 +8,7 @@ import {
   fetchPickupsFromApi,
   loadApiConfig,
   normalizeApiBaseUrl,
+  roleHeaders,
   saveApiConfig,
   syncPickupsToApi,
 } from './api.js';
@@ -161,4 +162,21 @@ test('fetch pickups reads the redacted server view', async () => {
   assert.equal(down.ok, false);
   assert.equal(down.status, API_STATUS.OFFLINE);
   assert.deepEqual(down.pickups, []);
+});
+
+test('backend calls send the signed-in role header', async () => {
+  const seen = [];
+  const fetchImpl = async (url, options) => {
+    seen.push(options.headers['X-LastBundle-Role']);
+    return jsonResponse(200, { pickups: [] });
+  };
+  await checkApiHealth(BASE, { fetchImpl, role: 'coordinator' });
+  await syncPickupsToApi(BASE, [], { fetchImpl, role: 'volunteer' });
+  await fetchPickupsFromApi(BASE, { fetchImpl, role: 'donor' });
+  assert.deepEqual(seen, ['COORDINATOR', 'VOLUNTEER', 'DONOR']);
+});
+
+test('roleHeaders is empty without a valid role', () => {
+  assert.deepEqual(roleHeaders('nobody'), {});
+  assert.deepEqual(roleHeaders('donor'), { 'X-LastBundle-Role': 'DONOR' });
 });

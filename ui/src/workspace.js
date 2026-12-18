@@ -186,9 +186,16 @@ export function validatePickupInput(input) {
 export function createPickup(state, input, id, now = Date.now()) {
   const result = validatePickupInput(input);
   if (!result.ok) return result;
+  const donorName = clean(input?.donorName, 60);
+  const source = input?.source === 'donor-request' ? 'donor-request' : 'coordinator';
   const pickup = {
     id,
     ...result.pickup,
+    // Donor-request pickups remember who asked, so the donor can track
+    // them. Coordinator-created pickups simply leave these empty.
+    donorName,
+    donorContact: clean(input?.donorContact, 80),
+    source,
     status: PICKUP_STATUS.READY,
     offeredVolunteerId: null,
     assignedVolunteerId: null,
@@ -197,7 +204,12 @@ export function createPickup(state, input, id, now = Date.now()) {
     completionCount: 0,
     createdAt: now,
     completedAt: null,
-    audit: [{ type: 'CREATED', at: now, by: state.workspace?.coordinator || 'Coordinator' }],
+    audit: [{
+      type: 'CREATED', at: now,
+      by: source === 'donor-request' && donorName
+        ? `${donorName} (donor)`
+        : state.workspace?.coordinator || 'Coordinator',
+    }],
   };
   return { ok: true, pickup, state: { ...state, pickups: [pickup, ...state.pickups] } };
 }

@@ -60,6 +60,9 @@ import {
   saveApiConfig,
   syncPickupsToApi,
 } from './api.js';
+import { workspaceCodeFromName } from './auth.js';
+import { TourCards } from './Guide.jsx';
+import { SessionBar } from './RoleHome.jsx';
 
 const STATUS_LABELS = {
   READY: 'Ready · Volunteer needed',
@@ -152,11 +155,13 @@ function CountdownChip({ pickup, now }) {
   );
 }
 
-export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
+export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, onSwitchRole, onLogout }) {
   const [state, setState] = useState(loadState);
   const [tab, setTab] = useState('coordinator');
   const [notice, setNotice] = useState(null);
-  const [onboard, setOnboard] = useState({ organisation: '', coordinator: '', city: '' });
+  const [onboard, setOnboard] = useState(() => (session?.role === 'coordinator'
+    ? { organisation: session.workspaceName || '', coordinator: session.name || '', city: session.city || '' }
+    : { organisation: '', coordinator: '', city: '' }));
   const [volunteerForm, setVolunteerForm] = useState({ name: '', phone: '' });
   const [actingVolunteerId, setActingVolunteerId] = useState('');
   const [offerChoice, setOfferChoice] = useState({});
@@ -493,7 +498,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
       <div className="rw-shell">
         <header className="rw-topbar">
           <button type="button" className="rw-brand" onClick={onBackToLanding}>← Last Bundle</button>
-          <button type="button" className="rw-btn rw-btn-ghost" onClick={onOpenDemo}>See demo mode</button>
+          <div className="rw-topbar-actions">
+            <SessionBar session={session} onSwitchRole={onSwitchRole} onLogout={onLogout} />
+            <button type="button" className="rw-btn rw-btn-ghost" onClick={onOpenDemo}>See demo mode</button>
+          </div>
         </header>
         <main className="rw-onboard">
           <section className="rw-onboard-copy">
@@ -512,6 +520,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
               <li><CheckIcon /> Proof pack: receipt + CSV + audit, with no codes</li>
               <li><BoltIcon /> Unlimited volunteers — no per-seat charge, so add everyone</li>
             </ul>
+            <TourCards />
             <p className="rw-honest">
               In this phase, data is saved on this device (localStorage). Multi-device
               login (AWS + Cognito) is the next phase — demo data and your real data stay separate.
@@ -569,6 +578,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
       <div className="rw-shell">
         <header className="rw-topbar">
           <div className="rw-brand-static"><strong>Last Bundle</strong><span>{state.workspace.organisation}</span></div>
+          <SessionBar session={session} onSwitchRole={onSwitchRole} onLogout={onLogout} />
         </header>
         <main className="rw-lock">
           <form className="rw-card" onSubmit={handleUnlock}>
@@ -611,6 +621,10 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
         </div>
         <div className="rw-topbar-actions">
           <span className="rw-mode-pill">Real workspace</span>
+          <span className="rw-api-chip" title="Share this code so volunteers and donors can join your workspace">
+            Workspace code: {workspaceCodeFromName(state.workspace.organisation)}
+          </span>
+          <SessionBar session={session} onSwitchRole={onSwitchRole} onLogout={onLogout} />
           <span className={`rw-api-chip is-${apiStatus}`} title={describeApiStatus(apiStatus, apiForm.baseUrl).detail}>
             {describeApiStatus(apiStatus, apiForm.baseUrl).label}
           </span>
@@ -643,6 +657,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
             <div><strong>{stats.volunteers}</strong><span>Volunteers</span></div>
           </div>
         </section>
+
+        <TourCards />
 
         {atRisk.length > 0 && tab === 'coordinator' && (
           <section className="rw-atrisk" aria-label="At-risk pickups">
@@ -731,7 +747,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
               </select>
             </label>
             {state.volunteers.length === 0 && (
-              <p className="rw-empty">The roster is empty. Add the first volunteer from the coordinator desk.</p>
+              <p className="rw-empty">The roster is empty. Switch to the Coordinator desk tab, add the first volunteer, then send them an offer — it will appear here.</p>
             )}
             {actingVolunteer && (
               <div className="rw-actions">
@@ -742,7 +758,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
               </div>
             )}
             {actingVolunteer && myOffers.length === 0 && myAccepted.length === 0 && (
-              <p className="rw-empty">There are no offers for {actingVolunteer.name} right now. When the coordinator sends one, it will appear here.</p>
+              <p className="rw-empty">There are no offers for {actingVolunteer.name} right now. Next step: on the Coordinator desk, create a pickup and tap “Send offer” — it will appear here with only the area shown.</p>
             )}
             {myOffers.map((pickup) => {
               const view = volunteerOfferView(pickup);
@@ -946,7 +962,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Add volunteer</button>
                 </form>
                 {state.volunteers.length === 0 ? (
-                  <p className="rw-empty">No volunteers yet. Add the first volunteer, then you can send pickup offers.</p>
+                  <p className="rw-empty">No volunteers yet. Add the first volunteer above (name is enough), then you can send pickup offers. Volunteers join with your workspace code shown at the top.</p>
                 ) : (
                   <ul className="rw-roster">
                     {state.volunteers.map((v) => (
@@ -1021,7 +1037,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                   <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">Create shift</button>
                 </form>
                 {(state.shifts || []).length === 0
-                  ? <p className="rw-empty">No shifts yet. Create the first shift.</p>
+                  ? <p className="rw-empty">No shifts yet. Create the first shift above — give it a title, date and slots, then assign volunteers.</p>
                   : (state.shifts || []).map((shift) => (
                     <article key={shift.id} className={`rw-shift is-${shift.status.toLowerCase()}`}>
                       <div className="rw-pickup-head"><strong>{shift.title}</strong>
@@ -1211,7 +1227,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 <div className="rw-empty-state">
                   <BundleArt />
                   <p><strong>No pickups yet.</strong></p>
-                  <p>Create your first real pickup — blankets, jackets, food kits, or anything else.</p>
+                  <p>Create your first real pickup — blankets, jackets, food kits, or anything else. Then send the offer to a volunteer; the exact address is shown only after they accept.</p>
                   <button type="button" className="rw-btn rw-btn-primary" onClick={focusPickupForm}>
                     Create the first pickup →
                   </button>
@@ -1221,7 +1237,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding }) {
                 </div>
               ) : (
                 visiblePickups.length === 0
-                  ? <p className="rw-empty">No pickups match this search or filter. Clear the filter.</p>
+                  ? <p className="rw-empty">No pickups match this search or filter. Clear the search box and set Status and Category back to All.</p>
                   : visiblePickups.map((pickup) => (
                   <article
                     key={pickup.id}

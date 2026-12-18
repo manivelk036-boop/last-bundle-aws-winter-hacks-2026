@@ -7,6 +7,8 @@
 // server's redacted view). Status is only ever "connected" after a real
 // successful response — never assumed from configuration alone.
 
+import { loadSession, roleHeaderValue } from './auth.js';
+
 export const API_BASE_STORAGE_KEY = 'lastbundle-api-base-url';
 export const API_TOKEN_STORAGE_KEY = 'lastbundle-api-token';
 export const DEFAULT_TIMEOUT_MS = 8000;
@@ -116,17 +118,29 @@ async function readJson(response) {
   }
 }
 
-function authHeaders(token) {
-  return token ? { 'X-Workspace-Token': token } : {};
+// Every backend call carries the signed-in role (X-LastBundle-Role:
+// COORDINATOR / VOLUNTEER / DONOR) from the local session, so the backend
+// can apply the same permission matrix the UI shows. An explicit `role`
+// option wins (tests, future Cognito claims); no session = no header.
+export function roleHeaders(role) {
+  const value = roleHeaderValue(role ?? loadSession()?.role);
+  return value ? { 'X-LastBundle-Role': value } : {};
+}
+
+function authHeaders(token, role) {
+  return {
+    ...(token ? { 'X-Workspace-Token': token } : {}),
+    ...roleHeaders(role),
+  };
 }
 
 // GET {base}/api/health. Resolves to a status object; never throws and
 // never reports connected without a 2xx response.
-export async function checkApiHealth(baseUrl, { fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export async function checkApiHealth(baseUrl, { fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS, role } = {}) {
   const url = apiUrl(baseUrl, '/api/health');
   if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'No API URL is configured.' };
   try {
-    const response = await fetchWithTimeout(url, { method: 'GET' }, { fetchImpl, timeoutMs });
+    const response = await fetchWithTimeout(url, { method: 'GET', headers: { ...roleHeaders(role) } }, { fetchImpl, timeoutMs });
     const body = await readJson(response);
     if (!response.ok) {
       return {
@@ -153,14 +167,14 @@ export async function checkApiHealth(baseUrl, { fetchImpl, timeoutMs = DEFAULT_T
 // full pickup records (including exact address/pin) to the coordinator's
 // own configured backend — the UI warns about that before syncing. The
 // server only ever returns the redacted view.
-export async function syncPickupsToApi(baseUrl, pickups, { token = '', fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export async function syncPickupsToApi(baseUrl, pickups, { token = '', fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS, role } = {}) {
   const url = apiUrl(baseUrl, '/api/workspace/pickups');
   if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'No API URL is configured — local mode.' };
   const list = Array.isArray(pickups) ? pickups : [];
   try {
     const response = await fetchWithTimeout(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+      headers: { 'Content-Type': 'application/json', ...authHeaders(token, role) },
       body: JSON.stringify(list),
     }, { fetchImpl, timeoutMs });
     const body = await readJson(response);
@@ -192,13 +206,13 @@ export async function syncPickupsToApi(baseUrl, pickups, { token = '', fetchImpl
 // GET {base}/api/workspace/pickups — the server's redacted view (area hint
 // + approximate coordinates only). Used to verify what the backend holds;
 // it never replaces local exact data.
-export async function fetchPickupsFromApi(baseUrl, { token = '', fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export async function fetchPickupsFromApi(baseUrl, { token = '', fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS, role } = {}) {
   const url = apiUrl(baseUrl, '/api/workspace/pickups');
   if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'No API URL is configured — local mode.', pickups: [] };
   try {
     const response = await fetchWithTimeout(url, {
       method: 'GET',
-      headers: { ...authHeaders(token) },
+      headers: { ...authHeaders(token, role) },
     }, { fetchImpl, timeoutMs });
     const body = await readJson(response);
     if (!response.ok) {

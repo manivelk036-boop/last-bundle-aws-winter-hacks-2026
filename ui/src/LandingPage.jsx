@@ -1,5 +1,8 @@
 import React from 'react';
 import './landing.css';
+import './auth.css';
+import { RoleCards, TourCards } from './Guide.jsx';
+import { ROLES } from './auth.js';
 import { HERO_IMAGE } from './heroImage.js';
 
 /* Last Bundle landing — warm, human, phone-first.
@@ -90,7 +93,7 @@ const FAQS = [
   ['Do we need to install an app?', 'No. It opens in the browser and works on a phone. You can start a workspace in one minute.'],
 ];
 
-export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }) {
+export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk, onOpenLogin, session, onLogout, onOpenRoleHome }) {
   function scrollToSection(id) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -114,6 +117,16 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
             <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); scrollToSection(id); }}>{label}</a>
           ))}
         </nav>
+        {session ? (
+          <>
+            <button type="button" className="lb-nav-login" onClick={onOpenRoleHome}>
+              {ROLES[session.role].icon} {session.name} · {ROLES[session.role].homeLabel}
+            </button>
+            <button type="button" className="lb-nav-login" onClick={onLogout}>Log out</button>
+          </>
+        ) : (
+          <button type="button" className="lb-nav-login" onClick={() => onOpenLogin()}>Log in</button>
+        )}
         <button type="button" className="lb-nav-cta" onClick={onOpenPilot}>Open your workspace</button>
       </header>
 
@@ -147,11 +160,26 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk }
               </button>
             </div>
             <p className="lb-hero-note">✓ No install. No per-seat charge. If the volunteer doesn't arrive, a backup is ready.</p>
+            <button type="button" className="lb-volunteer-link" onClick={() => onOpenLogin()}>
+              Already have a role? Log in as Coordinator, Volunteer or Donor →
+            </button>
             <button type="button" className="lb-volunteer-link" onClick={onOpenVolunteer}>
               See the volunteer phone view →
             </button>
           </div>
           <HeroScene />
+        </section>
+
+        <section id="roles" className="lb-section" aria-labelledby="roles-heading">
+          <div className="lb-section-head">
+            <span className="lb-tag">Who is it for?</span>
+            <h2 id="roles-heading">Three roles. <em>One simple job each.</em></h2>
+            <p>Tap your role to log in. Each role opens its own simple home page.</p>
+          </div>
+          <RoleCards onPick={(role) => onOpenLogin(role)} />
+          <div style={{ marginTop: 22 }}>
+            <TourCards />
+          </div>
         </section>
 
         <section id="how-it-works" className="lb-section" aria-labelledby="how-heading">

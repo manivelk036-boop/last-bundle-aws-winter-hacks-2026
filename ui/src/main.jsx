@@ -11,6 +11,12 @@ import { WORKSPACE_STORAGE_KEY, parseStoredState } from './workspace.js';
 import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
 import CategoryArtwork from './CategoryArtwork.jsx';
 import ShiftsPanel, { nextShiftAction, SHIFT_STATUS_LABELS } from './ShiftsPanel.jsx';
+import LoginPage from './LoginPage.jsx';
+import { DonorHome, VolunteerHome } from './RoleHome.jsx';
+import {
+  clearSession, loadSession, roleHomeHash, seedDemoWorkspace,
+} from './auth.js';
+import { createWorkspace } from './workspace.js';
 
 const STATUS_LABELS = {
   OPEN: 'Ready to claim',
@@ -1996,15 +2002,24 @@ function hashToView(hash) {
   if (hash === '#dispatch') return 'dispatch';
   if (hash === '#pilot') return 'pilot';
   if (hash === '#volunteer') return 'volunteer';
+  if (hash === '#login') return 'login';
+  if (hash === '#my-pickups' || hash === '#volunteer-home') return 'my-pickups';
+  if (hash === '#my-donations' || hash === '#donor-home') return 'my-donations';
   if (hash === '#app' || hash === '#workspace') return 'app';
-  // Returning NGO goes straight to their real desk; first-time visitors
-  // see the landing page and onboard from there.
-  if (!hash && hasRealWorkspace()) return 'app';
+  // Signed-in users land on their role home; returning NGOs without a
+  // session go straight to their desk; first-time visitors see the landing.
+  if (!hash) {
+    const session = loadSession();
+    if (session) return hashToView(roleHomeHash(session.role));
+    if (hasRealWorkspace()) return 'app';
+  }
   return 'landing';
 }
 
 function RootApp() {
   const [view, setView] = useState(() => hashToView(window.location.hash));
+  const [session, setSession] = useState(() => loadSession());
+  const [loginRole, setLoginRole] = useState('coordinator');
 
   useEffect(() => {
     const onHash = () => setView(hashToView(window.location.hash));
@@ -2024,9 +2039,102 @@ function RootApp() {
     window.scrollTo(0, 0);
   }
 
+  function openLogin(role) {
+    if (role) setLoginRole(role);
+    navigate('login');
+  }
+
+  // After any sign-in: demo sessions seed a sample workspace only when the
+  // device has none (real data is never overwritten); a coordinator who
+  // just created an account gets their workspace created from the form.
+  function handleSignedIn(nextSession) {
+    try {
+      if (!hasRealWorkspace()) {
+        if (nextSession.demo) {
+          const seeded = seedDemoWorkspace();
+          if (seeded) window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(seeded));
+        } else if (nextSession.role === 'coordinator') {
+          const created = createWorkspace({
+            organisation: nextSession.workspaceName,
+            coordinator: nextSession.name,
+            city: nextSession.city || 'Chennai',
+          });
+          if (created.ok) {
+            window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(created.state));
+          }
+        }
+      }
+    } catch { /* storage blocked: homes explain the next step */ }
+    setSession(nextSession);
+    navigate(roleHomeHash(nextSession.role).slice(1));
+  }
+
+  function handleLogout() {
+    clearSession();
+    setSession(null);
+    navigate('landing');
+  }
+
+  function handleSwitchRole() {
+    openLogin(session?.role);
+  }
+
+  if (view === 'login') {
+    return (
+      <LoginPage
+        key={loginRole}
+        initialRole={loginRole}
+        onSignedIn={handleSignedIn}
+        onBackToLanding={() => navigate('landing')}
+      />
+    );
+  }
+  if (view === 'my-pickups') {
+    if (!session || session.role !== 'volunteer') {
+      return (
+        <LoginPage
+          key="volunteer"
+          initialRole="volunteer"
+          onSignedIn={handleSignedIn}
+          onBackToLanding={() => navigate('landing')}
+        />
+      );
+    }
+    return (
+      <VolunteerHome
+        session={session}
+        onSwitchRole={handleSwitchRole}
+        onLogout={handleLogout}
+        onBackToLanding={() => navigate('landing')}
+      />
+    );
+  }
+  if (view === 'my-donations') {
+    if (!session || session.role !== 'donor') {
+      return (
+        <LoginPage
+          key="donor"
+          initialRole="donor"
+          onSignedIn={handleSignedIn}
+          onBackToLanding={() => navigate('landing')}
+        />
+      );
+    }
+    return (
+      <DonorHome
+        session={session}
+        onSwitchRole={handleSwitchRole}
+        onLogout={handleLogout}
+        onBackToLanding={() => navigate('landing')}
+      />
+    );
+  }
   if (view === 'app') {
     return (
       <RealWorkspace
+        session={session}
+        onSwitchRole={handleSwitchRole}
+        onLogout={handleLogout}
         onBackToLanding={() => navigate('landing')}
         onOpenDemo={() => navigate('dispatch')}
       />
@@ -2063,6 +2171,10 @@ function RootApp() {
   }
   return (
     <LandingPage
+      session={session}
+      onOpenLogin={openLogin}
+      onLogout={handleLogout}
+      onOpenRoleHome={() => session && navigate(roleHomeHash(session.role).slice(1))}
       onOpenPilot={() => navigate('app')}
       onOpenVolunteer={() => navigate('volunteer')}
       onOpenDesk={() => navigate('dispatch')}
