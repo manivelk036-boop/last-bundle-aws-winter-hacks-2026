@@ -543,3 +543,10 @@
   .rw-map-volunteer { height: 320px; min-height: 320px; }
   .rw-place-search { max-width: none; }
 }
+
+/* Records database table */
+.rw-records-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+.rw-records-table th, .rw-records-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e3ebe4; vertical-align: top; }
+.rw-records-table th { font-weight: 600; color: #33523f; background: #f3f8f3; }
+.rw-records-table tr:hover td { background: #fbfdfb; }
+@media print { .rw-topbar, .rw-actions, .rw-hero { display: none !important; } }

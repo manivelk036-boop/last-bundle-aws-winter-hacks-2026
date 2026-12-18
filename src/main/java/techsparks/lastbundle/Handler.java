@@ -102,6 +102,9 @@ public final class Handler implements RequestStreamHandler {
         if ("/api/workspace/pickups".equals(path)) {
             return dispatchWorkspacePickups(method, body, reqHeaders);
         }
+        if ("/api/workspace/records".equals(path)) {
+            return dispatchWorkspaceRecords(method, body, query, reqHeaders);
+        }
         if (path != null && path.startsWith("/api/pilot/")) {
             return dispatchPilot(method, path, body, query, extractPilotToken(reqHeaders));
         }
@@ -264,15 +267,50 @@ public final class Handler implements RequestStreamHandler {
         }
     }
 
-    private static Reply dispatchWorkspacePickups(String method, String body, Map<String, String> reqHeaders) throws IOException {
-        // Optional shared-secret gate for any non-local deployment. Unset
-        // (local dev) = open; set WORKSPACE_SYNC_TOKEN before exposing this
-        // endpoint publicly, until Cognito per-NGO auth replaces it.
+    // Optional shared-secret gate for any non-local deployment. Unset
+    // (local dev) = open; set WORKSPACE_SYNC_TOKEN before exposing these
+    // endpoints publicly, until Cognito per-NGO auth replaces it.
+    private static boolean workspaceTokenOk(Map<String, String> reqHeaders) {
         String requiredToken = System.getenv("WORKSPACE_SYNC_TOKEN");
-        if (requiredToken != null && !requiredToken.isBlank()) {
-            String provided = reqHeaders == null ? null : reqHeaders.get("x-workspace-token");
-            if (!requiredToken.equals(provided)) return error(401, "UNAUTHENTICATED");
+        if (requiredToken == null || requiredToken.isBlank()) return true;
+        String provided = reqHeaders == null ? null : reqHeaders.get("x-workspace-token");
+        return requiredToken.equals(provided);
+    }
+
+    private static Reply dispatchWorkspaceRecords(String method, String body,
+                                                  Map<String, String> query,
+                                                  Map<String, String> reqHeaders) throws IOException {
+        if (!workspaceTokenOk(reqHeaders)) return error(401, "UNAUTHENTICATED");
+        // Placeholder role identity (frontend sends X-LastBundle-Role until
+        // Cognito); header names arrive lower-cased from handleRequest, but
+        // accept the canonical casing for direct dispatch() callers too.
+        String role = reqHeaders == null ? null : reqHeaders.get("x-lastbundle-role");
+        if (role == null && reqHeaders != null) role = reqHeaders.get("X-LastBundle-Role");
+        try {
+            if ("GET".equals(method)) {
+                var res = Lazy.WORKSPACE.listRecords(role, query);
+                return new Reply(res.code(), JSON.writeValueAsString(res.body()));
+            }
+            if (!"POST".equals(method)) return error(405, "METHOD_NOT_ALLOWED");
+            // Up to 1000 whitelisted records per sync; 1 MiB body cap.
+            if (body != null && body.length() > 1_048_576) return error(413, "BODY_TOO_LARGE");
+            JsonNode args;
+            try {
+                args = JSON.readTree(body == null || body.isBlank() ? "[]" : body);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                return error(400, "INVALID_JSON");
+            }
+            // Accept {"records": [...]} (contract) or a bare array.
+            var res = Lazy.WORKSPACE.syncRecords(args, System.currentTimeMillis(), role, query);
+            return new Reply(res.code(), JSON.writeValueAsString(res.body()));
+        } catch (RuntimeException | LinkageError e) {
+            System.err.println("Workspace records storage unavailable: " + e.getClass().getSimpleName());
+            return error(503, "LOCAL_STORAGE_UNAVAILABLE");
         }
+    }
+
+    private static Reply dispatchWorkspacePickups(String method, String body, Map<String, String> reqHeaders) throws IOException {
+        if (!workspaceTokenOk(reqHeaders)) return error(401, "UNAUTHENTICATED");
         try {
             if ("GET".equals(method)) {
                 var res = Lazy.WORKSPACE.listPickups();

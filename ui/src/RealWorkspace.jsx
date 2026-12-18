@@ -59,7 +59,12 @@ import {
   loadApiConfig,
   saveApiConfig,
   syncPickupsToApi,
+  syncRecordsToApi,
 } from './api.js';
+import { RecordsPanel } from './RecordsPanel.jsx';
+import {
+  buildDatabase, clearSyncQueue, queueRecordsForSync, recordsFromState, saveDatabase,
+} from './records.js';
 import { workspaceCodeFromName } from './auth.js';
 import { TourCards } from './Guide.jsx';
 import { SessionBar } from './RoleHome.jsx';
@@ -221,6 +226,15 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
       // Storage full/blocked: desk still works for this session.
     }
   }, [state]);
+
+  // Structured local database: every state change rewrites the versioned
+  // collections snapshot (IndexedDB + localStorage fallback) and queues
+  // records for backend sync.
+  useEffect(() => {
+    if (!state.workspace) return;
+    saveDatabase(buildDatabase(state, { session }));
+    queueRecordsForSync(recordsFromState(state));
+  }, [state, session]);
 
   const stats = workspaceStats(state);
   const volunteerName = (id) => state.volunteers.find((v) => v.id === id)?.name || '—';
@@ -488,6 +502,28 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
     if (result.ok) {
       setLastSyncAt(result.syncedAt);
       setApiMessage(`${result.syncedCount} pickups synced. The server returns only the redacted view (no exact addresses).`);
+    } else {
+      setApiMessage(result.error);
+    }
+  }
+
+  async function handleSyncRecords() {
+    const saved = persistApiForm();
+    if (!saved) return;
+    if (!saved.baseUrl) {
+      setApiMessage('Records are stored in the local database. Enter an API URL to sync them to the backend.');
+      return;
+    }
+    setApiBusy(true);
+    const result = await syncRecordsToApi(
+      saved.baseUrl, recordsFromState(state), { token: saved.token },
+    );
+    setApiBusy(false);
+    setApiStatus(result.status);
+    if (result.ok) {
+      clearSyncQueue();
+      setLastSyncAt(result.syncedAt);
+      setApiMessage(`${result.syncedCount} records synced to the backend database.`);
     } else {
       setApiMessage(result.error);
     }
@@ -1189,6 +1225,11 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
                   Download proof CSV
                 </button>
               </section>
+              <RecordsPanel
+                state={state} session={session}
+                onSyncRecords={handleSyncRecords}
+                syncBusy={apiBusy} syncMessage={apiMessage}
+              />
             </div>
 
             <section className="rw-card rw-col">

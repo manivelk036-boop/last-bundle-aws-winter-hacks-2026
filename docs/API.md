@@ -12,6 +12,62 @@ in [MAP_AND_API.md](MAP_AND_API.md).
 | `GET /api/health` | none | `{status:"ok", service:"last-bundle", time, serverTime}`; no DB access |
 | `POST /api/workspace/pickups` | `X-Workspace-Token` if `WORKSPACE_SYNC_TOKEN` set | Replace synced workspace pickup list (JSON array); returns count + redacted views |
 | `GET /api/workspace/pickups` | same | Redacted pickup list (approximate coordinates, no exact address/pin) |
+| `POST /api/workspace/records` | same | Append-only merge of audit records (`{"records":[...]}` or bare array, max 1000); deduped by `id`, never deletes |
+| `GET /api/workspace/records` | same | Audit records, role-filtered (see below); whitelisted fields only — never exact address/codes |
+
+### Workspace records (audit sync)
+
+One record = one permanent audit event. Only these fields are accepted,
+stored, and returned — anything else a client sends (`exactAddress`,
+`code`, `latitude`, `instructions`, `phone`, …) is **stripped on ingest**
+and never reaches storage, so it cannot leak back through GET or the
+POST echo:
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `id` | yes | `[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}`, dedupe key; first stored copy wins forever |
+| `type` | yes | `ORDER_CREATED`, `OFFER_CREATED`, `OFFER_ACCEPTED`, `OFFER_DECLINED`, `CHECKIN_MISSED`, `COMPLETED`, `ADDRESS_REVEALED`, `DONATION_REQUESTED`, or `SHIFT_*` (e.g. `SHIFT_CLAIMED`, `SHIFT_FINISHED`) |
+| `pickupId` | no | Same id pattern as `id` |
+| `volunteerId` | no | Same id pattern as `id` |
+| `volunteerName` | no | Display name, max 80 chars |
+| `donorName` | no | Display name, max 80 chars |
+| `status` | no | Upper-case token, e.g. `CLAIMED`, `COMPLETED` (normalised to upper case) |
+| `at` | yes | Epoch milliseconds (number or numeric string); not before 2000, not more than 7 days in the future |
+| `by` | no | Actor display name, max 80 chars |
+| `sample` | no | Boolean, default `false`; marks demo/sample records |
+
+`POST` validates every entry before writing (one bad record → `400`
+with `INVALID_WORKSPACE_RECORDS` / `INVALID_RECORD_ID` /
+`INVALID_RECORD_TYPE` / `INVALID_RECORD_AT` / `INVALID_RECORD_STATUS` /
+`INVALID_RECORD_SAMPLE`, nothing stored). Valid records are merged into
+the stored set under DynamoDB key `WORKSPACE#RECORDS` (conditional
+replace on revision): already-stored ids keep their original copy,
+nothing is ever deleted, posting `[]` is a no-op, and an idempotent
+re-sync skips the write. Body cap 1 MiB. Response:
+
+```json
+{ "outcome": "WORKSPACE_RECORDS_SYNCED", "count": 3, "total": 3, "stored": 3,
+  "added": 1, "duplicates": 2, "syncedAt": 1766046724123,
+  "records": [ /* whitelisted records, sorted by at then id */ ] }
+```
+
+`GET` returns `{outcome:"WORKSPACE_RECORDS", count, total, stored,
+syncedAt, records}` where `count` is the number returned after role
+filtering and `total`/`stored` is the full stored count.
+
+Role filtering uses the placeholder `X-LastBundle-Role` header (not
+authentication — the workspace token / future Cognito JWT is the real
+gate; see [ROLES_AND_DATABASE.md](ROLES_AND_DATABASE.md)):
+
+- No role header (local dev) or `COORDINATOR` → all records.
+- `VOLUNTEER` → only records matching `?volunteerId=` and/or
+  `?volunteerName=` (name match is case-insensitive; both must match if
+  both are given). No identity parameter → empty list (fail closed).
+- `DONOR` → only records matching `?donorName=`; none given → empty list.
+- Unknown role value → `400 INVALID_ROLE` (GET and POST; POST writes nothing).
+
+Any role may POST (a volunteer device legitimately syncs records it
+holds locally); the filter only shapes the echoed/returned list.
 
 ## Pilot mode (coordinator + volunteer, token auth)
 

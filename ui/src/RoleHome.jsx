@@ -17,6 +17,11 @@ import {
   verifyHandoff,
   volunteerOfferView,
 } from './workspace.js';
+import { HistoryList } from './RecordsPanel.jsx';
+import {
+  buildDatabase, queueRecordsForSync, recordsForDonor, recordsForVolunteer,
+  recordsFromState, saveDatabase,
+} from './records.js';
 
 const VolunteerPickupMap = lazy(
   () => import('./PickupMap.jsx').then((m) => ({ default: m.VolunteerPickupMap })),
@@ -31,10 +36,13 @@ function loadState() {
   }
 }
 
-function saveState(state) {
+function saveState(state, session = null) {
   try {
     if (state.workspace) {
       window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(state));
+      // Keep the structured records database + sync queue current.
+      saveDatabase(buildDatabase(state, { session }));
+      queueRecordsForSync(recordsFromState(state));
     }
   } catch { /* storage blocked: this visit still works */ }
 }
@@ -143,7 +151,7 @@ export function VolunteerHome({ session, onSwitchRole, onLogout, onBackToLanding
     const result = addVolunteer(state, { name: session.name, phone }, newId('vol'));
     if (result.ok) {
       setState(result.state);
-      saveState(result.state);
+      saveState(result.state, session);
     }
     // Runs when the workspace first appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +167,7 @@ export function VolunteerHome({ session, onSwitchRole, onLogout, onBackToLanding
       return false;
     }
     setState(result.state);
-    saveState(result.state);
+    saveState(result.state, session);
     setNotice({ tone: 'ok', text: successMessage });
     return true;
   }
@@ -329,6 +337,7 @@ export function VolunteerHome({ session, onSwitchRole, onLogout, onBackToLanding
             )}
           </section>
 
+          <HistoryList title="My order history" records={recordsForVolunteer(state, session.name)} />
           <section className="rw-card" aria-label="Open pickups" style={{ marginTop: 18 }}>
             <h2>🌱 Open pickups you can take ({openPickups.length})</h2>
             <p className="rw-muted">
@@ -417,7 +426,7 @@ export function DonorHome({ session, onSwitchRole, onLogout, onBackToLanding }) 
       return;
     }
     setState(result.state);
-    saveState(result.state);
+    saveState(result.state, session);
     setNotice({
       tone: 'ok',
       text: 'Request sent! The coordinator will offer it to a volunteer. Your exact address stays hidden until a volunteer accepts.',
@@ -532,6 +541,7 @@ export function DonorHome({ session, onSwitchRole, onLogout, onBackToLanding }) 
                 );
               })}
             </section>
+            <HistoryList title="My donation history" records={recordsForDonor(state, session.name)} />
           </div>
         </div>
       )}

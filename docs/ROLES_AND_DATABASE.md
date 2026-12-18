@@ -54,6 +54,127 @@ role + membership + assignment/ownership (`Roles.canViewPickup`), and exact
 address/pin/code fields are stripped unless `Roles.canViewExactAddress`
 passes. CSV/receipt exports never contain exact coordinates or codes.
 
+## Records / audit sync (implemented, not deployed)
+
+The workspace UI's permanent record/audit trail syncs through
+`POST|GET /api/workspace/records` (full contract in [API.md](API.md)).
+In the table that exists today (single hash key `id`, attributes `rev` +
+JSON `payload`, conditional replace on `rev` — same raw-row pattern as
+pilot pickups/sessions) the keys are:
+
+| Item | `id` key | Contents |
+|---|---|---|
+| Workspace pickups | `WORKSPACE#PICKUPS` | `{pickups:[...], syncedAt}` — replaced per sync, exact details stored but never returned |
+| Workspace records | `WORKSPACE#RECORDS` | `{records:[...], syncedAt}` — append-only audit trail (below) |
+| Pilot workspace | `PILOT#META`, `PILOT#VOLS`, `PILOT#INDEX`, `PILOT#PICKUP#<id>`, `PILOT#SHIFT#<id>`, `PILOT#SESSION#<hash>` | Pilot-mode state |
+
+Record schema (whitelist — these are the only fields accepted, stored,
+or returned; `exactAddress`, `code`, coordinates, instructions, phone,
+etc. are stripped on ingest and never reach DynamoDB):
+
+`id` (required, dedupe key), `type` (required: `ORDER_CREATED`,
+`OFFER_CREATED`, `OFFER_ACCEPTED`, `OFFER_DECLINED`, `CHECKIN_MISSED`,
+`COMPLETED`, `ADDRESS_REVEALED`, `DONATION_REQUESTED`, `SHIFT_*`),
+`pickupId`, `volunteerId`, `volunteerName`, `donorName`, `status`,
+`at` (required, epoch millis), `by`, `sample` (boolean, default false).
+
+Rules enforced by `WorkspaceSync.syncRecords` / `listRecords`:
+
+- **Append-only, permanent:** merge by `id`, first stored copy wins,
+  re-posting an id with different fields changes nothing, nothing is
+  ever deleted (posting `[]` is a no-op). Max 1000 records per POST;
+  one invalid record rejects the whole sync before any write.
+- **Role filter on read** (placeholder `X-LastBundle-Role` header, not
+  authentication): coordinator / no header (local dev) sees all;
+  volunteer sees only `?volunteerId=` / `?volunteerName=` matches;
+  donor sees only `?donorName=` matches; volunteer/donor without the
+  identity parameter gets an empty list (fail closed); unknown role →
+  `400 INVALID_ROLE`. Any role may POST; the filter shapes the echo.
+- **Known limit:** records live in one DynamoDB item, and DynamoDB
+  items cap at 400 KB (≈2,000 typical records). That is fine for a
+  pilot, but before real multi-NGO volume this must migrate to the
+  per-event items in the design above (`WS#<workspaceId>` /
+  `AUDIT#<pickupId>#<epochMillis>`, one item per record, conditional
+  put with `attribute_not_exists` for the same append-only guarantee).
+
+## AWS deployment — exact steps + cost guardrails (needs Leo's approval)
+
+**Status: NOT deployed.** Nothing in this repo is running on AWS, no AWS
+spend has been incurred, and no step below may run until Leo explicitly
+approves deployment (account, region, and budget). The records endpoint
+above works locally against DynamoDB Local exactly as it would against
+managed DynamoDB — deployment changes hosting, not the contract.
+
+Order matters: budget alarm first, deploy second, verify third.
+
+1. **Confirm account + region (Leo's call).** Existing examples use
+   `us-east-1`; pick one region deliberately and deploy only there.
+   Verify identity before anything else:
+   `aws sts get-caller-identity` (account id must be Leo's intended one).
+2. **Budget alarm before deploying** ($2/month guard, email at 80% and
+   100%). AWS Budgets lives in `us-east-1` regardless of deploy region:
+
+   ```json
+   // budget.json
+   {"BudgetName":"LastBundleFreeTierGuard","BudgetLimit":{"Amount":"2.00","Unit":"USD"},"TimeUnit":"MONTHLY","BudgetType":"COST"}
+   // notifications.json
+   [{"Notification":{"NotificationType":"ACTUAL","ComparisonOperator":"GREATER_THAN","Threshold":80,"ThresholdType":"PERCENTAGE"},
+     "Subscribers":[{"SubscriptionType":"EMAIL","Address":"<Leo's email>"}]},
+    {"Notification":{"NotificationType":"ACTUAL","ComparisonOperator":"GREATER_THAN","Threshold":100,"ThresholdType":"PERCENTAGE"},
+     "Subscribers":[{"SubscriptionType":"EMAIL","Address":"<Leo's email>"}]}]
+   ```
+
+   ```powershell
+   aws budgets create-budget --account-id <ACCOUNT_ID> --budget file://budget.json --notifications-with-subscribers file://notifications.json
+   ```
+
+   Confirm the subscription email, and check the console's Free Tier
+   usage page — allowances/terms change (including for new accounts),
+   so verify current terms instead of assuming "free".
+3. **Prerequisites:** AWS SAM CLI, JDK 17+, Maven 3.9+, AWS credentials
+   for the approved account. Run backend tests first: `mvn test`.
+4. **Validate + build:** `sam validate --region <REGION>` then `sam build`.
+5. **Deploy (only after Leo's explicit go-ahead):**
+
+   ```powershell
+   sam deploy --guided --parameter-overrides DdbEndpoint="" DdbTableName="LastBundleProd" WorkspaceSyncToken="<strong secret, not committed>" AlarmEmail="<ops email>"
+   ```
+
+   `DdbEndpoint=""` is what switches the template to managed DynamoDB
+   (`PAY_PER_REQUEST` on-demand table + Lambda + API Gateway
+   `/api/{proxy+}`). Review the changeset SAM prints before confirming.
+6. **Verify immediately:** `GET <ApiEndpoint>/api/health` (no DB),
+   `GET <ApiEndpoint>/api/workspace/records` with `X-Workspace-Token`,
+   one sample `POST` + role-filtered `GET`, the `WORKSPACE#RECORDS`
+   item in the DynamoDB console, and CloudWatch Logs for the function.
+7. **Frontend:** `npm.cmd --prefix ui run build`, host `ui/dist` on
+   Amplify Hosting or S3 + CloudFront with `/api/*` routed to the
+   `ApiEndpoint` stack output.
+8. **Rollback/teardown:** export records first (`GET
+   /api/workspace/records` as coordinator), then `sam delete` removes
+   the stack; the budget alarm stays as a guard.
+
+Cost guardrails baked into the template / required at deploy time:
+
+- **On-demand DynamoDB** (`BillingMode: PAY_PER_REQUEST`): no
+  provisioned capacity, no minimum charge; per-request pricing beyond
+  any free allowance. Idempotent record re-syncs skip the write.
+- **Free-tier reality check:** Lambda and DynamoDB have historically
+  had always-free allowances and API Gateway a 12-month one for new
+  accounts, but terms change — pilot volume should be near-zero cost,
+  **not guaranteed free**. Point-in-time recovery (enabled in the
+  template) and CloudWatch logs/alarms/SNS email can each add small
+  charges; the $2 budget alarm is the hard early warning, not a cap.
+- **Abuse caps to set at approval time (not yet in template):** Lambda
+  reserved concurrency (e.g. 10) and API Gateway stage throttling, so a
+  runaway client cannot burn budget. The 1 MiB records body cap and
+  1000-record sync cap already bound per-request work.
+- **Auth stopgap honesty:** `WORKSPACE_SYNC_TOKEN` sent from a browser
+  is visible to anyone who loads the page, and `X-LastBundle-Role` is
+  self-declared. Until the Cognito authorizer (below) is live, a public
+  deployment is for synthetic/sample data only — no real donor
+  addresses, names, or NGO records.
+
 ## OTP login (email / phone code)
 
 The login page is OTP-first, Gmail style: choose role → enter email or

@@ -232,3 +232,34 @@ export async function fetchPickupsFromApi(baseUrl, { token = '', fetchImpl, time
     };
   }
 }
+
+// POST {base}/api/workspace/records — permanent order/audit records.
+// Whitelisted fields only: exact addresses and codes never leave in a
+// record. Offline/failed sync keeps the queue for retry.
+export async function syncRecordsToApi(baseUrl, records, { token = '', fetchImpl, timeoutMs = DEFAULT_TIMEOUT_MS, role } = {}) {
+  const url = apiUrl(baseUrl, '/api/workspace/records');
+  if (!url) return { ok: false, status: API_STATUS.LOCAL, error: 'No API URL is configured — records stay in the local database.' };
+  const list = (Array.isArray(records) ? records : []).map((r) => ({
+    id: r.id, type: r.type, pickupId: r.pickupId, itemName: r.itemName,
+    category: r.category, status: r.status, volunteerId: r.volunteerId,
+    volunteerName: r.volunteerName, donorName: r.donorName, by: r.by,
+    at: r.at, sample: Boolean(r.sample),
+  }));
+  try {
+    const response = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders(token, role) },
+      body: JSON.stringify({ records: list }),
+    }, { fetchImpl, timeoutMs });
+    const body = await readJson(response);
+    if (!response.ok) {
+      return { ok: false, status: API_STATUS.OFFLINE, httpStatus: response.status,
+        error: `Records sync failed (backend ${response.status}). Records stay queued locally.` };
+    }
+    return { ok: true, status: API_STATUS.CONNECTED, httpStatus: response.status,
+      syncedCount: body?.stored ?? body?.count ?? list.length, syncedAt: Date.now() };
+  } catch {
+    return { ok: false, status: API_STATUS.OFFLINE,
+      error: 'The backend could not be reached. Records stay queued locally for retry.' };
+  }
+}
