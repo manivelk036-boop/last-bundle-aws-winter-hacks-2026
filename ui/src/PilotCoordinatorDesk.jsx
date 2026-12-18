@@ -494,6 +494,14 @@ export default function PilotCoordinatorDesk({
                 </p>
 
                 <form onSubmit={handleSetupOrLogin} className="pilot-auth-form" id="pilot-coord-auth-form">
+                  {statusInfo === null && !isOffline && (
+                    <p className="pilot-msg" role="status">Checking workspace status with Pilot API...</p>
+                  )}
+                  {isOffline && (
+                    <p className="pilot-msg is-err" role="alert">
+                      Pilot API unreachable. Confirm SAM Local / backend server is running.
+                    </p>
+                  )}
                   {!statusInfo?.initialized && (
                     <label>
                       Organization / Hub name
@@ -601,7 +609,14 @@ export default function PilotCoordinatorDesk({
               </div>
             )}
 
-            {activeTab === 'shifts' ? (
+            {dashboard === null ? (
+              <section className="status-panel" aria-live="polite">
+                <h2 className="bundle-title">Loading Pilot workspace...</h2>
+                <p className="shift-summary-text">
+                  Fetching registered volunteers, pickups, and shifts from DynamoDB.
+                </p>
+              </section>
+            ) : activeTab === 'shifts' ? (
               <div className="desk-two-col">
                 <div className="queue-column">
                   <section className="queue-panel" aria-label="Pilot shifts schedule">

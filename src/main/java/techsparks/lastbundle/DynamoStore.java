@@ -17,17 +17,28 @@ final class DynamoStore implements Workflow.Store, PilotService.RawStore {
     final String table;
 
     DynamoStore() {
-        var endpoint = URI.create(System.getenv().getOrDefault("DDB_ENDPOINT", "http://127.0.0.1:8000"));
-        if (!"http".equals(endpoint.getScheme()) || endpoint.getHost() == null ||
-            !java.util.Set.of("localhost", "127.0.0.1", "last-bundle-ddb").contains(endpoint.getHost()) ||
-            endpoint.getPort() < 1 || endpoint.getUserInfo() != null)
-            throw new IllegalArgumentException("Local DynamoDB endpoint required; no cloud endpoint allowed.");
+        String rawEndpoint = System.getenv("DDB_ENDPOINT");
+        boolean inAwsLambda = System.getenv("AWS_LAMBDA_FUNCTION_NAME") != null
+            && System.getenv("AWS_SAM_LOCAL") == null;
+        String regionName = System.getenv().getOrDefault("AWS_REGION", "us-east-1");
         table = System.getenv().getOrDefault("DDB_TABLE", "LastBundleDemo");
-        db = DynamoDbClient.builder().region(Region.US_EAST_1).endpointOverride(endpoint)
-            .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("local", "local")))
-            .httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(2)).socketTimeout(Duration.ofSeconds(4)))
-            .build();
-        init();
+
+        if ((rawEndpoint == null || rawEndpoint.isBlank()) && inAwsLambda) {
+            db = DynamoDbClient.builder().region(Region.of(regionName))
+                .httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(2)).socketTimeout(Duration.ofSeconds(4)))
+                .build();
+        } else {
+            var endpoint = URI.create((rawEndpoint == null || rawEndpoint.isBlank()) ? "http://127.0.0.1:8000" : rawEndpoint.trim());
+            if (!"http".equals(endpoint.getScheme()) || endpoint.getHost() == null ||
+                !java.util.Set.of("localhost", "127.0.0.1", "last-bundle-ddb").contains(endpoint.getHost()) ||
+                endpoint.getPort() < 1 || endpoint.getUserInfo() != null)
+                throw new IllegalArgumentException("Local DynamoDB endpoint required; no custom remote endpoint allowed.");
+            db = DynamoDbClient.builder().region(Region.of(regionName)).endpointOverride(endpoint)
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("local", "local")))
+                .httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(2)).socketTimeout(Duration.ofSeconds(4)))
+                .build();
+            init();
+        }
     }
 
     private void init() {

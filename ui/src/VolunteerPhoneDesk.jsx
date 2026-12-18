@@ -270,6 +270,9 @@ export default function VolunteerPhoneDesk({
                 </button>
               </div>
               {isOffline && <p className="pilot-msg is-err">Local Pilot API unreachable.</p>}
+              {meData === null && !isOffline && (
+                <p className="pilot-msg" role="status">Loading your volunteer assignments...</p>
+              )}
               {notice && <p className={`pilot-msg ${notice.ok ? 'is-ok' : 'is-err'}`} role="status">{notice.text}</p>}
             </section>
 
