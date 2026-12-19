@@ -20,7 +20,7 @@ public final class LocalServer {
         var json = DynamoStore.JSON;
         http.createContext("/api/", exchange -> {
             try (exchange) {
-                byte[] body = exchange.getRequestBody().readNBytes(8193);
+                byte[] body = exchange.getRequestBody().readNBytes(1_048_577); // workspace sync: pickup array / up to 1000 records
                 var query = parseQuery(exchange.getRequestURI().getRawQuery());
                 var inHeaders = new LinkedHashMap<String, String>();
                 exchange.getRequestHeaders().forEach((k, vals) -> {

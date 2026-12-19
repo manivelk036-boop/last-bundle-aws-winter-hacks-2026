@@ -6,9 +6,18 @@ import { nextDeskAction } from './desk-action.js';
 import LandingPage from './LandingPage.jsx';
 import PilotCoordinatorDesk from './PilotCoordinatorDesk.jsx';
 import VolunteerPhoneDesk from './VolunteerPhoneDesk.jsx';
+import RealWorkspace from './RealWorkspace.jsx';
+import { WORKSPACE_STORAGE_KEY, parseStoredState } from './workspace.js';
 import BlanketBoxArtwork from './BlanketBoxArtwork.jsx';
 import CategoryArtwork from './CategoryArtwork.jsx';
 import ShiftsPanel, { nextShiftAction, SHIFT_STATUS_LABELS } from './ShiftsPanel.jsx';
+import LoginPage from './LoginPage.jsx';
+import { DonorHome, VolunteerHome } from './RoleHome.jsx';
+import {
+  clearSession, loadSession, roleHomeHash, seedDemoWorkspace,
+} from './auth.js';
+import { createWorkspace } from './workspace.js';
+import { demoEngine } from './demoApi.js';
 
 const STATUS_LABELS = {
   OPEN: 'Ready to claim',
@@ -118,24 +127,41 @@ function readStoredCodes() {
   }
 }
 
+// Demo mode normally uses the Java/SAM API. On static hosting (the live
+// GitHub Pages link) there is no API, so we fall back to the in-browser
+// demo engine (synthetic data, labelled in the UI) instead of leaving
+// every demo button disabled on "API offline".
+let demoFallback = false;
+export function isDemoFallback() { return demoFallback; }
+
+async function apiCall(path, options, localFn) {
+  if (!demoFallback) {
+    try {
+      const response = await fetch(path, options);
+      const payload = await response.json().catch(() => null);
+      if (payload && response.status !== 404 && response.status !== 405) {
+        return { http: response.status, ...payload };
+      }
+    } catch { /* network down: fall through to demo engine */ }
+    demoFallback = true;
+  }
+  return localFn();
+}
+
 async function fetchBundles() {
-  const response = await fetch('/api/bundles', { cache: 'no-store' });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  return apiCall('/api/bundles', { cache: 'no-store' }, () => demoEngine.listBundles());
 }
 
 async function createPickupApi(body) {
-  const response = await fetch('/api/bundles', {
+  return apiCall('/api/bundles', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  }, () => demoEngine.createBundle(body));
 }
 
 async function callBundleApi(bundleId, action, body) {
-  const response = await fetch(
+  return apiCall(
     `/api/bundles/${encodeURIComponent(bundleId)}/${action}`,
     body === undefined
       ? { cache: 'no-store' }
@@ -143,36 +169,29 @@ async function callBundleApi(bundleId, action, body) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        }
+        },
+    () => demoEngine.bundleAction(bundleId, action, body || {}),
   );
-  const payload = await response.json();
-  return { http: response.status, ...payload };
 }
 
 async function fetchShifts() {
-  const response = await fetch('/api/shifts', { cache: 'no-store' });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  return apiCall('/api/shifts', { cache: 'no-store' }, () => demoEngine.listShifts());
 }
 
 async function callShiftApi(shiftId, action, body) {
-  const response = await fetch(`/api/shifts/${encodeURIComponent(shiftId)}/${action}`, {
+  return apiCall(`/api/shifts/${encodeURIComponent(shiftId)}/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body || {}),
-  });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  }, () => demoEngine.shiftAction(shiftId, action, body || {}));
 }
 
 async function setBackupAvailabilityApi(backupId, available) {
-  const response = await fetch(`/api/backups/${encodeURIComponent(backupId)}/availability`, {
+  return apiCall(`/api/backups/${encodeURIComponent(backupId)}/availability`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ available }),
-  });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  }, () => demoEngine.setBackupAvailability(backupId, available));
 }
 
 function getTone({ isLoading, isOffline, status }) {
@@ -812,6 +831,18 @@ function DispatchDesk({ onBackToLanding, onOpenPilot, onOpenVolunteer }) {
     setCsvStatus(null);
     const param = csvScope === 'date' && csvDate ? csvDate : 'all';
     try {
+      if (isDemoFallback()) {
+        const url = URL.createObjectURL(new Blob([demoEngine.historyCsv()], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'last-bundle-demo-history.csv';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setCsvStatus(`Downloaded ${link.download}`);
+        return;
+      }
       const response = await fetch(`/api/history.csv?date=${encodeURIComponent(param)}`, {
         cache: 'no-store',
       });
@@ -925,7 +956,7 @@ function DispatchDesk({ onBackToLanding, onOpenPilot, onOpenVolunteer }) {
           </button>
           <span className={`conn-badge is-${isOffline ? 'offline' : isLoading ? 'loading' : 'live'}`}>
             <Icon kind={isOffline ? 'offline' : isLoading ? 'loader' : 'checkCircle'} size={13} />
-            <span>{isOffline ? 'API offline' : isLoading ? 'Connecting' : 'SAM local'}</span>
+            <span>{isOffline ? 'API offline' : isLoading ? 'Connecting' : isDemoFallback() ? 'Demo (in-browser)' : 'SAM local'}</span>
           </span>
           <button
             type="button"
@@ -1982,15 +2013,36 @@ function DispatchDesk({ onBackToLanding, onOpenPilot, onOpenVolunteer }) {
   );
 }
 
+function hasRealWorkspace() {
+  try {
+    return Boolean(parseStoredState(window.localStorage.getItem(WORKSPACE_STORAGE_KEY)).workspace);
+  } catch {
+    return false;
+  }
+}
+
 function hashToView(hash) {
   if (hash === '#dispatch') return 'dispatch';
   if (hash === '#pilot') return 'pilot';
   if (hash === '#volunteer') return 'volunteer';
+  if (hash === '#login') return 'login';
+  if (hash === '#my-pickups' || hash === '#volunteer-home') return 'my-pickups';
+  if (hash === '#my-donations' || hash === '#donor-home') return 'my-donations';
+  if (hash === '#app' || hash === '#workspace') return 'app';
+  // Signed-in users land on their role home; returning NGOs without a
+  // session go straight to their desk; first-time visitors see the landing.
+  if (!hash) {
+    const session = loadSession();
+    if (session) return hashToView(roleHomeHash(session.role));
+    if (hasRealWorkspace()) return 'app';
+  }
   return 'landing';
 }
 
 function RootApp() {
   const [view, setView] = useState(() => hashToView(window.location.hash));
+  const [session, setSession] = useState(() => loadSession());
+  const [loginRole, setLoginRole] = useState('coordinator');
 
   useEffect(() => {
     const onHash = () => setView(hashToView(window.location.hash));
@@ -2010,6 +2062,107 @@ function RootApp() {
     window.scrollTo(0, 0);
   }
 
+  function openLogin(role) {
+    if (role) setLoginRole(role);
+    navigate('login');
+  }
+
+  // After any sign-in: demo sessions seed a sample workspace only when the
+  // device has none (real data is never overwritten); a coordinator who
+  // just created an account gets their workspace created from the form.
+  function handleSignedIn(nextSession) {
+    try {
+      if (!hasRealWorkspace()) {
+        if (nextSession.demo) {
+          const seeded = seedDemoWorkspace();
+          if (seeded) window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(seeded));
+        } else if (nextSession.role === 'coordinator') {
+          const created = createWorkspace({
+            organisation: nextSession.workspaceName,
+            coordinator: nextSession.name,
+            city: nextSession.city || 'Chennai',
+          });
+          if (created.ok) {
+            window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(created.state));
+          }
+        }
+      }
+    } catch { /* storage blocked: homes explain the next step */ }
+    setSession(nextSession);
+    navigate(roleHomeHash(nextSession.role).slice(1));
+  }
+
+  function handleLogout() {
+    clearSession();
+    setSession(null);
+    navigate('landing');
+  }
+
+  function handleSwitchRole() {
+    openLogin(session?.role);
+  }
+
+  if (view === 'login') {
+    return (
+      <LoginPage
+        key={loginRole}
+        initialRole={loginRole}
+        onSignedIn={handleSignedIn}
+        onBackToLanding={() => navigate('landing')}
+      />
+    );
+  }
+  if (view === 'my-pickups') {
+    if (!session || session.role !== 'volunteer') {
+      return (
+        <LoginPage
+          key="volunteer"
+          initialRole="volunteer"
+          onSignedIn={handleSignedIn}
+          onBackToLanding={() => navigate('landing')}
+        />
+      );
+    }
+    return (
+      <VolunteerHome
+        session={session}
+        onSwitchRole={handleSwitchRole}
+        onLogout={handleLogout}
+        onBackToLanding={() => navigate('landing')}
+      />
+    );
+  }
+  if (view === 'my-donations') {
+    if (!session || session.role !== 'donor') {
+      return (
+        <LoginPage
+          key="donor"
+          initialRole="donor"
+          onSignedIn={handleSignedIn}
+          onBackToLanding={() => navigate('landing')}
+        />
+      );
+    }
+    return (
+      <DonorHome
+        session={session}
+        onSwitchRole={handleSwitchRole}
+        onLogout={handleLogout}
+        onBackToLanding={() => navigate('landing')}
+      />
+    );
+  }
+  if (view === 'app') {
+    return (
+      <RealWorkspace
+        session={session}
+        onSwitchRole={handleSwitchRole}
+        onLogout={handleLogout}
+        onBackToLanding={() => navigate('landing')}
+        onOpenDemo={() => navigate('dispatch')}
+      />
+    );
+  }
   if (view === 'pilot') {
     return (
       <PilotCoordinatorDesk
@@ -2041,11 +2194,20 @@ function RootApp() {
   }
   return (
     <LandingPage
-      onOpenPilot={() => navigate('pilot')}
-      onOpenVolunteer={() => navigate('volunteer')}
+      session={session}
+      onOpenLogin={openLogin}
+      onLogout={handleLogout}
+      onOpenRoleHome={() => session && navigate(roleHomeHash(session.role).slice(1))}
+      onOpenPilot={() => navigate('app')}
+      onOpenVolunteer={() => openLogin('volunteer')}
       onOpenDesk={() => navigate('dispatch')}
     />
   );
 }
 
 createRoot(document.getElementById('root')).render(<RootApp />);
+
+// PWA: offline app shell (never caches API/private data). Production only.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}));
+}

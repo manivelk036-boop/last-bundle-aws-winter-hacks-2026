@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Three roles: Coordinator, Volunteer, Donor — each with its own OTP login and home">
+<rect width="1200" height="360" rx="28" fill="#fff6e9"/>
+<g font-family="'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif"><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="4.2s" begin="0.0s" repeatCount="indefinite"/>
+        <rect x="46" y="36" width="350" height="300" rx="24" fill="#14663c" opacity=".14"/>
+        <rect x="40" y="28" width="350" height="300" rx="24" fill="#fff" stroke="#14663c" stroke-width="3"/>
+        <rect x="40" y="28" width="350" height="12" rx="6" fill="#14663c"/>
+        <circle cx="102" cy="104" r="34" fill="#14663c"/><text x="102" y="118" font-size="34" text-anchor="middle">🧑‍💼</text>
+        <text x="152" y="100" font-size="27" font-weight="800" fill="#0b3d26">Coordinator</text>
+        <text x="152" y="128" font-size="16" fill="#4a5d52">Runs the NGO desk</text>
+        <text x="76" y="204" font-size="17" fill="#4a5d52">✓  Pickups · Roster · Shifts</text><text x="76" y="236" font-size="17" fill="#4a5d52">✓  Records database · Proof pack</text><text x="76" y="268" font-size="17" fill="#4a5d52">✓  One-tap backup recovery</text>
+        <rect x="76" y="286" width="205" height="34" rx="17" fill="#14663c"/>
+        <text x="178" y="309" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">Open #app</text>
+        <circle cx="356" cy="303" r="6" fill="#14663c"><animate attributeName="opacity" values="1;.2;1" dur="1.6s" begin="0.0s" repeatCount="indefinite"/></circle></g><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="4.2s" begin="1.3s" repeatCount="indefinite"/>
+        <rect x="441" y="36" width="350" height="300" rx="24" fill="#b7791f" opacity=".14"/>
+        <rect x="435" y="28" width="350" height="300" rx="24" fill="#fff" stroke="#b7791f" stroke-width="3"/>
+        <rect x="435" y="28" width="350" height="12" rx="6" fill="#b7791f"/>
+        <circle cx="497" cy="104" r="34" fill="#b7791f"/><text x="497" y="118" font-size="34" text-anchor="middle">🙋</text>
+        <text x="547" y="100" font-size="27" font-weight="800" fill="#0b3d26">Volunteer</text>
+        <text x="547" y="128" font-size="16" fill="#4a5d52">Accepts &amp; completes</text>
+        <text x="471" y="204" font-size="17" fill="#4a5d52">✓  Approx area before accept</text><text x="471" y="236" font-size="17" fill="#4a5d52">✓  Exact pin + code after accept</text><text x="471" y="268" font-size="17" fill="#4a5d52">✓  My order history</text>
+        <rect x="471" y="286" width="205" height="34" rx="17" fill="#b7791f"/>
+        <text x="573" y="309" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">Open #my-pickups</text>
+        <circle cx="751" cy="303" r="6" fill="#b7791f"><animate attributeName="opacity" values="1;.2;1" dur="1.6s" begin="0.5s" repeatCount="indefinite"/></circle></g><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="4.2s" begin="2.6s" repeatCount="indefinite"/>
+        <rect x="836" y="36" width="350" height="300" rx="24" fill="#0f766e" opacity=".14"/>
+        <rect x="830" y="28" width="350" height="300" rx="24" fill="#fff" stroke="#0f766e" stroke-width="3"/>
+        <rect x="830" y="28" width="350" height="12" rx="6" fill="#0f766e"/>
+        <circle cx="892" cy="104" r="34" fill="#0f766e"/><text x="892" y="118" font-size="34" text-anchor="middle">🎁</text>
+        <text x="942" y="100" font-size="27" font-weight="800" fill="#0b3d26">Donor</text>
+        <text x="942" y="128" font-size="16" fill="#4a5d52">Requests &amp; tracks</text>
+        <text x="866" y="204" font-size="17" fill="#4a5d52">✓  Donation pickup request</text><text x="866" y="236" font-size="17" fill="#4a5d52">✓  4-step live tracking</text><text x="866" y="268" font-size="17" fill="#4a5d52">✓  Full donation history</text>
+        <rect x="866" y="286" width="205" height="34" rx="17" fill="#0f766e"/>
+        <text x="968" y="309" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">Open #my-donations</text>
+        <circle cx="1146" cy="303" r="6" fill="#0f766e"><animate attributeName="opacity" values="1;.2;1" dur="1.6s" begin="1.0s" repeatCount="indefinite"/></circle></g></g></svg>

@@ -74,6 +74,8 @@ final class PilotService {
         String pickupAddress,
         String areaHint,
         String handoffInstructions,
+        Double latitude,
+        Double longitude,
         Status status,
         String offerVolunteerId,
         String assignedVolunteerId,
@@ -103,7 +105,7 @@ final class PilotService {
             var log = new ArrayList<>(events);
             if (event != null) log.add(event);
             return new PilotPickup(
-                id, category, itemName, quantity, unit, neededBy, pickupAddress, areaHint, handoffInstructions,
+                id, category, itemName, quantity, unit, neededBy, pickupAddress, areaHint, handoffInstructions, latitude, longitude,
                 nextStatus, nextOfferVol, nextAssignedVol, offerMinutes, checkInMinutes,
                 nextCutoffAt, nextDeadline, nextOfferExpires, nextActiveHash, nextRevokedHash,
                 nextOfferOutcome, nextOfferReason, nextCompletedAt, log
@@ -115,7 +117,7 @@ final class PilotService {
             var log = new ArrayList<>(events);
             log.add(extra);
             return new PilotPickup(
-                id, category, itemName, quantity, unit, neededBy, pickupAddress, areaHint, handoffInstructions,
+                id, category, itemName, quantity, unit, neededBy, pickupAddress, areaHint, handoffInstructions, latitude, longitude,
                 status, offerVolunteerId, assignedVolunteerId, offerMinutes, checkInMinutes,
                 cutoffAt, deadline, offerExpiresAt, activeHash, revokedHash,
                 offerOutcome, offerOutcomeReason, completedAt, log
@@ -501,6 +503,7 @@ final class PilotService {
         m.put("pickupAddress", p.pickupAddress());
         m.put("areaHint", p.areaHint());
         m.put("handoffInstructions", p.handoffInstructions());
+        Coordinates.putView(m, p.latitude(), p.longitude(), true);
         m.put("status", p.status().name());
         m.put("assignedVolunteerId", p.assignedVolunteerId());
         m.put("assignedVolunteerLabel", volLabel(vols, p.assignedVolunteerId()));
@@ -542,6 +545,9 @@ final class PilotService {
         // Strict need-to-know: exact street address and handoff instructions only revealed while actively assigned.
         m.put("pickupAddress", isHolder ? p.pickupAddress() : null);
         m.put("handoffInstructions", isHolder ? p.handoffInstructions() : null);
+        // Same need-to-know gate as the address: exact pin only while assigned,
+        // otherwise an approximate grid point for the map's area circle.
+        Coordinates.putView(m, p.latitude(), p.longitude(), isHolder);
         m.put("status", p.status().name());
         m.put("cutoffAt", p.cutoffAt());
         m.put("cutoffRemainingMinutes", remCutoff);
@@ -691,6 +697,14 @@ final class PilotService {
     Reply createPickup(String token, String category, String itemName, Integer quantity, String unit,
                        String neededBy, String pickupAddress, String areaHint, String handoffInstructions,
                        Integer offerMinutes, Integer checkInMinutes, Integer cutoffMinutes) {
+        return createPickup(token, category, itemName, quantity, unit, neededBy, pickupAddress, areaHint,
+            handoffInstructions, offerMinutes, checkInMinutes, cutoffMinutes, null, null);
+    }
+
+    Reply createPickup(String token, String category, String itemName, Integer quantity, String unit,
+                       String neededBy, String pickupAddress, String areaHint, String handoffInstructions,
+                       Integer offerMinutes, Integer checkInMinutes, Integer cutoffMinutes,
+                       Double latitude, Double longitude) {
         requireSession(token, "COORDINATOR");
         String cat = cleanText(category, 40);
         if (!Workflow.CATEGORIES.contains(cat)) return Reply.err(400, "INVALID_CATEGORY", "Select one of the 8 aid categories.");
@@ -712,6 +726,9 @@ final class PilotService {
         if (offerMin < 1 || offerMin > 240) return Reply.err(400, "INVALID_OFFER_MINUTES", "Offer window must be 1-240 min.");
         if (checkInMin < 1 || checkInMin > 240) return Reply.err(400, "INVALID_CHECKIN_MINUTES", "Check-in window must be 1-240 min.");
         if (cutoffMin < 1 || cutoffMin > 720) return Reply.err(400, "INVALID_CUTOFF_MINUTES", "Pickup cutoff must be 1-720 min.");
+        if (!Coordinates.isValidPair(latitude, longitude)) {
+            return Reply.err(400, "INVALID_COORDINATES", "Latitude must be -90..90 and longitude -180..180 (send both or neither).");
+        }
 
         long now = clock.millis();
         for (int retry = 0; retry < 8; retry++) {
@@ -723,7 +740,7 @@ final class PilotService {
 
             var pickup = new PilotPickup(
                 id, cat, item, quantity, normUnit, recipient.isEmpty() ? null : recipient,
-                address, area, instructions, Status.OPEN, null, null,
+                address, area, instructions, latitude, longitude, Status.OPEN, null, null,
                 offerMin, checkInMin, now + cutoffMin * 60_000L, 0L, 0L, "-", "-", null, null, 0L,
                 List.of(new PilotEvent("PICKUP_CREATED", "Coordinator", now, "Window: " + cutoffMin + "m cutoff · " + checkInMin + "m check-in"))
             );
@@ -949,7 +966,7 @@ final class PilotService {
                 sha256(issued), pickup.revokedHash(), null, null, 0L,
                 new PilotEvent("OFFER_ACCEPTED", volLabel(vols, me.id()), now, "Volunteer accepted; check-in due in " + pickup.checkInMinutes() + "m")
             ).appendEvent(new PilotEvent(
-                "ADDRESS_REVEALED", volLabel(vols, me.id()), now, "Exact address & handoff instructions unlocked for assigned volunteer"
+                "ADDRESS_REVEALED", volLabel(vols, me.id()), now, "Exact address, coordinates & handoff instructions unlocked for assigned volunteer"
             ));
             if (store.replaceRaw(key, raw.revision(), toJson(accepted))) {
                 return Reply.json(200, Map.of(
@@ -1090,6 +1107,8 @@ final class PilotService {
         var vols = readDoc(VOLS_KEY, VolunteersDoc.class, VolunteersDoc.empty());
         var pickups = loadAndMaterializePickups(vols, now);
         var sb = new StringBuilder();
+        // Coordinator-only export. Exact coordinates are deliberately never
+        // written to CSV/share/receipt paths; the map pin stays in-app.
         sb.append("pickup_id,category,item_name,quantity,unit,pickup_address,needed_by,cutoff_utc,status,assigned_volunteer,last_recorded_utc\n");
         for (var p : pickups) {
             if (p == null) continue;

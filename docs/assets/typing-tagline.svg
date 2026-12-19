@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="110" viewBox="0 0 1200 110" role="img" aria-label="Last Bundle highlights">
+<rect width="1200" height="110" rx="24" fill="#fff6e9"/>
+<rect x="14" y="14" width="1172" height="82" rx="18" fill="none" stroke="#f6c453" stroke-width="2" stroke-dasharray="8 7"><animate attributeName="stroke-dashoffset" values="0;-60" dur="3s" repeatCount="indefinite"/></rect>
+<g font-family="'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif"><g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.06;.9;1" dur="4s" begin="0s" repeatCount="indefinite"/>
+        <clipPath id="tc0"><rect x="0" y="0" height="110" width="0"><animate attributeName="width" values="0;1200;1200" keyTimes="0;.28;1" dur="4s" begin="0s" repeatCount="indefinite"/></rect></clipPath>
+        <text x="600" y="68" font-size="30" font-weight="700" text-anchor="middle" fill="#0b3d26" clip-path="url(#tc0)">Recover missed winter pickups before closing ❄️</text></g><g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.06;.9;1" dur="4s" begin="4s" repeatCount="indefinite"/>
+        <clipPath id="tc1"><rect x="0" y="0" height="110" width="0"><animate attributeName="width" values="0;1200;1200" keyTimes="0;.28;1" dur="4s" begin="4s" repeatCount="indefinite"/></rect></clipPath>
+        <text x="600" y="68" font-size="30" font-weight="700" text-anchor="middle" fill="#0b3d26" clip-path="url(#tc1)">Exact address hidden until a volunteer accepts 🛡️</text></g><g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.06;.9;1" dur="4s" begin="8s" repeatCount="indefinite"/>
+        <clipPath id="tc2"><rect x="0" y="0" height="110" width="0"><animate attributeName="width" values="0;1200;1200" keyTimes="0;.28;1" dur="4s" begin="8s" repeatCount="indefinite"/></rect></clipPath>
+        <text x="600" y="68" font-size="30" font-weight="700" text-anchor="middle" fill="#0b3d26" clip-path="url(#tc2)">One-tap backup when check-in is missed 🔁</text></g><g opacity="0">
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.06;.9;1" dur="4s" begin="12s" repeatCount="indefinite"/>
+        <clipPath id="tc3"><rect x="0" y="0" height="110" width="0"><animate attributeName="width" values="0;1200;1200" keyTimes="0;.28;1" dur="4s" begin="12s" repeatCount="indefinite"/></rect></clipPath>
+        <text x="600" y="68" font-size="30" font-weight="700" text-anchor="middle" fill="#0b3d26" clip-path="url(#tc3)">Proof for every handoff — records, receipts, audit 🧾</text></g>
+<rect x="1058" y="40" width="4" height="34" rx="2" fill="#14663c"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>
+</g></svg>

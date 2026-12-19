@@ -97,7 +97,7 @@ export default function VolunteerPhoneDesk({
         setToken(res.data.token);
         setPinInput('');
       } else {
-        setNotice({ ok: false, text: res.data?.message || res.data?.outcome || 'Sign in failed' });
+        setNotice({ ok: false, text: res.data?.message || res.data?.outcome || (res.http === 404 ? 'Pilot backend is not deployed on this link yet — use Log in (Volunteer) on the home page.' : 'Sign in failed') });
       }
     } catch {
       setIsOffline(true);

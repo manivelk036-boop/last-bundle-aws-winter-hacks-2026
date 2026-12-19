@@ -108,7 +108,8 @@ export default function PilotCoordinatorDesk({
   const loadStatus = useCallback(async () => {
     try {
       const res = await pilotFetch('/api/pilot/status');
-      setIsOffline(false);
+      // Static hosting returns 404 HTML: that is "no backend", not live.
+      setIsOffline(!res.ok);
       if (res.ok) setStatusInfo(res.data);
     } catch {
       setIsOffline(true);

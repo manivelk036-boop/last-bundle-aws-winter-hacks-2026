@@ -19,6 +19,20 @@ Parameters:
     Type: String
     Default: '12'
     Description: Offer acceptance window in seconds for scripted Demo mode.
+  WorkspaceSyncToken:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Optional shared secret for /api/workspace/pickups (X-Workspace-Token header). Set before any public deployment until Cognito per-NGO auth exists; empty only for local dev.
+  CognitoUserPoolArn:
+    Type: String
+    Default: ''
+    Description: >-
+      Production role login (Coordinator/Volunteer/Donor): set to the Cognito
+      user pool ARN to enable an API Gateway Cognito authorizer on /api/{proxy+}.
+      Pool needs custom:role and custom:workspaceId claims; Lambda then reads
+      role/workspace from the verified JWT instead of X-LastBundle-Role.
+      Empty = local/demo mode only. See docs/ROLES_AND_DATABASE.md.
   AlarmEmail:
     Type: String
     Default: ''
@@ -97,10 +111,13 @@ Resources:
           DDB_TABLE: !Ref DdbTableName
           CHECK_IN_SECONDS: !Ref CheckInSeconds
           OFFER_SECONDS: !Ref OfferSeconds
+          WORKSPACE_SYNC_TOKEN: !Ref WorkspaceSyncToken
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref DdbTableName
       Events:
+        # Single proxy route covers /api/health, /api/workspace/pickups,
+        # /api/pilot/*, /api/bundles, /api/shifts, CSV exports.
         Api:
           Type: Api
           Properties:
