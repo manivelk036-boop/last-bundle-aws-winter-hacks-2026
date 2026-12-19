@@ -18,6 +18,7 @@ import {
 } from './auth.js';
 import { createWorkspace } from './workspace.js';
 import { demoEngine } from './demoApi.js';
+import CitizenReportPage from './CitizenReport.jsx';
 
 const STATUS_LABELS = {
   OPEN: 'Ready to claim',
@@ -2029,6 +2030,9 @@ function hashToView(hash) {
   if (hash === '#my-pickups' || hash === '#volunteer-home') return 'my-pickups';
   if (hash === '#my-donations' || hash === '#donor-home') return 'my-donations';
   if (hash === '#app' || hash === '#workspace') return 'app';
+  if (hash === '#report') return 'report';
+  if (hash === '#track') return 'track';
+  if (hash === '#transparency') return 'transparency';
   // Signed-in users land on their role home; returning NGOs without a
   // session go straight to their desk; first-time visitors see the landing.
   if (!hash) {
@@ -2183,6 +2187,15 @@ function RootApp() {
       />
     );
   }
+  if (view === 'report' || view === 'track' || view === 'transparency') {
+    return (
+      <CitizenReportPage
+        key={view}
+        initialTab={view === 'report' ? 'report' : view}
+        onBackToLanding={() => navigate('landing')}
+      />
+    );
+  }
   if (view === 'dispatch') {
     return (
       <DispatchDesk
@@ -2201,6 +2214,8 @@ function RootApp() {
       onOpenPilot={() => navigate('app')}
       onOpenVolunteer={() => openLogin('volunteer')}
       onOpenDesk={() => navigate('dispatch')}
+      onOpenReport={() => navigate('report')}
+      onOpenTransparency={() => navigate('transparency')}
     />
   );
 }

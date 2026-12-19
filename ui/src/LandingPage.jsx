@@ -90,10 +90,11 @@ const FAQS = [
   ['Can everyone see the exact address?', 'No. Only the volunteer who accepts can see the exact address, and that reveal is recorded in the audit trail. The address never leaks into a WhatsApp group.'],
   ['How many volunteers can we add?', 'Unlimited. There is no per-seat charge, so every backup volunteer can be added — that is what makes missed-pickup recovery possible.'],
   ['How do we get proof?', 'Every handoff gets a code-free receipt, an audit trail, and a CSV export. The system blocks double completion — exactly 1 / 1.'],
+  ['I saw a person sleeping outside. What can I do?', 'Tap “Report someone who needs help”, pin the location, and save your tracking ID. The coordinator dispatches a volunteer, and you can track Reported → Dispatched → Delivered → Proof verified. In an emergency, call 1913 first.'],
   ['Do we need to install an app?', 'No. It opens in the browser and works on a phone. You can start a workspace in one minute.'],
 ];
 
-export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk, onOpenLogin, session, onLogout, onOpenRoleHome }) {
+export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk, onOpenLogin, session, onLogout, onOpenRoleHome, onOpenReport, onOpenTransparency }) {
   function scrollToSection(id) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -160,6 +161,17 @@ export default function LandingPage({ onOpenPilot, onOpenVolunteer, onOpenDesk, 
               </button>
             </div>
             <p className="lb-hero-note">✓ No install. No per-seat charge. If the volunteer doesn't arrive, a backup is ready.</p>
+            <div className="lb-actions" style={{ marginTop: 14 }}>
+              <button type="button" id="hero-report-btn" className="lb-btn-primary" onClick={onOpenReport}>
+                <span className="lb-btn-icon">📍</span>
+                <span><small>No login · get a tracking ID</small><strong>Report someone who needs help</strong></span>
+              </button>
+              <button type="button" className="lb-btn-secondary" onClick={onOpenTransparency}>
+                <span className="lb-btn-icon">🧾</span>
+                <span><small>Reported → delivered → proof</small><strong>Transparency dashboard</strong></span>
+              </button>
+            </div>
+            <p className="lb-hero-note">Citizen report → coordinator dispatch → volunteer delivery → Proof of Delivery (geo-tag + photo / beneficiary code).</p>
             <button type="button" className="lb-volunteer-link" onClick={() => onOpenLogin()}>
               Already have a role? Log in as Coordinator, Volunteer or Donor →
             </button>

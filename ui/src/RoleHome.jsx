@@ -18,6 +18,10 @@ import {
   volunteerOfferView,
 } from './workspace.js';
 import { HistoryList } from './RecordsPanel.jsx';
+import { ProofCapture } from './CitizenReport.jsx';
+import {
+  buildProof, completeReportWithProof, loadCitizenReports, saveCitizenReports,
+} from './citizen.js';
 import {
   buildDatabase, queueRecordsForSync, recordsForDonor, recordsForVolunteer,
   recordsFromState, saveDatabase,
@@ -138,6 +142,7 @@ export function VolunteerHome({ session, onSwitchRole, onLogout, onBackToLanding
   const [state, setState] = useState(loadState);
   const [notice, setNotice] = useState(null);
   const [openMaps, setOpenMaps] = useState({});
+  const [proofDraft, setProofDraft] = useState({});
 
   // Make sure the signed-in volunteer is on the roster so offers can be
   // addressed to them. Demo Priya is seeded; a new volunteer is added once.
@@ -218,11 +223,23 @@ export function VolunteerHome({ session, onSwitchRole, onLogout, onBackToLanding
   }
 
   function completeHandoff(pickup) {
-    if (!window.confirm('Has the coordinator confirmed your pickup code at handoff? This completes the pickup exactly once (1 / 1).')) return;
-    apply(
-      verifyHandoff(state, pickup.id, pickup.activeCode),
-      'Handoff complete — proof saved (1 / 1). Thank you!',
-    );
+    const draft = proofDraft[pickup.id] || {};
+    const reports = loadCitizenReports();
+    const report = pickup.reportId ? reports.find((r) => r.id === pickup.reportId) : null;
+    const proof = buildProof(draft, { expectedBeneficiaryCode: report?.beneficiaryCode || null });
+    if (proof.beneficiaryCodeMismatch) {
+      setNotice({ tone: 'err', text: 'Beneficiary code does not match. Check the code and try again.' });
+      return;
+    }
+    if (!window.confirm('Complete this delivery exactly once (1 / 1) with the proof captured above?')) return;
+    const result = verifyHandoff(state, pickup.id, pickup.activeCode, Date.now(), proof);
+    if (!apply(result, proof.verified
+      ? 'Delivery complete — Proof of Delivery verified (1 / 1). Thank you!'
+      : 'Handoff complete — proof recorded (1 / 1). Thank you!')) return;
+    if (report) {
+      const done = completeReportWithProof(reports, report.id, proof, { volunteerName: session.name });
+      if (done.ok) saveCitizenReports(done.reports);
+    }
   }
 
   const mapToggle = (pickup, accepted, defaultOpen = false) => {
@@ -323,9 +340,15 @@ export function VolunteerHome({ session, onSwitchRole, onLogout, onBackToLanding
                 {mapToggle(pickup, true, true)}
                 <p className="rw-code">Pickup code: <strong>{pickup.activeCode}</strong></p>
                 <p className="rw-muted">Give this code to the coordinator at handoff. Do not share it with anyone else.</p>
+                {pickup.reportId && <p className="rw-meta">📍 Citizen report: {pickup.reportId} — deliver to the person, then capture proof.</p>}
+                <ProofCapture
+                  value={proofDraft[pickup.id] || {}}
+                  onChange={(next) => setProofDraft({ ...proofDraft, [pickup.id]: next })}
+                  showBeneficiaryCode={Boolean(pickup.reportId)}
+                />
                 <div className="rw-actions">
                   <button type="button" className="rw-btn rw-btn-primary" onClick={() => completeHandoff(pickup)}>
-                    Coordinator confirmed — complete handoff
+                    Complete delivery with proof
                   </button>
                 </div>
               </article>

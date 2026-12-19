@@ -187,7 +187,7 @@ export function createPickup(state, input, id, now = Date.now()) {
   const result = validatePickupInput(input);
   if (!result.ok) return result;
   const donorName = clean(input?.donorName, 60);
-  const source = input?.source === 'donor-request' ? 'donor-request' : 'coordinator';
+  const source = ['donor-request','citizen-report'].includes(input?.source) ? input.source : 'coordinator';
   const pickup = {
     id,
     ...result.pickup,
@@ -195,6 +195,8 @@ export function createPickup(state, input, id, now = Date.now()) {
     // them. Coordinator-created pickups simply leave these empty.
     donorName,
     donorContact: clean(input?.donorContact, 80),
+    reportId: clean(input?.reportId, 20) || null,
+    proof: null,
     source,
     status: PICKUP_STATUS.READY,
     offeredVolunteerId: null,
@@ -206,7 +208,9 @@ export function createPickup(state, input, id, now = Date.now()) {
     completedAt: null,
     audit: [{
       type: 'CREATED', at: now,
-      by: source === 'donor-request' && donorName
+      by: source === 'citizen-report'
+        ? 'Coordinator (citizen report)'
+        : source === 'donor-request' && donorName
         ? `${donorName} (donor)`
         : state.workspace?.coordinator || 'Coordinator',
     }],
@@ -305,7 +309,7 @@ export function markMissedCheckIn(state, pickupId, now = Date.now()) {
   return { ok: true, state: next, pickup: updated };
 }
 
-export function verifyHandoff(state, pickupId, rawCode, now = Date.now()) {
+export function verifyHandoff(state, pickupId, rawCode, now = Date.now(), proof = null) {
   const pickup = state.pickups.find((p) => p.id === pickupId);
   const code = clean(rawCode, 40).toUpperCase();
   if (!pickup) return { ok: false, outcome: 'NOT_FOUND', error: 'Pickup not found.' };
@@ -322,14 +326,23 @@ export function verifyHandoff(state, pickupId, rawCode, now = Date.now()) {
   if (code !== pickup.activeCode.toUpperCase()) {
     return { ok: false, outcome: 'WRONG_CODE', error: "The code does not match. Check the code the volunteer has." };
   }
+  if (proof?.beneficiaryCodeMismatch) {
+    return { ok: false, outcome: 'BENEFICIARY_CODE_MISMATCH', error: 'Beneficiary code does not match. Check the code and try again.' };
+  }
   const volunteer = state.volunteers.find((v) => v.id === pickup.assignedVolunteerId);
-  const { state: next, pickup: updated } = updatePickup(state, pickupId, (p) => withAudit({
-    ...p,
-    status: PICKUP_STATUS.COMPLETED,
-    activeCode: null,
-    completionCount: 1,
-    completedAt: now,
-  }, 'COMPLETED', volunteer?.name || 'Volunteer', now));
+  const { state: next, pickup: updated } = updatePickup(state, pickupId, (p) => {
+    const done = withAudit({
+      ...p,
+      status: PICKUP_STATUS.COMPLETED,
+      activeCode: null,
+      completionCount: 1,
+      completedAt: now,
+      proof: proof || null,
+    }, 'COMPLETED', volunteer?.name || 'Volunteer', now);
+    return proof?.verified
+      ? withAudit(done, 'PROOF_VERIFIED', 'Last Bundle proof check', now)
+      : done;
+  });
   return { ok: true, outcome: 'COMPLETED', state: next, pickup: updated };
 }
 
@@ -411,6 +424,12 @@ export function receiptText(state, pickup) {
     `Collected by: ${volunteer?.name || 'Volunteer'}`,
     `Completed at: ${pickup.completedAt ? new Date(pickup.completedAt).toISOString() : ''}`,
     'Completions: 1 / 1',
+    ...(pickup.proof ? [
+      `Proof of delivery: ${pickup.proof.verified ? 'VERIFIED' : 'recorded'} (${pickup.proof.method || 'timestamp'})`,
+      ...(pickup.proof.geo ? [`Geo-tag: ${pickup.proof.geo.latitude.toFixed(5)}, ${pickup.proof.geo.longitude.toFixed(5)}${pickup.proof.geo.accuracyM ? ` (±${pickup.proof.geo.accuracyM}m)` : ''}`] : []),
+      ...(pickup.proof.capturedAt ? [`Proof captured at: ${new Date(pickup.proof.capturedAt).toISOString()}`] : []),
+      ...(pickup.reportId ? [`Citizen report: ${pickup.reportId}`] : []),
+    ] : []),
     `Audit trail: ${trail}`,
     '',
   ].join('\n');
@@ -514,6 +533,7 @@ export function proofPackSummary(state) {
       0,
     ),
     totalPickups: state.pickups.length,
+    proofVerified: state.pickups.filter((p) => p.proof?.verified).length,
   };
 }
 

@@ -207,7 +207,7 @@ test('urgency levels and at-risk ordering follow deadline', () => {
 test('proof pack summary counts receipts, audit, and reveals', () => {
   let state = seededState();
   assert.deepEqual(proofPackSummary(state), {
-    receiptsReady: 0, auditEvents: 1, addressReveals: 0, totalPickups: 1,
+    receiptsReady: 0, auditEvents: 1, addressReveals: 0, totalPickups: 1, proofVerified: 0,
   });
   state = offerPickup(state, 'pickup-1', 'vol-maya', NOW).state;
   state = respondToOffer(state, 'pickup-1', 'vol-maya', true, 'P-ABC123', NOW).state;
