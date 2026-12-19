@@ -34,7 +34,9 @@
   📣 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#report"><b>Report someone who needs help</b></a> ·
   🔎 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#track"><b>Track my report</b></a> ·
   📊 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#transparency"><b>Transparency dashboard</b></a> ·
-  📄 <a href="docs/PROBLEM_STATEMENT.md"><b>Complete problem statement</b></a>
+  📄 <a href="docs/PROBLEM_STATEMENT.md"><b>Complete problem statement</b></a> ·
+  📋 <a href="docs/PRD.md"><b>PRD</b></a> ·
+  📈 <a href="docs/MRD.md"><b>MRD</b></a>
 </p>
 
 <p align="center"><img src="docs/assets/stats-counters.svg" alt="78/78 UI tests, 41/41 backend tests, 8 aid categories, ₹0 per month on AWS Free Tier at pilot scale" width="100%"></p>
@@ -399,6 +401,8 @@ Safe deploy order (owner approval required — not yet deployed):
 
 - [SUBMISSION.md](SUBMISSION.md) — hackathon writeup + demo script
 - [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) — complete top-to-bottom problem statement
+- [docs/PRD.md](docs/PRD.md) — Product Requirements Document: personas, user stories, features, functional/non-functional requirements, metrics, roadmap
+- [docs/MRD.md](docs/MRD.md) — Market Requirements Document: segments, competitors, gap, positioning, pricing, go-to-market, risks
 - [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md)
 - [docs/ROLES_AND_DATABASE.md](docs/ROLES_AND_DATABASE.md) — roles, DynamoDB design, OTP, deploy steps
 - [docs/MAP_AND_API.md](docs/MAP_AND_API.md) — map privacy model + sync contract
