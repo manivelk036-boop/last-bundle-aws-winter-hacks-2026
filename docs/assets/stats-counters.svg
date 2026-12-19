@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220" viewBox="0 0 1200 220" role="img" aria-label="Last Bundle by the numbers: 74 of 74 UI tests, 41 of 41 backend tests, 8 aid categories, zero rupees per month on AWS Free Tier">
+<rect width="1200" height="220" rx="28" fill="#f2f8f3"/>
+<g font-family="'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif"><g>
+        <circle cx="170" cy="92" r="52" fill="#fff" stroke="#e3efe6" stroke-width="9"/>
+        <circle cx="170" cy="92" r="52" fill="none" stroke="#1d8a52" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 170 92)">
+          <animate attributeName="stroke-dashoffset" values="327;39;39" keyTimes="0;.22;1" dur="8s" begin="0.0s" repeatCount="indefinite"/></circle>
+        <g><animate attributeName="opacity" values="0;1;1" keyTimes="0;.12;1" dur="8s" begin="0.0s" repeatCount="indefinite"/>
+        <animateTransform attributeName="transform" type="translate" values="0 14;0 0;0 0" keyTimes="0;.15;1" dur="8s" begin="0.0s" repeatCount="indefinite"/>
+        <text x="170" y="106" font-size="38" font-weight="800" text-anchor="middle" fill="#0b3d26">74<tspan font-size="20" fill="#1d8a52">/74</tspan></text></g>
+        <text x="170" y="182" font-size="17" font-weight="600" text-anchor="middle" fill="#4a5d52">UI tests passing</text></g><g>
+        <circle cx="460" cy="92" r="52" fill="#fff" stroke="#e3efe6" stroke-width="9"/>
+        <circle cx="460" cy="92" r="52" fill="none" stroke="#0f766e" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 460 92)">
+          <animate attributeName="stroke-dashoffset" values="327;39;39" keyTimes="0;.22;1" dur="8s" begin="0.35s" repeatCount="indefinite"/></circle>
+        <g><animate attributeName="opacity" values="0;1;1" keyTimes="0;.12;1" dur="8s" begin="0.35s" repeatCount="indefinite"/>
+        <animateTransform attributeName="transform" type="translate" values="0 14;0 0;0 0" keyTimes="0;.15;1" dur="8s" begin="0.35s" repeatCount="indefinite"/>
+        <text x="460" y="106" font-size="38" font-weight="800" text-anchor="middle" fill="#0b3d26">41<tspan font-size="20" fill="#0f766e">/41</tspan></text></g>
+        <text x="460" y="182" font-size="17" font-weight="600" text-anchor="middle" fill="#4a5d52">Backend tests passing</text></g><g>
+        <circle cx="750" cy="92" r="52" fill="#fff" stroke="#e3efe6" stroke-width="9"/>
+        <circle cx="750" cy="92" r="52" fill="none" stroke="#b7791f" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 750 92)">
+          <animate attributeName="stroke-dashoffset" values="327;39;39" keyTimes="0;.22;1" dur="8s" begin="0.7s" repeatCount="indefinite"/></circle>
+        <g><animate attributeName="opacity" values="0;1;1" keyTimes="0;.12;1" dur="8s" begin="0.7s" repeatCount="indefinite"/>
+        <animateTransform attributeName="transform" type="translate" values="0 14;0 0;0 0" keyTimes="0;.15;1" dur="8s" begin="0.7s" repeatCount="indefinite"/>
+        <text x="750" y="106" font-size="38" font-weight="800" text-anchor="middle" fill="#0b3d26">8<tspan font-size="20" fill="#b7791f"></tspan></text></g>
+        <text x="750" y="182" font-size="17" font-weight="600" text-anchor="middle" fill="#4a5d52">Aid categories + shifts</text></g><g>
+        <circle cx="1040" cy="92" r="52" fill="#fff" stroke="#e3efe6" stroke-width="9"/>
+        <circle cx="1040" cy="92" r="52" fill="none" stroke="#14663c" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 1040 92)">
+          <animate attributeName="stroke-dashoffset" values="327;39;39" keyTimes="0;.22;1" dur="8s" begin="1.0499999999999998s" repeatCount="indefinite"/></circle>
+        <g><animate attributeName="opacity" values="0;1;1" keyTimes="0;.12;1" dur="8s" begin="1.0499999999999998s" repeatCount="indefinite"/>
+        <animateTransform attributeName="transform" type="translate" values="0 14;0 0;0 0" keyTimes="0;.15;1" dur="8s" begin="1.0499999999999998s" repeatCount="indefinite"/>
+        <text x="1040" y="106" font-size="38" font-weight="800" text-anchor="middle" fill="#0b3d26">0<tspan font-size="20" fill="#14663c">₹</tspan></text></g>
+        <text x="1040" y="182" font-size="17" font-weight="600" text-anchor="middle" fill="#4a5d52">per month · AWS Free Tier*</text></g>
+<text x="600" y="210" font-size="13" text-anchor="middle" fill="#4a5d52">*At pilot scale, after the submission-time AWS deployment with a budget alarm first.</text>
+</g></svg>

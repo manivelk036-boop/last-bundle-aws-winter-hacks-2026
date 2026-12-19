@@ -1,22 +1,35 @@
 <p align="center"><img src="docs/assets/hero-banner.svg" alt="Last Bundle — One missed pickup. Not one missed winter. Ever." width="100%"></p>
 
+<p align="center"><img src="docs/assets/typing-tagline.svg" alt="Recover missed winter pickups · address hidden until accept · one-tap backup · proof for every handoff" width="100%"></p>
+
 <p align="center">
   <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/"><img alt="Live app" src="https://img.shields.io/badge/▶_Live_App-Open_Last_Bundle-14663c?style=for-the-badge"></a>
   <img alt="UI tests 74/74" src="https://img.shields.io/badge/UI_Tests-74%2F74_pass-1d8a52?style=for-the-badge">
   <img alt="Backend tests 41/41" src="https://img.shields.io/badge/Backend_Tests-41%2F41_pass-0f766e?style=for-the-badge">
   <img alt="AWS Free Tier" src="https://img.shields.io/badge/AWS-Free_Tier_~₹0%2Fmonth-f6c453?style=for-the-badge">
 </p>
+<p align="center">
+  <img alt="React 19 PWA" src="https://img.shields.io/badge/React_19-PWA_installable-14663c?style=flat-square">
+  <img alt="Java Lambda" src="https://img.shields.io/badge/Java-Lambda_%2B_DynamoDB-0f766e?style=flat-square">
+  <img alt="OpenStreetMap" src="https://img.shields.io/badge/Maps-OpenStreetMap_privacy_shield-1d8a52?style=flat-square">
+  <img alt="OTP login" src="https://img.shields.io/badge/Login-Role_OTP_×_3-b7791f?style=flat-square">
+  <img alt="Unlimited volunteers" src="https://img.shields.io/badge/Volunteers-Unlimited_·_no_per--seat-14663c?style=flat-square">
+</p>
 
 <p align="center"><b>Tech Sparks · WeMakeDevs Winter Hacks 2026 (AWS Builder Center)</b></p>
 
-| 🧑‍💼 Coordinator | 🙋 Volunteer | 🎁 Donor |
-| :---: | :---: | :---: |
-| Runs the NGO desk | Accepts & completes pickups | Requests & tracks donations |
-| Pickups · Roster · Shifts · Records | Approx area → exact pin after accept | 4-step tracking · History |
-| [`#app`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#app) | [`#my-pickups`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-pickups) | [`#my-donations`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-donations) |
+<p align="center"><img src="docs/assets/role-cards.svg" alt="Three roles side by side: Coordinator runs the NGO desk, Volunteer accepts and completes, Donor requests and tracks" width="100%"></p>
+<p align="center">
+  🧑‍💼 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#app"><b>Coordinator desk</b></a> ·
+  🙋 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-pickups"><b>Volunteer home</b></a> ·
+  🎁 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-donations"><b>Donor home</b></a> ·
+  🔑 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#login"><b>Role OTP login</b></a>
+</p>
 
 <p align="center"><img src="docs/assets/flow-animation.svg" alt="Coordinator adds pickup, volunteer accepts, completed 1/1 with proof" width="100%"></p>
 <p align="center"><sub>Coordinator adds a pickup → volunteer accepts (exact pin unlocks) → one proved handoff, <b>1/1</b>.</sub></p>
+
+<p align="center"><img src="docs/assets/stats-counters.svg" alt="74/74 UI tests, 41/41 backend tests, 8 aid categories, ₹0 per month on AWS Free Tier at pilot scale" width="100%"></p>
 
 Open it on any phone or laptop — landing page, role OTP login, coordinator
 desk, volunteer and donor homes, records database, and live maps all work
@@ -232,9 +245,9 @@ flowchart LR
 
 Verified 2026-12-18:
 
-- **UI tests: 70 / 70 pass** (`npm --prefix ui test`) — workspace logic,
+- **UI tests: 74 / 74 pass** (`npm --prefix ui test`) — workspace logic,
   geo/privacy fuzzing, geocode, API client, auth, OTP, records database,
-  receipts; plus a clean Vite production build.
+  receipts, in-browser demo engine; plus a clean Vite production build.
 - **Backend tests: 41 / 41 pass** (`mvn test`, Temurin JDK 21) — pilot
   workflow, map privacy, role access, OTP service, records sync,
   stale-code and duplicate-completion rejection.
@@ -323,3 +336,8 @@ Safe deploy order (owner approval required — not yet deployed):
 - [docs/API.md](docs/API.md) — API route reference
 - [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)
 - [docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md)
+
+---
+
+<p align="center"><a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/"><img src="docs/assets/footer-wave.svg" alt="Last Bundle — built for winter, made for real NGOs. Open the live app." width="100%"></a></p>
+<p align="center"><sub>❄️ One missed pickup. <b>Not one missed winter.</b> Ever. 🎁</sub></p>
