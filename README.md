@@ -29,6 +29,14 @@
 <p align="center"><img src="docs/assets/flow-animation.svg" alt="Coordinator adds pickup, volunteer accepts, completed 1/1 with proof" width="100%"></p>
 <p align="center"><sub>Coordinator adds a pickup → volunteer accepts (exact pin unlocks) → one proved handoff, <b>1/1</b>.</sub></p>
 
+<p align="center"><img src="docs/assets/citizen-cycle.svg" alt="Citizen report, dispatch, delivery, proof verified — with public transparency counts" width="100%"></p>
+<p align="center">
+  📣 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#report"><b>Report someone who needs help</b></a> ·
+  🔎 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#track"><b>Track my report</b></a> ·
+  📊 <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#transparency"><b>Transparency dashboard</b></a> ·
+  📄 <a href="docs/PROBLEM_STATEMENT.md"><b>Complete problem statement</b></a>
+</p>
+
 <p align="center"><img src="docs/assets/stats-counters.svg" alt="78/78 UI tests, 41/41 backend tests, 8 aid categories, ₹0 per month on AWS Free Tier at pilot scale" width="100%"></p>
 
 Open it on any phone or laptop — landing page, role OTP login, coordinator
@@ -45,7 +53,7 @@ separate demo build.
 4. Citizen: open `#report`, report a person who needs help, save the
    tracking ID, and track Reported → Dispatched → Delivered → Proof verified.
 
-🎬 A captioned 2:30 demo video (sample data, labelled in-video) is prepared
+🎬 A captioned 2:50 demo video with English narration (including the Citizen Report → Proof scene; sample data, labelled in-video) is prepared
 — see [`docs/demo/`](docs/demo/README.md) and the scene-by-scene script in
 [SUBMISSION.md](SUBMISSION.md). Public video link lands here once uploaded.
 
@@ -357,7 +365,8 @@ Safe deploy order (owner approval required — not yet deployed):
 
 ## Docs
 
-- [SUBMISSION.md](SUBMISSION.md) — hackathon writeup + 2:30 demo script
+- [SUBMISSION.md](SUBMISSION.md) — hackathon writeup + demo script
+- [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) — complete top-to-bottom problem statement
 - [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md)
 - [docs/ROLES_AND_DATABASE.md](docs/ROLES_AND_DATABASE.md) — roles, DynamoDB design, OTP, deploy steps
 - [docs/MAP_AND_API.md](docs/MAP_AND_API.md) — map privacy model + sync contract
