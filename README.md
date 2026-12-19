@@ -16,11 +16,23 @@
 | [`#app`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#app) | [`#my-pickups`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-pickups) | [`#my-donations`](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#my-donations) |
 
 <p align="center"><img src="docs/assets/flow-animation.svg" alt="Coordinator adds pickup, volunteer accepts, completed 1/1 with proof" width="100%"></p>
+<p align="center"><sub>Coordinator adds a pickup → volunteer accepts (exact pin unlocks) → one proved handoff, <b>1/1</b>.</sub></p>
 
 Open it on any phone or laptop — landing page, role OTP login, coordinator
 desk, volunteer and donor homes, records database, and live maps all work
 today. The hackathon submission **is** this real working app, not a
 separate demo build.
+
+### ▶ Try it in 60 seconds
+1. Open the **[live app](https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/#login)** and pick a role (Coordinator / Volunteer / Donor).
+2. Tap a labelled demo account (Meena / Priya / Arun) — or enter any
+   email/phone, tap **Send OTP**, and type the code shown in the demo banner.
+3. Coordinator: add a pickup in `#app`. Volunteer: accept it in
+   `#my-pickups` and watch the approximate circle become the exact pin.
+
+🎬 A captioned 2:30 demo video (sample data, labelled in-video) is prepared
+— see [`docs/demo/`](docs/demo/README.md) and the scene-by-scene script in
+[SUBMISSION.md](SUBMISSION.md). Public video link lands here once uploaded.
 
 > **One winter moment:** A night shelter is waiting for blankets before
 > closing tonight. When an assigned volunteer misses check-in, most
@@ -134,6 +146,8 @@ first volunteer's missed history.
 ### Live maps with a privacy shield
 
 <p align="center"><img src="docs/assets/map-privacy.svg" alt="Approximate area before accept, exact pin after accept" width="100%"></p>
+<p align="center"><sub>Before accept: approximate area only. After accept: exact pin + address, every reveal audited.</sub></p>
+
 - **OpenStreetMap** (default, free, no API key) with place search
   (Nominatim), **Satellite** toggle, and **Google Map** free-embed
   toggle (no API key/billing) plus Google Maps directions links.

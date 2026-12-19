@@ -41,19 +41,27 @@ Live today: the full frontend on GitHub Pages with an on-device IndexedDB record
 
 Record on the live link. Use demo logins (labelled) and synthetic sample data only; keep real passcodes off screen.
 
+> **Demo video status (checked 2026-12-19):** a captioned 2:30 cut following this exact script, with sample data labelled in-video, is prepared (`docs/demo/last-bundle-demo.mp4` + `poster.jpg`; see [docs/demo/README.md](docs/demo/README.md)). The video file itself still needs uploading/hosting and its public link added here before final submission — do not submit a link that does not resolve.
+
+Each scene below lists the exact on-screen navigation (verified against the current app) so the recording never hunts for a button:
+
 - **0:00 – 0:20 · Winter problem (landing `/`)**
   > "A shelter waits for blankets before closing; the volunteer misses check-in. Coordinators drop the donor's address into a group chat — leaking it to everyone, risking duplicate handoffs, and losing every record. Last Bundle is the real app that fixes all three. This is the live product."
 
 - **0:20 – 0:45 · Role OTP login (`#login`)**
+  - On screen: role tabs (Coordinator / Volunteer / Donor) → contact → **Send OTP** → 6-digit code from the labelled demo banner. (Faster alternative if timing slips: the "Try a demo account" chips at the bottom of the login card.)
   > "Three roles, three logins. Coordinator, Volunteer, Donor — Gmail-style OTP: email, Send OTP, six-digit code. Demo mode shows the code here; in production Amazon SES emails it. Logging in as the coordinator."
 
 - **0:45 – 1:10 · Desk + pickup + map privacy (`#app`)**
+  - On screen: **Coordinator desk** tab → create the pickup → switch to the **Volunteer view** tab and select the volunteer to show the area-only offer and approximate map circle.
   > "One-minute workspace, unlimited volunteers, no per-seat charge. Create a Blanket Bundle pickup with a map pin — area hint public, exact address and pin behind the privacy shield. The volunteer sees only this approximate circle on the live map."
 
 - **1:10 – 1:40 · Accept, reveal, missed check-in → backup**
+  - On screen: accept in **Volunteer view** (exact pin/address/code unlock) → back on **Coordinator desk**, use **"Volunteer didn't arrive — ready a backup"** / **One-tap backup** in the at-risk list.
   > "On accept, the exact pin, address and one-time code unlock, and ADDRESS_REVEALED is audited. But this volunteer misses check-in — the desk prompts me, one tap offers the backup and revokes the old code instantly. The old code now fails: STALE_CODE."
 
 - **1:40 – 2:05 · Single handoff + records + proof**
+  - On screen: complete the handoff, then scroll the **Coordinator desk** to **"🗄️ Records — order database"** (search/filter, volunteer summary, **Export records CSV**). Records contain no exact addresses or pickup codes.
   > "The backup completes exactly once — 1/1, duplicates blocked. And nothing is lost: the Records database keeps every event — offered, missed, revealed, completed — per volunteer, exportable to CSV. Receipt and audit complete the proof pack."
 
 - **2:05 – 2:30 · AWS + close**
