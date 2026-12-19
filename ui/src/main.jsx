@@ -17,6 +17,7 @@ import {
   clearSession, loadSession, roleHomeHash, seedDemoWorkspace,
 } from './auth.js';
 import { createWorkspace } from './workspace.js';
+import { demoEngine } from './demoApi.js';
 
 const STATUS_LABELS = {
   OPEN: 'Ready to claim',
@@ -126,24 +127,41 @@ function readStoredCodes() {
   }
 }
 
+// Demo mode normally uses the Java/SAM API. On static hosting (the live
+// GitHub Pages link) there is no API, so we fall back to the in-browser
+// demo engine (synthetic data, labelled in the UI) instead of leaving
+// every demo button disabled on "API offline".
+let demoFallback = false;
+export function isDemoFallback() { return demoFallback; }
+
+async function apiCall(path, options, localFn) {
+  if (!demoFallback) {
+    try {
+      const response = await fetch(path, options);
+      const payload = await response.json().catch(() => null);
+      if (payload && response.status !== 404 && response.status !== 405) {
+        return { http: response.status, ...payload };
+      }
+    } catch { /* network down: fall through to demo engine */ }
+    demoFallback = true;
+  }
+  return localFn();
+}
+
 async function fetchBundles() {
-  const response = await fetch('/api/bundles', { cache: 'no-store' });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  return apiCall('/api/bundles', { cache: 'no-store' }, () => demoEngine.listBundles());
 }
 
 async function createPickupApi(body) {
-  const response = await fetch('/api/bundles', {
+  return apiCall('/api/bundles', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  }, () => demoEngine.createBundle(body));
 }
 
 async function callBundleApi(bundleId, action, body) {
-  const response = await fetch(
+  return apiCall(
     `/api/bundles/${encodeURIComponent(bundleId)}/${action}`,
     body === undefined
       ? { cache: 'no-store' }
@@ -151,36 +169,29 @@ async function callBundleApi(bundleId, action, body) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        }
+        },
+    () => demoEngine.bundleAction(bundleId, action, body || {}),
   );
-  const payload = await response.json();
-  return { http: response.status, ...payload };
 }
 
 async function fetchShifts() {
-  const response = await fetch('/api/shifts', { cache: 'no-store' });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  return apiCall('/api/shifts', { cache: 'no-store' }, () => demoEngine.listShifts());
 }
 
 async function callShiftApi(shiftId, action, body) {
-  const response = await fetch(`/api/shifts/${encodeURIComponent(shiftId)}/${action}`, {
+  return apiCall(`/api/shifts/${encodeURIComponent(shiftId)}/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body || {}),
-  });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  }, () => demoEngine.shiftAction(shiftId, action, body || {}));
 }
 
 async function setBackupAvailabilityApi(backupId, available) {
-  const response = await fetch(`/api/backups/${encodeURIComponent(backupId)}/availability`, {
+  return apiCall(`/api/backups/${encodeURIComponent(backupId)}/availability`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ available }),
-  });
-  const payload = await response.json();
-  return { http: response.status, ...payload };
+  }, () => demoEngine.setBackupAvailability(backupId, available));
 }
 
 function getTone({ isLoading, isOffline, status }) {
@@ -820,6 +831,18 @@ function DispatchDesk({ onBackToLanding, onOpenPilot, onOpenVolunteer }) {
     setCsvStatus(null);
     const param = csvScope === 'date' && csvDate ? csvDate : 'all';
     try {
+      if (isDemoFallback()) {
+        const url = URL.createObjectURL(new Blob([demoEngine.historyCsv()], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'last-bundle-demo-history.csv';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setCsvStatus(`Downloaded ${link.download}`);
+        return;
+      }
       const response = await fetch(`/api/history.csv?date=${encodeURIComponent(param)}`, {
         cache: 'no-store',
       });
@@ -933,7 +956,7 @@ function DispatchDesk({ onBackToLanding, onOpenPilot, onOpenVolunteer }) {
           </button>
           <span className={`conn-badge is-${isOffline ? 'offline' : isLoading ? 'loading' : 'live'}`}>
             <Icon kind={isOffline ? 'offline' : isLoading ? 'loader' : 'checkCircle'} size={13} />
-            <span>{isOffline ? 'API offline' : isLoading ? 'Connecting' : 'SAM local'}</span>
+            <span>{isOffline ? 'API offline' : isLoading ? 'Connecting' : isDemoFallback() ? 'Demo (in-browser)' : 'SAM local'}</span>
           </span>
           <button
             type="button"
@@ -2176,7 +2199,7 @@ function RootApp() {
       onLogout={handleLogout}
       onOpenRoleHome={() => session && navigate(roleHomeHash(session.role).slice(1))}
       onOpenPilot={() => navigate('app')}
-      onOpenVolunteer={() => navigate('volunteer')}
+      onOpenVolunteer={() => openLogin('volunteer')}
       onOpenDesk={() => navigate('dispatch')}
     />
   );

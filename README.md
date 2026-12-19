@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/"><img alt="Live app" src="https://img.shields.io/badge/▶_Live_App-Open_Last_Bundle-14663c?style=for-the-badge"></a>
-  <img alt="UI tests 70/70" src="https://img.shields.io/badge/UI_Tests-70%2F70_pass-1d8a52?style=for-the-badge">
+  <img alt="UI tests 74/74" src="https://img.shields.io/badge/UI_Tests-74%2F74_pass-1d8a52?style=for-the-badge">
   <img alt="Backend tests 41/41" src="https://img.shields.io/badge/Backend_Tests-41%2F41_pass-0f766e?style=for-the-badge">
   <img alt="AWS Free Tier" src="https://img.shields.io/badge/AWS-Free_Tier_~₹0%2Fmonth-f6c453?style=for-the-badge">
 </p>

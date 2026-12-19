@@ -232,10 +232,14 @@ button.lb-role-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px
 .lb-split-secure { text-align:center; margin:18px 0 0; font-size:12.5px; font-weight:400; line-height:1.55; color:#7A6A4A; }
 @media (max-width:920px){
   .lb-split{grid-template-columns:minmax(0,1fr)}
-  .lb-split-brand{padding:28px 22px 24px;justify-content:flex-start}
-  .lb-split-eyebrow{margin-top:24px}
-  .lb-glass-list{max-width:none}
-  .lb-split-formside{padding:22px 14px 36px;align-items:flex-start}
+  /* Compact brand panel on phones: logo + headline only, so the login
+     form is visible without scrolling past a full-screen banner. */
+  .lb-split-brand{padding:20px 22px 18px;justify-content:flex-start}
+  .lb-split .lb-split-brand .lb-split-eyebrow{margin:16px 0 8px}
+  .lb-split-headline{font-size:clamp(28px,8vw,36px)}
+  .lb-split .lb-split-brand .lb-split-sub{margin-top:10px;font-size:14.5px;line-height:1.55}
+  .lb-glass-list,.lb-split-trust{display:none}
+  .lb-split-formside{padding:18px 14px 36px;align-items:flex-start}
   .lb-split-card{padding:26px 20px 22px;border-radius:22px}
 }
 @media (max-width:400px){
