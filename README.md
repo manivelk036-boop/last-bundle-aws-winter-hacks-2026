@@ -67,6 +67,8 @@ separate demo build.
 
 ---
 
+
+<p align="center"><img src="docs/assets/divider-snow.svg" alt="Snow divider" width="100%"></p>
 ## Citizen Report → Dispatch → Proof of Delivery
 
 Chennai has shelter helplines (1913) and shelters — but no end-to-end proof
@@ -95,6 +97,8 @@ tracking layer that helplines and shelters can adopt.
 
 ## The problem
 
+<p align="center"><img src="docs/assets/problem-banner.svg" alt="The problem: stranded supplies, address leak, double-claim, no records" width="100%"></p>
+
 Winter mutual-aid drives fail most often in the final hour before shelter
 closing:
 
@@ -107,7 +111,11 @@ closing:
 - **No records** — orders, missed check-ins, and completions vanish into
   chat history, so nobody can prove what happened.
 
+
+<p align="center"><img src="docs/assets/divider-snow.svg" alt="Snow divider" width="100%"></p>
 ## What the app does today
+
+<p align="center"><img src="docs/assets/tech-stack-animation.svg" alt="Tech stack: React PWA, Java Lambda, OpenStreetMap, role OTP, IndexedDB, DynamoDB" width="100%"></p>
 
 ### Landing page (`/`)
 Warm, phone-first landing in clean English (Plus Jakarta Sans, proper
@@ -171,6 +179,8 @@ Request a donation pickup and track it through 4 steps, with full
 donation history. Donors never see handoff codes or other donors' data.
 
 ### Records database + Records page
+
+<p align="center"><img src="docs/assets/records-animation.svg" alt="Records database: created, offered, accepted, missed, revealed, completed 1/1" width="100%"></p>
 Every order event is stored as a **permanent record**: created, offered,
 accepted, declined, missed check-in, address revealed (audit), completed
 `1/1`, donation requested, shift events — each with timestamps and
@@ -210,6 +220,8 @@ first volunteer's missed history.
   directions + audit. Details: [docs/MAP_AND_API.md](docs/MAP_AND_API.md).
 
 ### Proof pack
+
+<p align="center"><img src="docs/assets/proof-animation.svg" alt="Proof of delivery: geo-tag, photo, beneficiary code, receipt and audit" width="100%"></p>
 Every handoff produces proof in the core product, not a paid tier:
 code-free receipt, CSV export, audit trail (including every
 `ADDRESS_REVEALED`), and the permanent records database.
@@ -225,7 +237,11 @@ Winter Jackets, Cold-Weather Winter Kit) for evaluators, kept fully
 separate from real workspace data. The pilot desks exercise the same
 safety rules against the Java backend API.
 
+
+<p align="center"><img src="docs/assets/divider-snow.svg" alt="Snow divider" width="100%"></p>
 ## Why Last Bundle (vs existing tools)
+
+<p align="center"><img src="docs/assets/why-animation.svg" alt="Why Last Bundle: unlimited volunteers, privacy shield, backup recovery, proof pack" width="100%"></p>
 
 Volunteer platforms punish adding volunteers with per-seat pricing, gate
 reporting/automation behind tiers, and need configuration-heavy setup;
@@ -241,6 +257,8 @@ core product. Full drawback-by-drawback comparison:
 [docs/COMPETITOR_COMPARISON.md](docs/COMPETITOR_COMPARISON.md).
 
 ## Architecture
+
+<p align="center"><img src="docs/assets/architecture-animation.svg" alt="AWS architecture: phone PWA, API Gateway, Lambda Java, DynamoDB" width="100%"></p>
 
 ```mermaid
 flowchart LR
@@ -279,6 +297,8 @@ flowchart LR
 
 ## Tests
 
+<p align="center"><img src="docs/assets/tests-animation.svg" alt="Tests: 78/78 UI, 41/41 backend, stale code 409, exactly one completion 1/1" width="100%"></p>
+
 Verified 2026-12-18:
 
 - **UI tests: 78 / 78 pass** (`npm --prefix ui test`) — workspace logic,
@@ -314,6 +334,8 @@ cd ui; npm.cmd ci; $env:VITE_API_TARGET = "http://127.0.0.1:3003"; npm.cmd run d
 
 ## Deploy to AWS (free tier, at submission time)
 
+<p align="center"><img src="docs/assets/deploy-animation.svg" alt="Deploy to AWS free tier: budget alarm, SAM deploy, Cognito and SES, sync phones" width="100%"></p>
+
 The stack is designed to run inside the AWS Free Tier at pilot scale:
 Lambda (1M requests/month free), DynamoDB on-demand (25 GB free),
 Cognito (thousands of monthly users free), API Gateway (1M calls free
@@ -348,7 +370,11 @@ Safe deploy order (owner approval required — not yet deployed):
 
 </details>
 
+
+<p align="center"><img src="docs/assets/divider-snow.svg" alt="Snow divider" width="100%"></p>
 ## Honest boundaries
+
+<p align="center"><img src="docs/assets/honest-animation.svg" alt="Honest boundaries: live today on GitHub Pages, cross-phone sync after AWS deploy" width="100%"></p>
 
 - **Live today:** the full frontend app on GitHub Pages with a real
   on-device IndexedDB records database. Data lives on that device;
@@ -363,6 +389,12 @@ Safe deploy order (owner approval required — not yet deployed):
   field validation, or public adoption is claimed yet. The next real
   step after the hackathon is a pilot with one NGO/mutual-aid group.
 
+## Roadmap
+
+<p align="center"><img src="docs/assets/roadmap-animation.svg" alt="Roadmap: submit, AWS deploy, NGO pilot, citizen scale, open wider" width="100%"></p>
+
+
+<p align="center"><img src="docs/assets/divider-snow.svg" alt="Snow divider" width="100%"></p>
 ## Docs
 
 - [SUBMISSION.md](SUBMISSION.md) — hackathon writeup + demo script
