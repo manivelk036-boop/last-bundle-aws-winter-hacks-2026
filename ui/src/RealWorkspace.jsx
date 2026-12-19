@@ -68,6 +68,10 @@ import {
 import { workspaceCodeFromName } from './auth.js';
 import { TourCards } from './Guide.jsx';
 import { SessionBar } from './RoleHome.jsx';
+import {
+  REPORT_STATUS, REPORT_STATUS_LABELS, dispatchReport, loadCitizenReports,
+  reportToPickupInput, saveCitizenReports, transparencyStats,
+} from './citizen.js';
 
 const STATUS_LABELS = {
   READY: 'Ready · Volunteer needed',
@@ -189,6 +193,8 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
   const [apiBusy, setApiBusy] = useState(false);
   const [apiMessage, setApiMessage] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState(null);
+  const [citizenReports, setCitizenReports] = useState(loadCitizenReports);
+  const [reportVolunteer, setReportVolunteer] = useState({});
   const backupInputRef = useRef(null);
   const pickupFormRef = useRef(null);
   const itemInputRef = useRef(null);
@@ -330,6 +336,34 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
         latitude: '', longitude: '',
       }));
     }
+  }
+
+  function dispatchCitizenReport(report) {
+    const volunteerId = reportVolunteer[report.id] || state.volunteers[0]?.id || '';
+    const created = createPickup(state, reportToPickupInput(report), newId('pickup'));
+    if (!created.ok) { setNotice({ tone: 'err', text: created.error }); return; }
+    let nextState = created.state;
+    let offerNote = 'Pickup created — send an offer to a volunteer below.';
+    if (volunteerId) {
+      const offered = offerPickup(nextState, created.pickup.id, volunteerId);
+      if (offered.ok) {
+        nextState = offered.state;
+        offerNote = `Offer sent to ${volunteerName(volunteerId)} — exact location shows only after acceptance.`;
+      }
+    }
+    const dispatched = dispatchReport(citizenReports, report.id, {
+      pickupId: created.pickup.id,
+      volunteerId: volunteerId || null,
+      volunteerName: volunteerId ? volunteerName(volunteerId) : '',
+    });
+    if (!dispatched.ok) { setNotice({ tone: 'err', text: dispatched.error }); return; }
+    setState(nextState);
+    setCitizenReports(dispatched.reports);
+    saveCitizenReports(dispatched.reports);
+    setNotice({
+      tone: 'ok',
+      text: `Report ${report.id} dispatched. ${offerNote} Beneficiary code: ${dispatched.report.beneficiaryCode} — share it with the volunteer for proof of delivery.`,
+    });
   }
 
   function focusPickupForm() {
@@ -594,6 +628,60 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
                 required
               />
             </label>
+
+        {tab === 'coordinator' && (
+          <section className="rw-card" aria-label="Citizen reports inbox" style={{ marginBottom: 18 }}>
+            <h2>📍 Citizen reports inbox ({citizenReports.filter((r) => r.status === REPORT_STATUS.REPORTED).length} waiting)</h2>
+            <p className="rw-muted">
+              Citizen report → dispatch → volunteer delivery → Proof of Delivery.
+              Exact landmark/pin stays behind the privacy shield until a volunteer accepts.
+              Transparency: {transparencyStats(citizenReports, state.pickups).reported} reported ·{' '}
+              {transparencyStats(citizenReports, state.pickups).dispatched} dispatched ·{' '}
+              {transparencyStats(citizenReports, state.pickups).delivered} delivered ·{' '}
+              {transparencyStats(citizenReports, state.pickups).proofVerified} proof verified.
+            </p>
+            {citizenReports.length === 0 && (
+              <p className="rw-empty">No citizen reports yet. Share the report link (#report) — anyone can report a person who needs help, no login needed.</p>
+            )}
+            {citizenReports.slice(0, 10).map((report) => (
+              <article key={report.id} className="rw-pickup">
+                <div className="rw-pickup-head">
+                  <strong>{report.id} · {report.areaHint}</strong>
+                  <span className="rw-status is-awaiting">{REPORT_STATUS_LABELS[report.status]}</span>
+                </div>
+                <p>{report.description}</p>
+                <p className="rw-meta">{report.peopleCount} person(s){report.landmark ? ` · Landmark (private): ${report.landmark}` : ''}{report.latitude ? ' · 📍 pin saved' : ''}</p>
+                {report.photo?.dataUrl && <img className="cz-report-photo" src={report.photo.dataUrl} alt="Citizen report" />}
+                {report.proof && (
+                  <p className="rw-meta">
+                    Proof: {report.proof.verified ? '✅ verified' : 'recorded'} ({report.proof.method})
+                    {report.proof.geo ? ` · geo ${report.proof.geo.latitude.toFixed(5)}, ${report.proof.geo.longitude.toFixed(5)}` : ''}
+                    {report.deliveredAt ? ` · ${new Date(report.deliveredAt).toLocaleString('en-IN')}` : ''}
+                  </p>
+                )}
+                {report.proof?.photo?.dataUrl && <img className="cz-report-photo" src={report.proof.photo.dataUrl} alt="Proof of delivery" />}
+                {report.status === REPORT_STATUS.REPORTED && (
+                  <div className="rw-actions">
+                    <select
+                      aria-label={`Volunteer for report ${report.id}`}
+                      value={reportVolunteer[report.id] || ''}
+                      onChange={(e) => setReportVolunteer({ ...reportVolunteer, [report.id]: e.target.value })}
+                    >
+                      <option value="">— Volunteer (optional) —</option>
+                      {state.volunteers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                    </select>
+                    <button type="button" className="rw-btn rw-btn-primary rw-btn-small" onClick={() => dispatchCitizenReport(report)}>
+                      Dispatch — create pickup &amp; assign
+                    </button>
+                  </div>
+                )}
+                {report.beneficiaryCode && report.status === REPORT_STATUS.DISPATCHED && (
+                  <p className="rw-meta">Beneficiary code: <strong>{report.beneficiaryCode}</strong> (share with volunteer for proof)</p>
+                )}
+              </article>
+            ))}
+          </section>
+        )}
 
         {notice && <p className={`rw-notice is-${notice.tone}`} role="status">{notice.text}</p>}
             <button type="submit" className="rw-btn rw-btn-primary rw-btn-block">
@@ -1216,6 +1304,7 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
                   <div><strong>{proof.receiptsReady}</strong><span>Receipts ready</span></div>
                   <div><strong>{proof.auditEvents}</strong><span>Audit events</span></div>
                   <div><strong>{proof.addressReveals}</strong><span>Address reveals logged</span></div>
+                  <div><strong>{proof.proofVerified || 0}</strong><span>Proof of Delivery verified</span></div>
                 </div>
                 <button
                   type="button" className="rw-btn rw-btn-primary rw-btn-block"
@@ -1309,6 +1398,17 @@ export default function RealWorkspace({ onOpenDemo, onBackToLanding, session, on
                     )}
                     {pickup.status === PICKUP_STATUS.COMPLETED && (
                       <p>Collected by <strong>{volunteerName(pickup.assignedVolunteerId)}</strong> · Completions: 1 / 1</p>
+                    )}
+                    {pickup.reportId && <p className="rw-meta">📍 Citizen report: {pickup.reportId}</p>}
+                    {pickup.proof && (
+                      <div>
+                        <p className="rw-meta">
+                          Proof of Delivery: {pickup.proof.verified ? '✅ verified' : 'recorded'} ({pickup.proof.method})
+                          {pickup.proof.geo ? ` · geo ${pickup.proof.geo.latitude.toFixed(5)}, ${pickup.proof.geo.longitude.toFixed(5)}${pickup.proof.geo.accuracyM ? ` (±${pickup.proof.geo.accuracyM}m)` : ''}` : ''}
+                          {pickup.proof.capturedAt ? ` · ${new Date(pickup.proof.capturedAt).toLocaleString('en-IN')}` : ''}
+                        </p>
+                        {pickup.proof.photo?.dataUrl && <img className="cz-report-photo" src={pickup.proof.photo.dataUrl} alt="Proof of delivery" />}
+                      </div>
                     )}
 
                     {(pickup.status === PICKUP_STATUS.READY

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/"><img alt="Live app" src="https://img.shields.io/badge/▶_Live_App-Open_Last_Bundle-14663c?style=for-the-badge"></a>
-  <img alt="UI tests 74/74" src="https://img.shields.io/badge/UI_Tests-74%2F74_pass-1d8a52?style=for-the-badge">
+  <img alt="UI tests 78/78" src="https://img.shields.io/badge/UI_Tests-78%2F78_pass-1d8a52?style=for-the-badge">
   <img alt="Backend tests 41/41" src="https://img.shields.io/badge/Backend_Tests-41%2F41_pass-0f766e?style=for-the-badge">
   <img alt="AWS Free Tier" src="https://img.shields.io/badge/AWS-Free_Tier_~₹0%2Fmonth-f6c453?style=for-the-badge">
 </p>
@@ -29,7 +29,7 @@
 <p align="center"><img src="docs/assets/flow-animation.svg" alt="Coordinator adds pickup, volunteer accepts, completed 1/1 with proof" width="100%"></p>
 <p align="center"><sub>Coordinator adds a pickup → volunteer accepts (exact pin unlocks) → one proved handoff, <b>1/1</b>.</sub></p>
 
-<p align="center"><img src="docs/assets/stats-counters.svg" alt="74/74 UI tests, 41/41 backend tests, 8 aid categories, ₹0 per month on AWS Free Tier at pilot scale" width="100%"></p>
+<p align="center"><img src="docs/assets/stats-counters.svg" alt="78/78 UI tests, 41/41 backend tests, 8 aid categories, ₹0 per month on AWS Free Tier at pilot scale" width="100%"></p>
 
 Open it on any phone or laptop — landing page, role OTP login, coordinator
 desk, volunteer and donor homes, records database, and live maps all work
@@ -42,6 +42,8 @@ separate demo build.
    email/phone, tap **Send OTP**, and type the code shown in the demo banner.
 3. Coordinator: add a pickup in `#app`. Volunteer: accept it in
    `#my-pickups` and watch the approximate circle become the exact pin.
+4. Citizen: open `#report`, report a person who needs help, save the
+   tracking ID, and track Reported → Dispatched → Delivered → Proof verified.
 
 🎬 A captioned 2:30 demo video (sample data, labelled in-video) is prepared
 — see [`docs/demo/`](docs/demo/README.md) and the scene-by-scene script in
@@ -56,6 +58,32 @@ separate demo build.
 > one handoff.
 
 ---
+
+## Citizen Report → Dispatch → Proof of Delivery
+
+Chennai has shelter helplines (1913) and shelters — but no end-to-end proof
+that government/NGO items actually reached the person on the pavement.
+Last Bundle now closes that gap:
+
+1. **Citizen Report (`#report`, no login)** — report a person who needs a
+   blanket, food, shelter, medical help, or a hygiene kit: map pin, area,
+   private landmark, description, optional photo. You get a tracking ID
+   (`LB-XXXXXX`) and can track status at `#track`. Emergency: call 1913 first.
+2. **Dispatch (coordinator inbox in `#app`)** — one tap converts a report
+   into a pickup and assigns a volunteer; exact landmark/pin stay behind
+   the privacy shield until acceptance. A 4-digit beneficiary code is issued.
+3. **Volunteer delivery + Proof of Delivery** — on completion the volunteer
+   captures a **geo-tag** (with accuracy), a **delivery photo**, and/or the
+   **beneficiary code**, with timestamp. Geo-tag + photo/code =
+   **proof verified**, shown in the proof pack, receipt, and report history.
+4. **Transparency dashboard (`#transparency`)** — public counts only:
+   reported → dispatched → delivered → proof verified. No exact address,
+   pin, photo, or contact is ever shown publicly.
+
+Honest boundary: reports/proof are stored on-device (localStorage/IndexedDB)
+until the AWS deployment at submission time syncs them to DynamoDB across
+phones. No government integration is claimed — this is the NGO/citizen-side
+tracking layer that helplines and shelters can adopt.
 
 ## The problem
 
@@ -245,7 +273,7 @@ flowchart LR
 
 Verified 2026-12-18:
 
-- **UI tests: 74 / 74 pass** (`npm --prefix ui test`) — workspace logic,
+- **UI tests: 78 / 78 pass** (`npm --prefix ui test`) — workspace logic,
   geo/privacy fuzzing, geocode, API client, auth, OTP, records database,
   receipts, in-browser demo engine; plus a clean Vite production build.
 - **Backend tests: 41 / 41 pass** (`mvn test`, Temurin JDK 21) — pilot
