@@ -30,7 +30,7 @@ Volunteer platforms charge per seat (punishing adding backups), gate reporting b
 Every pickup state transition is enforced server-side via **AWS Lambda (Java 17)** + **Amazon API Gateway** + **Amazon DynamoDB conditional writes** (`attribute_not_exists(id)` or `rev = :prior`): re-offering revokes old code hashes atomically, concurrent verifications cannot double-complete, and pickup codes (SHA-256) never leave volunteer scope until handoff. The SAM template enables DynamoDB encryption, Point-in-Time Recovery, and CloudWatch monitoring, and the whole stack fits the **AWS Free Tier** at pilot scale (Lambda 1M requests/month, DynamoDB 25 GB, Cognito thousands of users, API Gateway 1M calls in year one) — expected cost ~₹0/month, with a budget alarm set before deploy.
 
 ### Verification
-- **UI tests 78/78 pass**, production build clean.
+- **UI tests 79/79 pass**, production build clean.
 - **Backend tests 41/41 pass** (pilot workflow, map privacy, role access, OTP, records sync, stale/duplicate rejection).
 
 ### Honest boundary & next steps

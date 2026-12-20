@@ -1,1 +1,69 @@
-{"background_color":"#FFF6E9","description":"Recover missed winter supply pickups without leaking exact addresses or double-completing handoffs.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"./icon.svg","type":"image/svg+xml"},{"purpose":"maskable","sizes":"any","src":"./icon-maskable.svg","type":"image/svg+xml"}],"lang":"en","name":"Last Bundle — NGO Pickup Workspace","scope":"./","short_name":"Last Bundle","start_url":"./#app","theme_color":"#14663C"}
+{
+  "background_color": "#FFF6E9",
+  "description": "Recover missed winter supply pickups without leaking exact addresses or double-completing handoffs.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "./icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "./icon-maskable.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "en",
+  "name": "Last Bundle \u2014 NGO Pickup Workspace",
+  "scope": "./",
+  "short_name": "Last Bundle",
+  "start_url": "./#app",
+  "theme_color": "#14663C",
+  "id": "./",
+  "orientation": "portrait",
+  "categories": [
+    "productivity",
+    "social"
+  ],
+  "shortcuts": [
+    {
+      "name": "Report someone who needs help",
+      "short_name": "Report",
+      "url": "./#report",
+      "icons": [
+        {
+          "src": "./icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Track my report",
+      "short_name": "Track",
+      "url": "./#track",
+      "icons": [
+        {
+          "src": "./icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Coordinator desk",
+      "short_name": "Desk",
+      "url": "./#app",
+      "icons": [
+        {
+          "src": "./icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ]
+}

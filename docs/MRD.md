@@ -154,7 +154,7 @@ citizen report link sharing, donor proof receipts as organic proof.
 | Volunteer adoption friction | Fallback to WhatsApp chaos | WhatsApp invite/share built in; one-thumb volunteer view; no install (PWA) |
 | Government/helpline adoption is slow | Long sales/approval cycles | Start with NGO pilot proof; position as adoptable layer, never claim integration early |
 | Cloud cost surprise | Small NGO budget shock | Free-tier design, budget alarm first, owner approval before deploy/spend |
-| Double-claim / stale-code disputes | Donor trust loss | Atomic 1/1 completion, stale-code rejection, per-pickup audit — tested (78/78 UI, 41/41 backend) |
+| Double-claim / stale-code disputes | Donor trust loss | Atomic 1/1 completion, stale-code rejection, per-pickup audit — tested (79/79 UI, 41/41 backend) |
 
 ## 10. Success Criteria (Market)
 
@@ -166,5 +166,5 @@ citizen report link sharing, donor proof receipts as organic proof.
 - Coordinator reports time saved vs WhatsApp + Sheets.
 
 **Today (verified):** live app on GitHub Pages, full citizen→proof
-cycle working, UI tests 78/78, backend tests 41/41, animated README,
+cycle working, UI tests 79/79, backend tests 41/41, animated README,
 complete problem statement, PRD + MRD published in-repo.

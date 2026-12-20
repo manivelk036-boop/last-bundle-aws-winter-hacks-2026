@@ -74,6 +74,15 @@ test('resend timer counts down from 30 seconds', () => {
   assert.equal(resendSecondsLeft(challenge, 30_000), 0);
 });
 
+test('OTP edge cases: whitespace and non-digits are normalised safely', () => {
+  assert.deepEqual(otpDigits(' 12 34 '), ['1', '2', '3', '4', '', '']);
+  assert.deepEqual(otpDigits('abcdef'), ['', '', '', '', '', '']);
+  assert.deepEqual(otpDigits(null), ['', '', '', '', '', '']);
+  const { challenge } = requestOtp('volunteer', 'priya@example.com', { now: 0, random: fixedRandom });
+  assert.equal(verifyOtp(challenge, '12345', { now: 1000 }).ok, false);
+  assert.equal(verifyOtp(challenge, '1234567', { now: 1000 }).ok, false);
+});
+
 test('OTP boxes: typing, paste spread and clear', () => {
   assert.deepEqual(otpDigits('123'), ['1', '2', '3', '', '', '']);
   assert.deepEqual(applyOtpInput(otpDigits(''), 0, '123456'), ['1', '2', '3', '4', '5', '6']);

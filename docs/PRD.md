@@ -246,7 +246,7 @@ Demo accounts (Meena / Priya / Arun) are synthetic and labelled as demo.
 - Coordinator time saved vs WhatsApp + Sheets (pilot interview).
 
 **Quality (measured today):**
-- UI tests **78/78 pass**; backend tests **41/41 pass**.
+- UI tests **79/79 pass**; backend tests **41/41 pass**.
 - Live app loads on GitHub Pages; demo script runs end-to-end in-browser.
 
 ## 10. Roadmap
