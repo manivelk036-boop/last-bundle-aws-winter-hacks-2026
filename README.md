@@ -55,9 +55,7 @@ separate demo build.
 4. Citizen: open `#report`, report a person who needs help, save the
    tracking ID, and track Reported → Dispatched → Delivered → Proof verified.
 
-🎬 A captioned 2:50 demo video with English narration (including the Citizen Report → Proof scene; sample data, labelled in-video) is prepared
-— see [`docs/demo/`](docs/demo/README.md) and the scene-by-scene script in
-[SUBMISSION.md](SUBMISSION.md). Public video link lands here once uploaded.
+🎬 **[Watch the 2:50 demo video](https://youtu.be/gIrVPdBikRY)** — captioned, English narration, including the Citizen Report → Proof scene (sample data, labelled in-video). Scene-by-scene script in [SUBMISSION.md](SUBMISSION.md).
 
 ## 📸 App screenshots
 

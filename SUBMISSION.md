@@ -38,11 +38,11 @@ Live today: the full frontend on GitHub Pages with an on-device IndexedDB record
 
 ---
 
-## Timed demo script (2:30 — under 3 minutes)
+## Timed demo script (2:50 — under 3 minutes)
 
 Record on the live link. Use demo logins (labelled) and synthetic sample data only; keep real passcodes off screen.
 
-> **Demo video status (checked 2026-12-19):** a captioned 2:30 cut following this exact script, with sample data labelled in-video, is prepared (`docs/demo/last-bundle-demo.mp4` + `poster.jpg`; see [docs/demo/README.md](docs/demo/README.md)). The video file itself still needs uploading/hosting and its public link added here before final submission — do not submit a link that does not resolve.
+> **Demo video (published 2026-12-20, Unlisted, 2:50):** [Watch on YouTube](https://youtu.be/gIrVPdBikRY) — captioned, English narration, sample data labelled in-video.
 
 Each scene below lists the exact on-screen navigation (verified against the current app) so the recording never hunts for a button:
 
