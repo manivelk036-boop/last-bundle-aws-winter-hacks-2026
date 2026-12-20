@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://manivelk036-boop.github.io/last-bundle-aws-winter-hacks-2026/"><img alt="Live app" src="https://img.shields.io/badge/▶_Live_App-Open_Last_Bundle-14663c?style=for-the-badge"></a>
-  <img alt="UI tests 78/78" src="https://img.shields.io/badge/UI_Tests-78%2F78_pass-1d8a52?style=for-the-badge">
+  <img alt="UI tests 79/79" src="https://img.shields.io/badge/UI_Tests-79%2F79_pass-1d8a52?style=for-the-badge">
   <img alt="Backend tests 41/41" src="https://img.shields.io/badge/Backend_Tests-41%2F41_pass-0f766e?style=for-the-badge">
   <img alt="AWS Free Tier" src="https://img.shields.io/badge/AWS-Free_Tier_~₹0%2Fmonth-f6c453?style=for-the-badge">
 </p>
@@ -39,7 +39,7 @@
   📈 <a href="docs/MRD.md"><b>MRD</b></a>
 </p>
 
-<p align="center"><img src="docs/assets/stats-counters.svg" alt="78/78 UI tests, 41/41 backend tests, 8 aid categories, ₹0 per month on AWS Free Tier at pilot scale" width="100%"></p>
+<p align="center"><img src="docs/assets/stats-counters.svg" alt="79/79 UI tests, 41/41 backend tests, 8 aid categories, ₹0 per month on AWS Free Tier at pilot scale" width="100%"></p>
 
 Open it on any phone or laptop — landing page, role OTP login, coordinator
 desk, volunteer and donor homes, records database, and live maps all work
@@ -308,7 +308,7 @@ flowchart LR
 
 ## Tests
 
-<p align="center"><img src="docs/assets/tests-animation.svg" alt="Tests: 78/78 UI, 41/41 backend, stale code 409, exactly one completion 1/1" width="100%"></p>
+<p align="center"><img src="docs/assets/tests-animation.svg" alt="Tests: 79/79 UI, 41/41 backend, stale code 409, exactly one completion 1/1" width="100%"></p>
 
 Verified 2026-12-18:
 
@@ -418,6 +418,9 @@ Safe deploy order (owner approval required — not yet deployed):
 - [docs/API.md](docs/API.md) — API route reference
 - [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)
 - [docs/PRIVACY_AND_TERMS.md](docs/PRIVACY_AND_TERMS.md)
+- [docs/FAQ.md](docs/FAQ.md) — privacy, citizen report, cost, and data questions
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
+- [docs/diagrams/05-system-architecture.svg](docs/diagrams/05-system-architecture.svg) — system architecture diagram
 
 ---
 

@@ -8,3 +8,19 @@ ui/dist/
 .env.*
 !.env.example
 !ui/.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Test / coverage output
+coverage/
+.nyc_output/
+
+# Local-only artefacts (demo binaries are uploaded, not committed)
+ui/dist.muse-github-snapshot-sync.json
+*.local.json
