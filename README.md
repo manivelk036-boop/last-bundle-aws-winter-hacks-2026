@@ -62,18 +62,11 @@ separate demo build.
 ## 📸 App screenshots
 
 Real captures from the running app (demo workspace, sample data — refreshed
-as the app changes). Full-size PNGs live in
-[`docs/screenshots/`](docs/screenshots/README.md).
+as the app changes): landing, role OTP login, coordinator desk (at-risk
+first, privacy shield, one-tap backup), Citizen Report (no login, exact
+landmark private), and the transparency dashboard (public counts only).
 
 <p align="center"><img src="docs/screenshots/gallery.svg" alt="Last Bundle screenshots: landing, role OTP login, coordinator desk, citizen report, transparency dashboard" width="100%"></p>
-
-| Screen | Full-size |
-|---|---|
-| Landing | [`01-landing.png`](docs/screenshots/01-landing.png) |
-| Role OTP login (Coordinator / Volunteer / Donor) | [`02-login.png`](docs/screenshots/02-login.png) |
-| Coordinator desk — at-risk first, privacy shield, one-tap backup | [`03-coordinator-desk.png`](docs/screenshots/03-coordinator-desk.png) |
-| Citizen Report — no login, exact landmark private | [`04-citizen-report.png`](docs/screenshots/04-citizen-report.png) |
-| Transparency dashboard — public counts only | [`05-transparency.png`](docs/screenshots/05-transparency.png) |
 
 > **One winter moment:** A night shelter is waiting for blankets before
 > closing tonight. When an assigned volunteer misses check-in, most
