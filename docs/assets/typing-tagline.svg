@@ -1,9 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="110" viewBox="0 0 1200 110" role="img" aria-label="Last Bundle highlights">
 <rect width="1200" height="110" rx="24" fill="#fff6e9"/>
 <rect x="14" y="14" width="1172" height="82" rx="18" fill="none" stroke="#f6c453" stroke-width="2" stroke-dasharray="8 7"><animate attributeName="stroke-dashoffset" values="0;-60" dur="3s" repeatCount="indefinite"/></rect>
-<g font-family="'Segoe UI',system-ui,sans-serif" font-size="30" font-weight="700" text-anchor="middle" fill="#0b3d26">
-<text x="600" y="68" opacity="0">Recover missed winter pickups before closing<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.02;0.22;0.25;1" dur="16s" repeatCount="indefinite"/></text>
-<text x="600" y="68" opacity="0">Exact address hidden until a volunteer accepts<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.25;0.27;0.47;0.5;1" dur="16s" repeatCount="indefinite"/></text>
-<text x="600" y="68" opacity="0">One-tap backup when check-in is missed<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.5;0.52;0.72;0.75;1" dur="16s" repeatCount="indefinite"/></text>
-<text x="600" y="68" opacity="0">Proof for every handoff, records and receipts<animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.75;0.77;0.97;1" dur="16s" repeatCount="indefinite"/></text>
-</g></svg>
+<text x="600" y="68" font-family="'Segoe UI',system-ui,sans-serif" font-size="28" font-weight="700" text-anchor="middle" fill="#0b3d26">Recover missed pickups · Address private · Proof every handoff</text>
+</svg>
